@@ -1,0 +1,511 @@
+"""City asset build, run inside Blender:  blender -b -t 5 --python pipeline/build_city.py -- [step ...] [--force step ...]
+
+Steps (each resumable; outputs in data/work/, .done markers, atomic writes): tex, ptex, prep, base, cells, wires, trees, export, preview.
+Default = all except preview. Geometry is generated as triangle soups (citygen/groundgen/trees, pure Python), saved as .npz,
+then assembled into Blender meshes/materials and exported to web/assets/city.glb (+ trees_models.glb, trees.json, manifest.json).
+"""
+import json, math, os, pickle, sys, time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import bpy, mathutils, numpy as np  # noqa: E402
+from mathutils import Vector  # noqa: E402
+import geo, osmdata as O, zone as Z, citygen as C, groundgen as G, trees as T, wires as W, bldg as BG  # noqa: E402
+import ao as AO, neardetail as ND, rooftop as RP  # noqa: E402
+
+ROOT = os.path.dirname(HERE)
+WORK = os.path.join(ROOT, "data", "work")
+CELLS = os.path.join(WORK, "cells")
+TEX_RAW = os.path.join(ROOT, "data", "raw", "textures")
+TEX = os.path.join(WORK, "tex")
+ASSETS = os.path.join(ROOT, "web", "assets")
+for d in (WORK, CELLS, TEX, ASSETS):
+    os.makedirs(d, exist_ok=True)
+
+x0, y0 = geo.to_blender(geo.BBOX[0], geo.BBOX[1])[:2]
+x1, y1 = geo.to_blender(geo.BBOX[2], geo.BBOX[3])[:2]
+BOUNDS = (x0, y0, x1, y1)
+
+
+def log(*a):
+    print("[city]", *a, flush=True)
+
+
+def lower_priority():
+    try:
+        import ctypes
+        ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x4000)  # BELOW_NORMAL
+    except Exception:
+        pass
+
+
+def marker(name):
+    return os.path.join(WORK, name + ".done")
+
+
+def tess(ring, holes=()):
+    polys = [[Vector((p[0], p[1], 0)) for p in ring]] + [[Vector((p[0], p[1], 0)) for p in h] for h in holes]
+    verts = [p for poly in (ring, *holes) for p in poly]
+    try:
+        tris = mathutils.geometry.tessellate_polygon(polys)
+    except Exception:
+        tris = []
+    if not tris and not holes and len(ring) >= 3:
+        tris = [(0, i, i + 1) for i in range(1, len(ring) - 1)]
+    return verts, tris
+
+
+C.Soup.tess = staticmethod(tess)
+
+
+# ------------------------------------------------------------------ steps
+def save_img(im, path, fmt, quality=82):
+    im.file_format = fmt
+    try:
+        im.save(filepath=path, quality=quality)
+    except TypeError:
+        im.filepath_raw = path; im.save()
+
+
+def step_tex():
+    """Downscale the raw ambientCG JPEGs (bpy only; Blender's Python has no PIL) and draw the procedural leaf card."""
+    big = {"wall_a", "wall_b", "wall_c", "wall_d", "asphalt", "pavement"}
+    for alias in sorted(os.listdir(TEX_RAW)):
+        d = os.path.join(TEX_RAW, alias)
+        if not os.path.isdir(d):
+            continue
+        for kind in ("diff", "nor"):
+            src = os.path.join(d, kind + ".jpg"); dst = os.path.join(TEX, f"{alias}_{kind}.jpg")
+            if os.path.exists(src) and not os.path.exists(dst):
+                im = bpy.data.images.load(src)
+                sz = 1024 if (kind == "diff" and alias in big) else 512
+                im.scale(sz, sz)
+                if kind == "diff" and alias.startswith("wall_"):  # lift + partly desaturate so vertex-colour tints read as yellow/cream/white render
+                    px = np.empty(len(im.pixels), np.float32); im.pixels.foreach_get(px)
+                    a = px.reshape(-1, 4)
+                    lum = a[:, :3].mean(axis=1, keepdims=True)
+                    a[:, :3] = np.clip((a[:, :3] * 0.4 + lum * 0.6) * (0.8 / max(lum.mean(), 1e-3)), 0, 1)
+                    im.pixels.foreach_set(a.reshape(-1))
+                save_img(im, dst + ".tmp.jpg", "JPEG")
+                os.replace(dst + ".tmp.jpg", dst)
+                bpy.data.images.remove(im)
+    leaf = os.path.join(TEX, "leaf.png")
+    if not os.path.exists(leaf):  # own CC0 leaf-cluster alpha card (procedural, no external source)
+        rng = np.random.default_rng(5)
+        N = 256
+        rgba = np.zeros((N, N, 4), np.float32)
+        yy, xx = np.mgrid[0:N, 0:N].astype(np.float32)
+        for _ in range(150):
+            cx, cy = rng.uniform(20, N - 20, 2)
+            if (cx - N / 2) ** 2 + (cy - N / 2) ** 2 > (N * 0.46) ** 2:
+                continue
+            a = rng.uniform(0, math.pi); l = rng.uniform(12, 22); w = l * 0.4
+            dx, dy = xx - cx, yy - cy
+            u = (dx * math.cos(a) + dy * math.sin(a)) / (l / 2); v = (-dx * math.sin(a) + dy * math.cos(a)) / (w / 2)
+            m = (u * u + v * v) < 1
+            g = rng.uniform(0.35, 0.6)
+            rgba[m] = (rng.uniform(0.12, 0.3), g, rng.uniform(0.1, 0.22), 1.0)
+        im = bpy.data.images.new("leaf_tmp", N, N, alpha=True)
+        im.pixels.foreach_set(rgba.reshape(-1))
+        save_img(im, leaf + ".tmp.png", "PNG")
+        os.replace(leaf + ".tmp.png", leaf)
+    open(marker("tex"), "w").write("ok")
+
+
+def step_ptex():
+    """Procedural wall/roof tiles + detail sprite atlas (texgen.py)."""
+    import texgen
+    texgen.main()
+    open(marker("ptex"), "w").write("ok")
+
+
+def load_prep():
+    p = os.path.join(WORK, "prep.pkl")
+    with open(p, "rb") as f:
+        return pickle.load(f)
+
+
+def step_prep():
+    lake = O.load_lake(); B = O.load_buildings(); R = O.load_roads(); gr = O.load_green()
+    K = Z.prepare(B, lake)
+    nd = Z.classify(K, lake, R)
+    log("buildings", len(B), "kept", len(K), "detail", nd)
+    tmp = os.path.join(WORK, "prep.pkl.tmp")
+    with open(tmp, "wb") as f:
+        pickle.dump({"lake": lake, "roads": R, "green": gr, "buildings": K}, f)
+    os.replace(tmp, os.path.join(WORK, "prep.pkl"))
+    open(marker("prep"), "w").write("ok")
+
+
+def step_base():
+    P = load_prep()
+    for name, S in G.base_ground(P["lake"], BOUNDS, tess).items():
+        S.save(os.path.join(CELLS, name + ".npz"))
+        log(name, S.n_tris(), "tris")
+    open(marker("base"), "w").write("ok")
+
+
+def step_cells():
+    P = load_prep()
+    rg = BG.road_grid(P["roads"])
+    lots = BG.make_lots(P["buildings"], rg)    # all lots first: party-wall visibility needs the neighbours
+    grid = BG.LotGrid(lots)
+    AO.save_hmap(AO.build_hmap(lots, BOUNDS), os.path.join(WORK, "hmap.npz"))     # height raster for baked AO (used at export)
+    by_cell = {}
+    for l in lots:
+        by_cell.setdefault(G.cell_of(*l["c"]), []).append(l)
+    todo_b = [c for c in by_cell if not os.path.exists(os.path.join(CELLS, G.cell_name("Bldg", c) + ".npz"))]
+    buckets = G.build_ground_buckets(P["roads"], P["lake"], P["green"], BOUNDS, tess)
+    log("lots", len(lots), "buildings", len(P["buildings"]), "cells with buildings", len(by_cell), "todo", len(todo_b), "ground cells", len(buckets))
+    t0 = time.time()
+    for k, (c, ll) in enumerate(sorted(by_cell.items())):
+        path = os.path.join(CELLS, G.cell_name("Bldg", c) + ".npz")
+        if os.path.exists(path):
+            continue
+        S = C.Soup(); D = C.Soup(); NS = C.Soup(); props = []
+        for l in ll:
+            if l["whole"]:
+                C.gen_building(S, l["b"], D)
+            else:
+                BG.gen_lot(S, l, grid, rg)
+                ND.lot_detail(NS, l, grid, rg)          # near-camera real parts (balconies, cages, awnings ...) -> Near_<cell>_NoCol
+                props += RP.place(l)                    # rooftop clutter instances -> RoofProps_<cell>.json
+        if NS.n_tris():
+            NS.save(os.path.join(CELLS, G.cell_name("Near", c) + "_NoCol.npz"))
+        if props:
+            with open(os.path.join(CELLS, G.cell_name("RoofProps", c) + ".json"), "w") as fp:
+                json.dump(props, fp, separators=(",", ":"))
+        BG.pin_range(S, *ll[0]["c"])                    # exact Draco quantisation of seeds (see bldg.pin_range)
+        S.save(path)                                    # written last: its existence marks the cell done
+        if D.n_tris():
+            D.save(os.path.join(CELLS, G.cell_name("Detail", c) + "_NoCol.npz"))
+        if k % 20 == 0:
+            log("cell", c, len(ll), "lots", S.n_tris(), "tris", "%.0fs" % (time.time() - t0))
+    for c, S in buckets.items():
+        path = os.path.join(CELLS, G.cell_name("Ground", c) + ".npz")
+        if not os.path.exists(path):
+            S.save(path)
+    open(marker("cells"), "w").write("ok")
+
+
+def step_wires():
+    """Poles, cables, drop cables, parked motorbikes -> Wire_<cell>.npz (merged into Detail_<cell>_NoCol at export)."""
+    P = load_prep()
+    for f in os.listdir(CELLS):
+        if f.startswith(("Wire_", "Side_")):
+            os.remove(os.path.join(CELLS, f))
+    bk, sd = W.build(P["roads"], P["buildings"], BOUNDS, P["lake"])
+    n = 0
+    for c, S in bk.items():
+        S.save(os.path.join(CELLS, G.cell_name("Wire", c) + ".npz")); n += S.n_tris()
+    for c, S in sd.items():
+        S.save(os.path.join(CELLS, G.cell_name("Side", c) + ".npz"))
+    log("wires/bikes", len(bk), "cells", n, "tris; sidewalk cells", len(sd))
+    open(marker("wires"), "w").write("ok")
+
+
+def step_trees():
+    P = load_prep()
+    if os.path.exists(os.path.join(ASSETS, "trees", "lib.json")):  # species library owns trees.json/trees_models.glb: run pipeline/build_trees.py [--lib]
+        log("trees: species library present, skip (use pipeline/build_trees.py)"); open(marker("trees"), "w").write("ok"); return
+    lst, n_osm = T.place_trees(P["lake"], P["roads"], P["buildings"], P["green"], BOUNDS)
+    log("trees", len(lst), "osm", n_osm)
+    out = {"trees": [{k: v for k, v in t.items() if k != "src"} for t in lst],
+           "info": "x,z scene metres (+X east, -Z north), y ground, h height m, r crown radius m, v model variant 0..2 in trees_models.glb (Tree_A..C, ~10 m tall unit models: scale by h/10)"}
+    tmp = os.path.join(ASSETS, "trees.json.tmp")
+    json.dump(out, open(tmp, "w"), separators=(",", ":"))
+    os.replace(tmp, os.path.join(ASSETS, "trees.json"))
+    for v, nm in enumerate("ABC"):
+        T.tree_model(v).save(os.path.join(CELLS, "TreeModel_%s.npz" % nm))
+    open(marker("trees"), "w").write("ok")
+
+
+# ------------------------------------------------------------------ Blender assembly
+def img(alias, kind, nontcolor=False):
+    path = os.path.join(TEX, f"{alias}_{kind}.jpg")
+    if not os.path.exists(path):
+        return None
+    im = bpy.data.images.load(path, check_existing=True)
+    im.colorspace_settings.name = "Non-Color" if nontcolor else "sRGB"
+    return im
+
+
+def make_mat(name, tex=None, nor=True, color=(1, 1, 1, 1), rough=0.9, metal=0.0, cull=True, alpha_tex=None):
+    m = bpy.data.materials.new("M_" + name)
+    m.use_nodes = True
+    nt = m.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    bsdf.inputs["Roughness"].default_value = rough
+    bsdf.inputs["Metallic"].default_value = metal
+    bsdf.inputs["Base Color"].default_value = color
+    if tex:
+        t = nt.nodes.new("ShaderNodeTexImage"); t.image = tex
+        nt.links.new(t.outputs["Color"], bsdf.inputs["Base Color"])
+        if alpha_tex:
+            nt.links.new(t.outputs["Alpha"], bsdf.inputs["Alpha"])
+    if nor and isinstance(nor, bpy.types.Image):
+        n = nt.nodes.new("ShaderNodeTexImage"); n.image = nor
+        nm = nt.nodes.new("ShaderNodeNormalMap")
+        nt.links.new(n.outputs["Color"], nm.inputs["Color"]); nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
+    m.use_backface_culling = cull
+    if alpha_tex:
+        try:
+            m.blend_method = "CLIP"
+        except Exception:
+            pass
+    return m
+
+
+def build_materials():
+    M = {}
+    spec = {"wall_a": 0.92, "wall_b": 0.92, "wall_c": 0.9, "wall_d": 0.92, "roof_flat": 0.95, "roof_tile": 0.85, "roof_tin": 0.6,
+            "asphalt": 0.95, "pavement": 0.9, "grass": 1.0, "stone": 0.85, "shutter": 0.55}
+    for a, r in spec.items():
+        use_nor = a in ("wall_a", "roof_tile", "roof_tin", "asphalt", "pavement", "shutter", "stone")
+        M[a] = make_mat(a, img(a, "diff"), img(a, "nor", True) if use_nor else None, rough=r, metal=0.3 if a in ("roof_tin", "shutter") else 0.0)
+    for a in ("wallwin_a", "wallwin_b", "wallbay", "roofcl"):
+        M[a] = make_mat(a, img(a, "diff"), img(a, "nor", True), rough=0.93)
+    M["roof_tin"] = make_mat("roof_tin", img("rooftin2", "diff"), img("roof_tin", "nor", True), rough=0.6, metal=0.3)
+    atl = bpy.data.images.load(os.path.join(TEX, "detail_atlas.png"), check_existing=True)
+    M["atlas"] = make_mat("atlas", atl, nor=None, rough=0.7, cull=False, alpha_tex=True)
+    for a in ("bfacade", "broof"):   # drawn by web/src/buildingmat.js from vertex colour + _ba/_bl + uv metres
+        M[a] = make_mat(a, color=(1, 1, 1, 1), rough=0.9, nor=None)
+    M["paint"] = make_mat("paint", color=(1, 1, 1, 1), rough=0.7, nor=None)
+    M["iron"] = make_mat("iron", color=(1, 1, 1, 1), rough=0.55, metal=0.3, nor=None, cull=False)      # near-detail / props: double sided, vertex colour
+    M["cloth"] = make_mat("cloth", color=(1, 1, 1, 1), rough=0.95, nor=None, cull=False)
+    M["facadeAtlas"] = make_mat("facadeAtlas", color=(1, 1, 1, 1), rough=0.5, nor=None)       # near-detail windows: the web binds the facade atlas to this name
+    M["glass"] = make_mat("glass", color=(0.5, 0.5, 0.5, 1), rough=0.35, nor=None)
+    M["water"] = make_mat("water", color=(0.06, 0.13, 0.14, 1), rough=0.05, nor=None)
+    M["bark"] = make_mat("bark", color=(1, 1, 1, 1), rough=1.0, nor=None)
+    leaf = bpy.data.images.load(os.path.join(TEX, "leaf.png"), check_existing=True)
+    M["leaf"] = make_mat("leaf", leaf, nor=None, rough=0.9, cull=False, alpha_tex=True)
+    return M
+
+
+def srgb_to_lin(c):
+    c = c / 255.0
+    return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+
+
+def soup_to_object(name, paths, M, ao_hm=None):
+    zs = [np.load(p) for p in ([paths] if isinstance(paths, str) else paths)]
+    pos, uv, col, mat = (np.concatenate([z[k] for z in zs]) for k in ("pos", "uv", "col", "mat"))
+    if len(mat) == 0:
+        return None
+    if ao_hm is not None and name.startswith("Ground_") and name != "Ground_Base":
+        pos, uv, col, mat = AO.refine_ground(ao_hm, pos, uv, col, mat)          # more vertices along wall bases for smooth baked AO
+        ex = np.zeros((len(pos), 4), np.float32)
+    else:
+        ex = np.concatenate([z["ex"] if "ex" in z.files else np.zeros((len(z["pos"]), 4), np.float32) for z in zs])
+    has_ex = bool(np.abs(ex).sum() > 0)
+    cols = [pos, uv, col.astype(np.float32)] + ([ex] if has_ex else [])
+    has_ao = ao_hm is not None and name.startswith(("Bldg_", "Ground_"))
+    if has_ao:       # baked per-corner AO (contract: float vertex attribute _AO on every Bldg_* / Ground_* primitive)
+        cols.append((AO.bake(ao_hm, pos) if name != "Ground_Base" else np.ones(len(pos), np.float32))[:, None])
+    key = np.concatenate(cols, axis=1)
+    uniq, inv = np.unique(key, axis=0, return_inverse=True)
+    inv = inv.reshape(-1)
+    faces = inv.reshape(-1, 3)
+    # drop degenerate triangles
+    ok = (faces[:, 0] != faces[:, 1]) & (faces[:, 1] != faces[:, 2]) & (faces[:, 0] != faces[:, 2])
+    faces, mat = faces[ok], mat[ok]
+    used = sorted(set(mat.tolist()))
+    slot = {m: i for i, m in enumerate(used)}
+    me = bpy.data.meshes.new(name)
+    nv = len(uniq)
+    me.vertices.add(nv)
+    me.vertices.foreach_set("co", uniq[:, :3].astype(np.float32).reshape(-1))
+    nf = len(faces)
+    me.loops.add(nf * 3)
+    me.loops.foreach_set("vertex_index", faces.reshape(-1).astype(np.int32))
+    me.polygons.add(nf)
+    me.polygons.foreach_set("loop_start", np.arange(0, nf * 3, 3, dtype=np.int32))
+    if hasattr(me.polygons[0], "loop_total"):
+        me.polygons.foreach_set("loop_total", np.full(nf, 3, np.int32))
+    me.update(calc_edges=True)
+    me.polygons.foreach_set("material_index", np.array([slot[m] for m in mat.tolist()], np.int32))
+    me.polygons.foreach_set("use_smooth", np.zeros(nf, bool))
+    uvl = me.uv_layers.new(name="UVMap")
+    uvl.data.foreach_set("uv", uniq[faces.reshape(-1), 3:5].astype(np.float32).reshape(-1))
+    ca = me.color_attributes.new("Color", "FLOAT_COLOR", "POINT")
+    rgba = np.empty((nv, 4), np.float32)
+    rgba[:, :3] = srgb_to_lin(uniq[:, 5:8]); rgba[:, 3] = uniq[:, 8] / 255.0
+    ca.data.foreach_set("color", rgba.reshape(-1))
+    if has_ex:   # custom glTF attributes (_ba, _bl) read by web/src/buildingmat.js
+        ea = me.attributes.new("_ba", "FLOAT_VECTOR", "POINT"); ea.data.foreach_set("vector", uniq[:, 9:12].astype(np.float32).reshape(-1))
+        eb = me.attributes.new("_bl", "FLOAT", "POINT"); eb.data.foreach_set("value", uniq[:, 12].astype(np.float32))
+        ee = me.attributes.new("_el", "FLOAT", "POINT"); ee.data.foreach_set("value", uniq[:, 12].astype(np.float32))   # = facade wall length (m), 0 on roofs
+    if has_ao:
+        eo = me.attributes.new("_ao", "FLOAT", "POINT"); eo.data.foreach_set("value", uniq[:, -1].astype(np.float32))
+    for m in used:
+        me.materials.append(M[C.MATS[m]])
+    ob = bpy.data.objects.new(name, me)
+    return ob
+
+
+def export_glb(objs, path, draco=True):
+    bpy.ops.object.select_all(action="DESELECT") if bpy.context.object else None
+    for o in bpy.context.scene.objects:
+        o.select_set(False)
+    for o in objs:
+        o.select_set(True)
+    props = bpy.ops.export_scene.gltf.get_rna_type().properties.keys()
+    kw = dict(filepath=path + ".tmp.glb", export_format="GLB", use_selection=True, export_apply=False, export_yup=True,
+              export_materials="EXPORT", export_image_format="AUTO", export_cameras=False, export_lights=False,
+              export_draco_mesh_compression_enable=draco, export_draco_mesh_compression_level=6,
+              export_draco_position_quantization=16, export_draco_normal_quantization=10, export_draco_texcoord_quantization=14,
+              export_draco_color_quantization=10, export_draco_generic_quantization=14, export_vertex_color="ACTIVE", export_all_vertex_colors=True,
+              export_attributes=True)
+    kw = {k: v for k, v in kw.items() if k in props}
+    log("export kwargs", sorted(kw))
+    bpy.ops.export_scene.gltf(**kw)
+    os.replace(path + ".tmp.glb", path)
+
+
+def reset_scene():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+
+
+def step_export():
+    reset_scene()
+    M = build_materials()
+    sc = bpy.context.scene
+    objs = []
+    ao_hm = AO.load_hmap(os.path.join(WORK, "hmap.npz"))
+    names = sorted(f[:-4] for f in os.listdir(CELLS) if f.endswith(".npz") and not f.startswith(("TreeModel", "Wire_", "Side_", "Near_")) and not f.endswith(".tmp.npz"))
+    for f in sorted(os.listdir(CELLS)):          # cells with sidewalks only still need a Ground_<cell>
+        if f.startswith("Side_") and f.endswith(".npz") and "Ground_" + f[5:-4] not in names:
+            names.append("Ground_" + f[5:-4])
+    for f in sorted(os.listdir(CELLS)):          # cells that only have wires/bikes get their own Detail_<cell>_NoCol
+        if f.startswith("Wire_") and f.endswith(".npz"):
+            nm = "Detail_" + f[5:-4] + "_NoCol"
+            if nm not in names:
+                names.append(nm)
+    for nm in names:
+        paths = [os.path.join(CELLS, nm + ".npz")]
+        if nm.startswith("Detail_"):
+            paths = [p for p in paths + [os.path.join(CELLS, "Wire_" + nm[7:-6] + ".npz")] if os.path.exists(p)]
+        elif nm.startswith("Ground_") and nm != "Ground_Base":
+            paths = [p for p in paths + [os.path.join(CELLS, "Side_" + nm[7:] + ".npz")] if os.path.exists(p)]
+        ob = soup_to_object(nm, paths, M, ao_hm)
+        if ob:
+            sc.collection.objects.link(ob); objs.append(ob)
+    log("objects", len(objs), "tris", sum(len(o.data.polygons) for o in objs))
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(WORK, "city.blend"))
+    export_glb(objs, os.path.join(ASSETS, "city.glb"))
+    # tree models (skipped when the species library from pipeline/treegen.py is in place)
+    if os.path.exists(os.path.join(ASSETS, "trees", "lib.json")):
+        import glb_patch
+        glb_patch.set_alpha_mask(os.path.join(ASSETS, "city.glb"), "M_atlas")
+        open(marker("export"), "w").write("ok")
+        import write_manifest
+        write_manifest.main()
+        return
+    reset_scene()
+    M = build_materials()
+    tobjs = []
+    for nm in "ABC":
+        ob = soup_to_object("Tree_" + nm, os.path.join(CELLS, "TreeModel_%s.npz" % nm), M)
+        bpy.context.scene.collection.objects.link(ob); tobjs.append(ob)
+    export_glb(tobjs, os.path.join(ASSETS, "trees_models.glb"))
+    import glb_patch
+    glb_patch.set_alpha_mask(os.path.join(ASSETS, "trees_models.glb"), "M_leaf")
+    glb_patch.set_alpha_mask(os.path.join(ASSETS, "city.glb"), "M_atlas")
+    open(marker("export"), "w").write("ok")
+    import write_manifest
+    write_manifest.main()
+
+
+def step_near():
+    """Near-camera detail meshes Near_<ix>_<iz>_NoCol (one per 100 m cell) -> web/assets/near_detail.glb."""
+    reset_scene()
+    M = build_materials()
+    objs = []
+    for f in sorted(os.listdir(CELLS)):
+        if f.startswith("Near_") and f.endswith("_NoCol.npz") and not f.endswith(".tmp.npz"):
+            ob = soup_to_object(f[:-4], os.path.join(CELLS, f), M)
+            if ob:
+                bpy.context.scene.collection.objects.link(ob); objs.append(ob)
+    log("near objects", len(objs), "tris", sum(len(o.data.polygons) for o in objs))
+    export_glb(objs, os.path.join(ASSETS, "near_detail.glb"))
+    import write_manifest
+    write_manifest.main()
+    open(marker("near"), "w").write("ok")
+
+
+def step_props():
+    """Rooftop props library -> web/assets/props.glb (nodes Prop_<type>) + roofprops.json (instances, scene coords)."""
+    reset_scene()
+    M = build_materials()
+    objs = []
+    for t, fn in RP.LIB.items():
+        S = fn()
+        tmp = os.path.join(WORK, "prop_%s.npz" % t)                  # reuse soup_to_object via a temp npz
+        S.save(tmp)
+        ob = soup_to_object("Prop_" + t, tmp, M)
+        os.remove(tmp)
+        bpy.context.scene.collection.objects.link(ob); objs.append(ob)
+        log("prop", t, len(ob.data.polygons), "tris")
+    export_glb(objs, os.path.join(ASSETS, "props.glb"))
+    items = []
+    for f in sorted(os.listdir(CELLS)):
+        if f.startswith("RoofProps_") and f.endswith(".json"):
+            for p in json.load(open(os.path.join(CELLS, f))):
+                items.append({"t": p["t"], "x": p["x"], "y": p["z"], "z": -p["y"], "ry": p["ry"], "s": p["s"]})
+    tmp = os.path.join(ASSETS, "roofprops.json.tmp")
+    json.dump({"props": items, "info": "x,z scene metres (+X east, -Z north), y = roof top, ry rotation about +Y (rad), s scale; t = node Prop_<t> in props.glb"},
+              open(tmp, "w"), separators=(",", ":"))
+    os.replace(tmp, os.path.join(ASSETS, "roofprops.json"))
+    log("roofprops", len(items))
+    import write_manifest
+    write_manifest.main()
+    open(marker("props"), "w").write("ok")
+
+
+def step_preview():
+    import preview
+    preview.main()
+
+
+STEPS = [("tex", step_tex), ("ptex", step_ptex), ("prep", step_prep), ("base", step_base), ("cells", step_cells), ("wires", step_wires),
+         ("trees", step_trees), ("export", step_export), ("near", step_near), ("props", step_props)]
+
+
+def main():
+    lower_priority()
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    force = set()
+    if "--force" in argv:
+        i = argv.index("--force"); force = set(argv[i + 1:]); argv = argv[:i]
+    want = argv or [s for s, _ in STEPS]
+    for name, fn in STEPS:
+        if name not in want:
+            continue
+        if os.path.exists(marker(name)) and name not in force and name != "export":
+            log("skip", name, "(done)"); continue
+        if name in force:
+            order = [n for n, _ in STEPS]
+            later = order[order.index(name):]
+            force.update(later)   # forcing a step invalidates every later step (markers + outputs)
+            for n in later:
+                if os.path.exists(marker(n)):
+                    os.remove(marker(n))
+            if "cells" in later:
+                for f in os.listdir(CELLS):
+                    if f.startswith(("Bldg_", "Ground_", "Detail_", "Wire_", "Side_", "Near_", "RoofProps_")) and f != "Ground_Base.npz":
+                        os.remove(os.path.join(CELLS, f))
+            if "trees" in later:
+                for f in os.listdir(CELLS):
+                    if f.startswith("TreeModel_"):
+                        os.remove(os.path.join(CELLS, f))
+        log("== step", name); t = time.time()
+        fn()
+        log("step", name, "done in %.0fs" % (time.time() - t))
+    if "preview" in want:
+        step_preview()
+
+
+main()

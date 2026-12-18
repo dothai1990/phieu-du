@@ -1,0 +1,15 @@
+{
+  "blender": {
+    "version": "4.5.18 LTS",
+    "url": "https://download.blender.org/release/Blender4.5/blender-4.5.18-windows-x64.zip",
+    "size": 398359975,
+    "sha256": "a30713554b8fe83e92114d7792a75cbc5204333b6edd886852c82195572a6c34",
+    "dir": "blender-4.5.18-windows-x64"
+  },
+  "blendergis": {
+    "repo": "https://github.com/domlysz/BlenderGIS",
+    "commit": "2add45ffec547f419cc77563a7fe976fd6c8f0c4",
+    "url": "https://codeload.github.com/domlysz/BlenderGIS/zip/{commit}",
+    "sha256": "b2780c28283c56f7d0d531a98eb1c91a22fc5f9482dc9273fb25db7f5ab19dee"
+  }
+}

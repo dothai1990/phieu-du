@@ -1,0 +1,743 @@
+{
+ "version": 1,
+ "size": 4096,
+ "origin": "top-left (v grows downward; use flipY=false or v'=1-v)",
+ "normal": {
+  "file": "normal.jpg",
+  "size": 2048,
+  "convention": "OpenGL +Y up"
+ },
+ "files": {
+  "albedo": "albedo.jpg",
+  "albedo_2k": "albedo_2k.jpg"
+ },
+ "note": "glass_rect = [x0,y0,x1,y1] opening area as fractions of the cell (0..1 inside u0..u1, v0..v1). Shadows from the photos are kept.",
+ "licence": "Atlas is a derivative of CC BY / CC BY-SA photos from Wikimedia Commons: distribute under CC BY-SA 4.0 with the attribution list below.",
+ "cells": [
+  {
+   "id": "wt014a",
+   "type": "window_tube",
+   "u0": 0.211182,
+   "v0": 0.629883,
+   "u1": 0.416504,
+   "v1": 0.787354,
+   "aspect": 1.3039,
+   "ref": 13,
+   "lit": false,
+   "glass_rect": [
+    0.2222,
+    0.1296,
+    0.7778,
+    0.8704
+   ]
+  },
+  {
+   "id": "wt014b",
+   "type": "window_tube",
+   "u0": 0.80249,
+   "v0": 0.629883,
+   "u1": 0.94873,
+   "v1": 0.755615,
+   "aspect": 1.1631,
+   "ref": 13,
+   "lit": false
+  },
+  {
+   "id": "d014",
+   "type": "door",
+   "u0": 0.001953,
+   "v0": 0.420898,
+   "u1": 0.05957,
+   "v1": 0.625977,
+   "aspect": 0.281,
+   "ref": 13,
+   "lit": false
+  },
+  {
+   "id": "sf014",
+   "type": "shopfront",
+   "u0": 0.054932,
+   "v0": 0.001953,
+   "u1": 0.151855,
+   "v1": 0.20752,
+   "aspect": 0.4715,
+   "ref": 13,
+   "lit": false
+  },
+  {
+   "id": "wf019a",
+   "type": "window_french",
+   "u0": 0.66626,
+   "v0": 0.629883,
+   "u1": 0.72998,
+   "v1": 0.758545,
+   "aspect": 0.4953,
+   "ref": 18,
+   "lit": false
+  },
+  {
+   "id": "wf019b",
+   "type": "window_french",
+   "u0": 0.733887,
+   "v0": 0.629883,
+   "u1": 0.798584,
+   "v1": 0.757324,
+   "aspect": 0.5077,
+   "ref": 18,
+   "lit": false
+  },
+  {
+   "id": "d019u",
+   "type": "door",
+   "u0": 0.254883,
+   "v0": 0.803467,
+   "u1": 0.323242,
+   "v1": 0.908936,
+   "aspect": 0.6481,
+   "ref": 18,
+   "lit": false
+  },
+  {
+   "id": "bal019",
+   "type": "balcony",
+   "u0": 0.123047,
+   "v0": 0.922607,
+   "u1": 0.328369,
+   "v1": 0.962646,
+   "aspect": 5.128,
+   "ref": 18,
+   "lit": false
+  },
+  {
+   "id": "sf019a",
+   "type": "shopfront",
+   "u0": 0.405518,
+   "v0": 0.420898,
+   "u1": 0.498535,
+   "v1": 0.623047,
+   "aspect": 0.4601,
+   "ref": 18,
+   "lit": false
+  },
+  {
+   "id": "sf019b",
+   "type": "shopfront",
+   "u0": 0.502441,
+   "v0": 0.420898,
+   "u1": 0.588379,
+   "v1": 0.623047,
+   "aspect": 0.4251,
+   "ref": 18,
+   "lit": false
+  },
+  {
+   "id": "d019",
+   "type": "door",
+   "u0": 0.389893,
+   "v0": 0.001953,
+   "u1": 0.469727,
+   "v1": 0.207275,
+   "aspect": 0.3888,
+   "ref": 18,
+   "lit": false
+  },
+  {
+   "id": "wt019",
+   "type": "window_tube",
+   "u0": 0.001953,
+   "v0": 0.922607,
+   "u1": 0.119141,
+   "v1": 0.998047,
+   "aspect": 1.5534,
+   "ref": 18,
+   "lit": false
+  },
+  {
+   "id": "d018",
+   "type": "door",
+   "u0": 0.063477,
+   "v0": 0.420898,
+   "u1": 0.156738,
+   "v1": 0.625977,
+   "aspect": 0.4548,
+   "ref": 17,
+   "lit": false
+  },
+  {
+   "id": "sf018",
+   "type": "shopfront",
+   "u0": 0.473633,
+   "v0": 0.001953,
+   "u1": 0.611328,
+   "v1": 0.207275,
+   "aspect": 0.6706,
+   "ref": 17,
+   "lit": false
+  },
+  {
+   "id": "d018b",
+   "type": "door",
+   "u0": 0.160645,
+   "v0": 0.420898,
+   "u1": 0.242676,
+   "v1": 0.625977,
+   "aspect": 0.4,
+   "ref": 17,
+   "lit": false
+  },
+  {
+   "id": "wt018v",
+   "type": "window_tube",
+   "u0": 0.151123,
+   "v0": 0.803467,
+   "u1": 0.250977,
+   "v1": 0.911133,
+   "aspect": 0.9274,
+   "ref": 17,
+   "lit": false
+  },
+  {
+   "id": "wt026a",
+   "type": "window_tube",
+   "u0": 0.615234,
+   "v0": 0.001953,
+   "u1": 0.818848,
+   "v1": 0.207275,
+   "aspect": 0.9917,
+   "ref": 25,
+   "lit": false,
+   "glass_rect": [
+    0.2222,
+    0.1296,
+    0.7778,
+    0.8704
+   ]
+  },
+  {
+   "id": "wt026b",
+   "type": "window_tube",
+   "u0": 0.822754,
+   "v0": 0.001953,
+   "u1": 0.97876,
+   "v1": 0.207275,
+   "aspect": 0.7598,
+   "ref": 25,
+   "lit": false,
+   "glass_rect": [
+    0.2222,
+    0.1296,
+    0.7778,
+    0.8704
+   ]
+  },
+  {
+   "id": "d026a",
+   "type": "door",
+   "u0": 0.155762,
+   "v0": 0.001953,
+   "u1": 0.205566,
+   "v1": 0.20752,
+   "aspect": 0.2423,
+   "ref": 25,
+   "lit": false
+  },
+  {
+   "id": "d026b",
+   "type": "door",
+   "u0": 0.246582,
+   "v0": 0.420898,
+   "u1": 0.314941,
+   "v1": 0.625977,
+   "aspect": 0.3333,
+   "ref": 25,
+   "lit": false
+  },
+  {
+   "id": "sf022",
+   "type": "shopfront",
+   "u0": 0.678223,
+   "v0": 0.420898,
+   "u1": 0.883545,
+   "v1": 0.591797,
+   "aspect": 1.2014,
+   "ref": 21,
+   "lit": false
+  },
+  {
+   "id": "d022",
+   "type": "door",
+   "u0": 0.209473,
+   "v0": 0.001953,
+   "u1": 0.307617,
+   "v1": 0.20752,
+   "aspect": 0.4774,
+   "ref": 21,
+   "lit": false
+  },
+  {
+   "id": "sf025",
+   "type": "shopfront",
+   "u0": 0.001953,
+   "v0": 0.629883,
+   "u1": 0.207275,
+   "v1": 0.799561,
+   "aspect": 1.2101,
+   "ref": 24,
+   "lit": false
+  },
+  {
+   "id": "d025",
+   "type": "door",
+   "u0": 0.311523,
+   "v0": 0.001953,
+   "u1": 0.385986,
+   "v1": 0.20752,
+   "aspect": 0.3622,
+   "ref": 24,
+   "lit": false
+  },
+  {
+   "id": "wt028a",
+   "type": "window_tube",
+   "u0": 0.514893,
+   "v0": 0.629883,
+   "u1": 0.599365,
+   "v1": 0.765869,
+   "aspect": 0.6212,
+   "ref": 27,
+   "lit": false
+  },
+  {
+   "id": "wt028b",
+   "type": "window_tube",
+   "u0": 0.327148,
+   "v0": 0.803467,
+   "u1": 0.386475,
+   "v1": 0.906982,
+   "aspect": 0.5731,
+   "ref": 27,
+   "lit": false
+  },
+  {
+   "id": "d028",
+   "type": "door",
+   "u0": 0.42041,
+   "v0": 0.629883,
+   "u1": 0.510986,
+   "v1": 0.771729,
+   "aspect": 0.6386,
+   "ref": 27,
+   "lit": false
+  },
+  {
+   "id": "d034",
+   "type": "door",
+   "u0": 0.001953,
+   "v0": 0.21167,
+   "u1": 0.111572,
+   "v1": 0.416992,
+   "aspect": 0.5339,
+   "ref": 33,
+   "lit": false
+  },
+  {
+   "id": "wt035",
+   "type": "window_tube",
+   "u0": 0.115479,
+   "v0": 0.21167,
+   "u1": 0.279053,
+   "v1": 0.416992,
+   "aspect": 0.7967,
+   "ref": 34,
+   "lit": false
+  },
+  {
+   "id": "d017",
+   "type": "door",
+   "u0": 0.282959,
+   "v0": 0.21167,
+   "u1": 0.371094,
+   "v1": 0.416992,
+   "aspect": 0.4293,
+   "ref": 16,
+   "lit": false
+  },
+  {
+   "id": "sf017",
+   "type": "shopfront",
+   "u0": 0.375,
+   "v0": 0.21167,
+   "u1": 0.477539,
+   "v1": 0.416992,
+   "aspect": 0.4994,
+   "ref": 16,
+   "lit": false
+  },
+  {
+   "id": "wt021a",
+   "type": "window_tube",
+   "u0": 0.593506,
+   "v0": 0.803467,
+   "u1": 0.65918,
+   "v1": 0.883301,
+   "aspect": 0.8226,
+   "ref": 20,
+   "lit": false
+  },
+  {
+   "id": "wt021b",
+   "type": "window_tube",
+   "u0": 0.663086,
+   "v0": 0.803467,
+   "u1": 0.717285,
+   "v1": 0.883301,
+   "aspect": 0.6789,
+   "ref": 20,
+   "lit": false,
+   "glass_rect": [
+    0.2222,
+    0.1296,
+    0.7778,
+    0.8704
+   ]
+  },
+  {
+   "id": "d021a",
+   "type": "door",
+   "u0": 0.318848,
+   "v0": 0.420898,
+   "u1": 0.401611,
+   "v1": 0.625977,
+   "aspect": 0.4036,
+   "ref": 20,
+   "lit": false
+  },
+  {
+   "id": "d021b",
+   "type": "door",
+   "u0": 0.592285,
+   "v0": 0.420898,
+   "u1": 0.674316,
+   "v1": 0.62085,
+   "aspect": 0.4103,
+   "ref": 20,
+   "lit": false
+  },
+  {
+   "id": "wt036a",
+   "type": "window_tube",
+   "u0": 0.481445,
+   "v0": 0.21167,
+   "u1": 0.613037,
+   "v1": 0.416992,
+   "aspect": 0.6409,
+   "ref": 35,
+   "lit": false,
+   "glass_rect": [
+    0.2222,
+    0.1296,
+    0.7778,
+    0.8704
+   ]
+  },
+  {
+   "id": "wt036b",
+   "type": "window_tube",
+   "u0": 0.616943,
+   "v0": 0.21167,
+   "u1": 0.67627,
+   "v1": 0.416992,
+   "aspect": 0.2889,
+   "ref": 35,
+   "lit": false
+  },
+  {
+   "id": "wt036c",
+   "type": "window_tube",
+   "u0": 0.001953,
+   "v0": 0.001953,
+   "u1": 0.051025,
+   "v1": 0.207764,
+   "aspect": 0.2384,
+   "ref": 35,
+   "lit": false
+  },
+  {
+   "id": "sf036a",
+   "type": "shopfront",
+   "u0": 0.680176,
+   "v0": 0.21167,
+   "u1": 0.814941,
+   "v1": 0.416992,
+   "aspect": 0.6564,
+   "ref": 35,
+   "lit": false
+  },
+  {
+   "id": "sf036b",
+   "type": "shopfront",
+   "u0": 0.818848,
+   "v0": 0.21167,
+   "u1": 0.944336,
+   "v1": 0.416992,
+   "aspect": 0.6112,
+   "ref": 35,
+   "lit": false
+  },
+  {
+   "id": "wf002a",
+   "type": "window_french",
+   "u0": 0.928955,
+   "v0": 0.803467,
+   "u1": 0.987305,
+   "v1": 0.881348,
+   "aspect": 0.7492,
+   "ref": 1,
+   "lit": false
+  },
+  {
+   "id": "wf002b",
+   "type": "window_french",
+   "u0": 0.721191,
+   "v0": 0.803467,
+   "u1": 0.783447,
+   "v1": 0.883301,
+   "aspect": 0.7798,
+   "ref": 1,
+   "lit": false
+  },
+  {
+   "id": "wf002c",
+   "type": "window_french",
+   "u0": 0.523193,
+   "v0": 0.803467,
+   "u1": 0.5896,
+   "v1": 0.884033,
+   "aspect": 0.8242,
+   "ref": 1,
+   "lit": false
+  },
+  {
+   "id": "wf002d",
+   "type": "window_french",
+   "u0": 0.858643,
+   "v0": 0.803467,
+   "u1": 0.925049,
+   "v1": 0.882324,
+   "aspect": 0.8421,
+   "ref": 1,
+   "lit": false
+  },
+  {
+   "id": "wf002e",
+   "type": "window_french",
+   "u0": 0.787354,
+   "v0": 0.803467,
+   "u1": 0.854736,
+   "v1": 0.883301,
+   "aspect": 0.844,
+   "ref": 1,
+   "lit": false
+  },
+  {
+   "id": "wf002h",
+   "type": "window_french",
+   "u0": 0.45459,
+   "v0": 0.803467,
+   "u1": 0.519287,
+   "v1": 0.885254,
+   "aspect": 0.791,
+   "ref": 1,
+   "lit": false
+  },
+  {
+   "id": "wf002i",
+   "type": "window_french",
+   "u0": 0.390381,
+   "v0": 0.803467,
+   "u1": 0.450684,
+   "v1": 0.888428,
+   "aspect": 0.7098,
+   "ref": 1,
+   "lit": false
+  },
+  {
+   "id": "wf004a",
+   "type": "window_french",
+   "u0": 0.603271,
+   "v0": 0.629883,
+   "u1": 0.662354,
+   "v1": 0.760986,
+   "aspect": 0.4507,
+   "ref": 3,
+   "lit": false
+  },
+  {
+   "id": "wf004c",
+   "type": "window_french",
+   "u0": 0.108154,
+   "v0": 0.803467,
+   "u1": 0.147217,
+   "v1": 0.912842,
+   "aspect": 0.3571,
+   "ref": 3,
+   "lit": false
+  },
+  {
+   "id": "wf004d",
+   "type": "window_french",
+   "u0": 0.072266,
+   "v0": 0.803467,
+   "u1": 0.104248,
+   "v1": 0.917725,
+   "aspect": 0.2799,
+   "ref": 3,
+   "lit": false
+  },
+  {
+   "id": "wf004e",
+   "type": "window_french",
+   "u0": 0.001953,
+   "v0": 0.803467,
+   "u1": 0.068359,
+   "v1": 0.918701,
+   "aspect": 0.5763,
+   "ref": 3,
+   "lit": false,
+   "glass_rect": [
+    0.2685,
+    0.1296,
+    0.6389,
+    0.8704
+   ]
+  }
+ ],
+ "attribution": [
+  {
+   "ref": 1,
+   "file": "002.jpg",
+   "title": "File:French colonial building, Hanoi (37608455455).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:French_colonial_building,_Hanoi_(37608455455).jpg",
+   "author": "Richard Mortel from Riyadh, Saudi Arabia",
+   "licence": "CC BY 2.0",
+   "licence_url": "https://creativecommons.org/licenses/by/2.0"
+  },
+  {
+   "ref": 3,
+   "file": "004.jpg",
+   "title": "File:Sở Ngoại vụ Hà Nội - 2022-09-02 01.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:S%E1%BB%9F_Ngo%E1%BA%A1i_v%E1%BB%A5_H%C3%A0_N%E1%BB%99i_-_2022-09-02_01.jpg",
+   "author": "The Hanoian",
+   "licence": "CC BY-SA 4.0",
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+   "ref": 13,
+   "file": "014.jpg",
+   "title": "File:106 Hàng Sắt, thành phố Nam Định, tỉnh Nam Định.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:106_H%C3%A0ng_S%E1%BA%AFt,_th%C3%A0nh_ph%E1%BB%91_Nam_%C4%90%E1%BB%8Bnh,_t%E1%BB%89nh_Nam_%C4%90%E1%BB%8Bnh.jpg",
+   "author": "I Love Triệu Đà",
+   "licence": "CC BY-SA 4.0",
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+   "ref": 16,
+   "file": "017.jpg",
+   "title": "File:140 Hàng Tiện, thành phố Nam Định, tỉnh Nam Định (2).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:140_H%C3%A0ng_Ti%E1%BB%87n,_th%C3%A0nh_ph%E1%BB%91_Nam_%C4%90%E1%BB%8Bnh,_t%E1%BB%89nh_Nam_%C4%90%E1%BB%8Bnh_(2).jpg",
+   "author": "I Love Triệu Đà",
+   "licence": "CC BY-SA 4.0",
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+   "ref": 17,
+   "file": "018.jpg",
+   "title": "File:140 Hàng Tiện, thành phố Nam Định, tỉnh Nam Định.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:140_H%C3%A0ng_Ti%E1%BB%87n,_th%C3%A0nh_ph%E1%BB%91_Nam_%C4%90%E1%BB%8Bnh,_t%E1%BB%89nh_Nam_%C4%90%E1%BB%8Bnh.jpg",
+   "author": "I Love Triệu Đà",
+   "licence": "CC BY-SA 4.0",
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+   "ref": 18,
+   "file": "019.jpg",
+   "title": "File:220 Trần Hưng Đạo, thành phố Nam Định, tỉnh Nam Định (1).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:220_Tr%E1%BA%A7n_H%C6%B0ng_%C4%90%E1%BA%A1o,_th%C3%A0nh_ph%E1%BB%91_Nam_%C4%90%E1%BB%8Bnh,_t%E1%BB%89nh_Nam_%C4%90%E1%BB%8Bnh_(1).jpg",
+   "author": "I Love Triệu Đà",
+   "licence": "CC BY-SA 4.0",
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+   "ref": 20,
+   "file": "021.jpg",
+   "title": "File:25 Hàng Đồng, thành phố Nam Định, tỉnh Nam Định.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:25_H%C3%A0ng_%C4%90%E1%BB%93ng,_th%C3%A0nh_ph%E1%BB%91_Nam_%C4%90%E1%BB%8Bnh,_t%E1%BB%89nh_Nam_%C4%90%E1%BB%8Bnh.jpg",
+   "author": "I Love Triệu Đà",
+   "licence": "CC BY-SA 4.0",
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+   "ref": 21,
+   "file": "022.jpg",
+   "title": "File:38 Hai Bà Trưng, thành phố Nam Định, tỉnh Nam Định (2).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:38_Hai_B%C3%A0_Tr%C6%B0ng,_th%C3%A0nh_ph%E1%BB%91_Nam_%C4%90%E1%BB%8Bnh,_t%E1%BB%89nh_Nam_%C4%90%E1%BB%8Bnh_(2).jpg",
+   "author": "I Love Triệu Đà",
+   "licence": "CC BY-SA 4.0",
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+   "ref": 24,
+   "file": "025.jpg",
+   "title": "File:68 Vị Xuyên, thành phố Nam Định, tỉnh Nam Định.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:68_V%E1%BB%8B_Xuy%C3%AAn,_th%C3%A0nh_ph%E1%BB%91_Nam_%C4%90%E1%BB%8Bnh,_t%E1%BB%89nh_Nam_%C4%90%E1%BB%8Bnh.jpg",
+   "author": "I Love Triệu Đà",
+   "licence": "CC BY-SA 4.0",
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+   "ref": 25,
+   "file": "026.jpg",
+   "title": "File:90 Hai Bà Trưng, thành phố Nam Định, tỉnh Nam Định (2).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:90_Hai_B%C3%A0_Tr%C6%B0ng,_th%C3%A0nh_ph%E1%BB%91_Nam_%C4%90%E1%BB%8Bnh,_t%E1%BB%89nh_Nam_%C4%90%E1%BB%8Bnh_(2).jpg",
+   "author": "I Love Triệu Đà",
+   "licence": "CC BY-SA 4.0",
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+   "ref": 27,
+   "file": "028.jpg",
+   "title": "File:Hai ngôi nhà cổ số 99 và 101 Phan Đình Phùng, thành phố Nam Định, tỉnh Nam Định.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Hai_ng%C3%B4i_nh%C3%A0_c%E1%BB%95_s%E1%BB%91_99_v%C3%A0_101_Phan_%C4%90%C3%ACnh_Ph%C3%B9ng,_th%C3%A0nh_ph%E1%BB%91_Nam_%C4%90%E1%BB%8Bnh,_t%E1%BB%89nh_Nam_%C4%90%E1%BB%8Bnh.jpg",
+   "author": "I Love Triệu Đà",
+   "licence": "CC BY-SA 4.0",
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+   "ref": 33,
+   "file": "034.jpg",
+   "title": "File:Cafe Phố Xưa ở Đông Hà (kiến trúc cửa), Tết năm 2018 (26).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Cafe_Ph%E1%BB%91_X%C6%B0a_%E1%BB%9F_%C4%90%C3%B4ng_H%C3%A0_(ki%E1%BA%BFn_tr%C3%BAc_c%E1%BB%ADa),_T%E1%BA%BFt_n%C4%83m_2018_(26).jpg",
+   "author": "Phương Huy",
+   "licence": "CC BY-SA 4.0",
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+   "ref": 34,
+   "file": "035.jpg",
+   "title": "File:Cafe Phố Xưa ở Đông Hà (kiến trúc cửa), Tết năm 2018 (29).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Cafe_Ph%E1%BB%91_X%C6%B0a_%E1%BB%9F_%C4%90%C3%B4ng_H%C3%A0_(ki%E1%BA%BFn_tr%C3%BAc_c%E1%BB%ADa),_T%E1%BA%BFt_n%C4%83m_2018_(29).jpg",
+   "author": "Phương Huy",
+   "licence": "CC BY-SA 4.0",
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+   "ref": 35,
+   "file": "036.jpg",
+   "title": "File:87 Hàng Cấp, thành phố Nam Định, tỉnh Nam Định (1).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:87_H%C3%A0ng_C%E1%BA%A5p,_th%C3%A0nh_ph%E1%BB%91_Nam_%C4%90%E1%BB%8Bnh,_t%E1%BB%89nh_Nam_%C4%90%E1%BB%8Bnh_(1).jpg",
+   "author": "I Love Triệu Đà",
+   "licence": "CC BY-SA 4.0",
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0"
+  }
+ ]
+}

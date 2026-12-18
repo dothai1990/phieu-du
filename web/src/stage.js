@@ -1,0 +1,391 @@
+// Renderer, sky + HDRI light, sun, fog, post chain (AO, bloom, grade, AA), quality switch. No game logic.
+// Debug URL params: tm=aces|agx|neutral (tone map), exp=<number> (exposure), post=0 (skip the composer), ao=0|1, cfg=key:value,...
+import * as THREE from 'three';
+import { Sky } from 'three/addons/objects/Sky.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
+import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
+import { CFG, wantedQuality } from './config.js';
+import { GodRaysPass, DofPass, CascadedSun, setAnisotropy } from './maxfx.js';
+import { loadGroundTextures, GROUND } from './groundmat.js';
+import { windU } from './treemat.js';
+
+export function sunDirection() {
+  const az = THREE.MathUtils.degToRad(CFG.sunAzimuthDeg);
+  const el = THREE.MathUtils.degToRad(CFG.sunElevationDeg);
+  // compass: north = -Z, east = +X
+  return new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).normalize();
+}
+
+// Fog that warms toward the sun, like real haze: patched into three's fog chunks once, constants baked in
+// (no per-material uniforms needed). Must run before any material compiles.
+function patchFog(sunDir, warm, power) {
+  const v = (c) => `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`;
+  const C = THREE.ShaderChunk;
+  if (C.fog_fragment.includes('vFogDir')) return;
+  const NL = '\n\t';
+  C.fog_pars_vertex = C.fog_pars_vertex.replace('varying float vFogDepth;', 'varying float vFogDepth;' + NL + 'varying vec3 vFogDir;');
+  C.fog_vertex = C.fog_vertex.replace('vFogDepth = - mvPosition.z;', 'vFogDepth = - mvPosition.z;' + NL + 'vFogDir = transpose( mat3( viewMatrix ) ) * mvPosition.xyz;');
+  C.fog_pars_fragment = C.fog_pars_fragment.replace('varying float vFogDepth;', 'varying float vFogDepth;' + NL + 'varying vec3 vFogDir;');
+  // D22 height fog: a negative fogDensity switches it on (low/high keep a positive one, so they fog exactly as before).
+  // World height of the fragment = cameraPosition.y + vFogDir.y; the fog thickness along the ray is averaged analytically.
+  const hf = CFG.quality.max.hfog;
+  C.fog_fragment = C.fog_fragment.replace('float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );',
+    `float fogD = vFogDepth;
+		if ( fogDensity < 0.0 ) {
+			float yc = max( cameraPosition.y - ( ${hf.y0.toFixed(2)} ), 0.0 ), dy = vFogDir.y, H = ${hf.scaleH.toFixed(2)};
+			float avg = abs( dy ) > 0.01 ? H * ( exp( - yc / H ) - exp( - ( yc + dy ) / H ) ) / dy : exp( - yc / H );
+			fogD *= 1.0 + ${hf.boost.toFixed(3)} * clamp( avg, 0.0, 1.0 );
+		}
+		float fogFactor = 1.0 - exp( - fogDensity * fogDensity * fogD * fogD );`);
+  // D24 aerial perspective: far things lose colour and lean blue-grey (the fog colour itself matches the HDRI horizon)
+  C.fog_fragment = C.fog_fragment.replace('gl_FragColor.rgb = mix( gl_FragColor.rgb,',
+    'gl_FragColor.rgb = mix( gl_FragColor.rgb, vec3( dot( gl_FragColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) ) * vec3( 0.93, 0.985, 1.07 ), clamp( fogFactor * 0.62, 0.0, 1.0 ) );\n\t\tgl_FragColor.rgb = mix( gl_FragColor.rgb,');
+  C.fog_fragment = C.fog_fragment.replace('fogColor, fogFactor',
+    `mix( fogColor, ${v(warm)}, pow( max( dot( normalize( vFogDir ), vec3( ${sunDir.x.toFixed(4)}, ${sunDir.y.toFixed(4)}, ${sunDir.z.toFixed(4)} ) ), 0.0 ), ${power.toFixed(1)} ) ), fogFactor`);
+}
+
+const TONE = { aces: THREE.ACESFilmicToneMapping, agx: THREE.AgXToneMapping, neutral: THREE.NeutralToneMapping };
+
+// Display-space finish after tone mapping: warm highlights / neutral shadows, slight saturation,
+// vignette, and a hair of noise so the sky gradient does not band in 8 bit.
+const GRADE_UNIFORMS = 'uniform float uVignette; uniform float uWarm; uniform float uSat; uniform float uAspect; uniform float uGrain; uniform float uTime;\n';
+const GRADE_BODY = `
+  vec3 c = gl_FragColor.rgb;
+  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  c += vec3(0.030, 0.012, -0.028) * uWarm * smoothstep(0.35, 0.95, l);
+  c = mix(vec3(l), c, uSat);
+  vec2 d = (vUv - 0.5) * vec2(uAspect, 1.0);
+  c *= 1.0 - uVignette * smoothstep(0.30, 0.95, length(d) * 1.25);
+  float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+  float g = fract(sin(dot(gl_FragCoord.xy + fract(uTime * 0.37) * 211.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;   // film grain: changes every frame, strongest in the mid-tones
+  gl_FragColor.rgb = c + (n - 0.5) / 255.0 + g * uGrain * (1.0 - 0.6 * abs(l * 2.0 - 1.0));
+`;
+
+export class Stage {
+  constructor(canvas) {
+    const params = new URLSearchParams(location.search);
+    // tuning aid: ?cfg=sunIntensity:3.4,envIntensity:1.2 overrides numeric CFG keys (one level: grade.warm:0.5)
+    for (const kv of (params.get('cfg') || '').split(',').filter(Boolean)) {
+      const [k, v] = kv.split(':'), path = k.split('.');
+      const o = path.length > 1 ? CFG[path[0]] : CFG;
+      if (o && Number.isFinite(parseFloat(v))) o[path[path.length - 1]] = parseFloat(v);
+    }
+    // MSAA off: the composer renders to its own targets; FXAA/SMAA run as the last pass.
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+    // ?glsldebug=1: log the compile error lines of every failing program (console truncates the default message)
+    if (params.has('glsldebug')) renderer.debug.onShaderError = (gl, prog, vs, fs) => {
+      const lines = (gl.getProgramInfoLog(prog) || '').split('\n').slice(0, 6).join(' | ');
+      const bad = (sh, n) => (gl.getShaderInfoLog(sh) || '').split('\n').slice(0, 4).join(' | ');
+      console.error('GLSLDBG prog=' + lines + ' VS=' + bad(vs) + ' FS=' + bad(fs));
+    };
+    renderer.toneMapping = TONE[params.get('tm')] ?? CFG.toneMapping;
+    renderer.toneMappingExposure = params.has('exp') ? parseFloat(params.get('exp')) : CFG.exposure;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap; // PCFSoft was removed in r18x; PCF + shadow.radius is the soft one
+    this.renderer = renderer;
+    this.params = params;
+
+    this.scene = new THREE.Scene();
+    this.scene.fog = new THREE.FogExp2(CFG.fogColor, CFG.fogDensity);
+    this.camera = new THREE.PerspectiveCamera(CFG.camFov, 1, CFG.camNear, CFG.camFar);
+    this.sunDir = sunDirection();
+    patchFog(this.sunDir, new THREE.Color(CFG.fogSunColor), CFG.fogSunPower);
+    windU.uSunDirW.value.copy(this.sunDir);
+    this.csmSun = new CascadedSun(this);
+
+    // Procedural sky: the visible sky and light source until the HDRI arrives (and if it never does).
+    const sky = new Sky();
+    sky.scale.setScalar(450000);
+    const u = sky.material.uniforms;
+    u.turbidity.value = 7;
+    u.rayleigh.value = 1.6;
+    u.mieCoefficient.value = 0.006;
+    u.mieDirectionalG.value = 0.82;
+    u.sunPosition.value.copy(this.sunDir);
+    this.scene.add(sky);
+    this.sky = sky;
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    this.pmrem = pmrem;
+    const envScene = new THREE.Scene();
+    envScene.add(sky.clone());
+    const envRT = pmrem.fromScene(envScene);
+    this.scene.environment = envRT.texture;
+    this.scene.environmentIntensity = CFG.envIntensity;
+    this.envTexture = envRT.texture;
+
+    // Lights
+    this.sun = new THREE.DirectionalLight(CFG.sunColor, CFG.sunIntensity);
+    this.sun.castShadow = true;
+    this.sun.shadow.bias = -0.0003;
+    this.sun.shadow.normalBias = 0.035;
+    this.sun.shadow.radius = 2.5;
+    this.sun.shadow.camera.near = 1;
+    this.sun.shadow.camera.far = 900;
+    this.scene.add(this.sun, this.sun.target);
+    // small sky/ground fill; the HDRI already supplies most of the ambient light
+    this.hemi = new THREE.HemisphereLight(0xa8c4ee, 0x6d5d48, CFG.hemiIntensity);
+    this.scene.add(this.hemi);
+
+    this.quality = 'low';
+    this.shadowExtent = 60;
+    this._tmp = new THREE.Vector3();
+    this._uv = new THREE.Vector2();
+    this._up = new THREE.Vector3();
+    this._pos = new THREE.Vector3();
+    this.listeners = [];
+    this._dprLevel = 0; this._dprAcc = 0; this._dprN = 0; this._dprLock = 0; this._dprDrops = 0; this._dprUp = 0;
+    this.adaptiveDpr = params.get('adapt') !== '0' && !params.has('dpr');
+    this._buildComposer(params);
+    window.addEventListener('resize', () => this.resize());
+    this.resize();
+  }
+
+  _buildComposer(params) {
+    this.usePost = params.get('post') !== '0';
+    if (!this.usePost) return;
+    const r = this.renderer;
+    // half-float scene target with a depth texture: GTAO reads it, so the scene is rendered once only
+    const depth = new THREE.DepthTexture(1, 1);
+    depth.format = THREE.DepthStencilFormat;
+    depth.type = THREE.UnsignedInt248Type;
+    const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthTexture: depth });
+    const composer = new EffectComposer(r, rt);
+    this.composer = composer;
+    composer.addPass(new RenderPass(this.scene, this.camera));
+
+    this.gtao = new GTAOPass(this.scene, this.camera, 1, 1, { depthTexture: composer.renderTarget2.depthTexture });
+    this.gtao.updateGtaoMaterial({ radius: CFG.ao.radius, distanceExponent: 1.5, thickness: 1.2, scale: 1.0, samples: 12, distanceFallOff: 1.0, screenSpaceRadius: false });
+    this.gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, rings: 2, samples: 12 });
+    this.gtao.blendIntensity = CFG.ao.intensity;
+    composer.addPass(this.gtao);
+    // the AO normal pass draws the scene with MeshNormalMaterial, which cannot draw instanced grass: hide it there
+    const ov = this.gtao._overrideVisibility.bind(this.gtao);
+    this.gtao._overrideVisibility = () => {
+      ov();
+      const g = this.grassRoot;
+      if (g && g.visible) { g.visible = false; this.gtao._visibilityCache.push(g); }
+    };
+
+    // D22 (max only; created disabled, switched on by setQuality)
+    const mx = CFG.quality.max;
+    this.godrays = new GodRaysPass(composer.renderTarget2.depthTexture, mx.godrays);
+    this.godrays.enabled = false;
+    composer.addPass(this.godrays);
+    this.dof = new DofPass(composer.renderTarget2.depthTexture, this.camera, mx.dof);
+    this.dof.enabled = false;
+    composer.addPass(this.dof);
+
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), CFG.bloom.strength, CFG.bloom.radius, CFG.bloom.threshold);
+    composer.addPass(this.bloom);
+
+    this.output = new OutputPass();
+    const m = this.output.material;
+    m.fragmentShader = m.fragmentShader
+      .replace('uniform sampler2D tDiffuse;', 'uniform sampler2D tDiffuse;\n' + GRADE_UNIFORMS)
+      .replace(/\}\s*$/, GRADE_BODY + '}');
+    Object.assign(this.output.uniforms, {
+      uVignette: { value: CFG.grade.vignette }, uWarm: { value: CFG.grade.warm },
+      uSat: { value: CFG.grade.saturation }, uAspect: { value: 1.6 }, uGrain: { value: 0.012 }, uTime: { value: 0 },
+    });
+    composer.addPass(this.output);
+
+    this.fxaa = new FXAAPass();
+    this.smaa = new SMAAPass();
+    composer.addPass(this.fxaa);
+    composer.addPass(this.smaa);
+  }
+
+  // Loads the HDRI (EXR, equirect): background, image-based light, and a sun-clipped copy for the light probe.
+  // The sun disc stays in the background (bloom) but is clipped in the probe so it does not double the real sun.
+  async loadEnvironment(url, hi = wantedQuality() === 'max' && !!CFG.quality.max.hires) {
+    const { EXRLoader } = await import('three/addons/loaders/EXRLoader.js');
+    const loader = new EXRLoader().setDataType(THREE.HalfFloatType);
+    this._envUrl = url; this._envWant = hi;
+    let tex = null;
+    if (hi) tex = await loader.loadAsync(url.replace('_2K.', '_4K.')).catch(() => null); // D22: 4K sky for max; missing file -> 2K
+    if (!tex) tex = await loader.loadAsync(url);
+    const old = this.hdri, oldRT = this._envRT;
+    tex.mapping = THREE.EquirectangularReflectionMapping;
+    tex.minFilter = tex.magFilter = THREE.LinearFilter;
+    tex.generateMipmaps = false;
+    const src = tex.image.data;
+    const clipped = new Uint16Array(src); // half-float bits: for positive values the bit pattern orders like the value
+    const MAXH = 0x4900; // 10.0
+    for (let i = 0; i < clipped.length; i++) if ((clipped[i] & 0x7fff) > MAXH) clipped[i] = (clipped[i] & 0x8000) | MAXH;
+    const probe = tex.clone();
+    probe.image = { data: clipped, width: tex.image.width, height: tex.image.height };
+    probe.needsUpdate = true;
+    const rt = this.pmrem.fromEquirectangular(probe);
+    probe.dispose();
+    this.envTexture = rt.texture; this._envRT = rt;
+    this.scene.environment = rt.texture;
+    this.scene.background = tex;
+    if (old) old.dispose();
+    if (oldRT) oldRT.dispose();
+    this.scene.backgroundIntensity = CFG.skyBackgroundIntensity;
+    // HDRI sun sits at +X (u = 0.5); turn it to the game's sun azimuth
+    const yaw = Math.atan2(this.sunDir.z, this.sunDir.x); // rotation maps world -> texture, so this puts +X onto the sun
+    this.scene.environmentRotation.y = this.scene.backgroundRotation.y = yaw + CFG.hdriYawOffset;
+    this.sky.visible = false;
+    this.hdri = tex;
+    for (const fn of this.envListeners || []) fn(rt.texture);
+  }
+
+  setQuality(q) {
+    const cfg = CFG.quality[q] || CFG.quality.low;
+    this.quality = CFG.quality[q] ? q : 'low';
+    this.cfg = cfg;
+    CFG.active = cfg; // trees.js / water.js read the per-quality knobs from here
+    if (this.sunCastWanted === undefined) this.sunCastWanted = this.sun.castShadow;
+    const P = this.params;
+    this._dprLevels = [cfg.pixelRatio, 1, 0.85].filter((v, i) => i === 0 || v < cfg.pixelRatio);
+    this._dprLevel = 0; this._dprAcc = 0; this._dprN = 0;
+    this._applyDpr();
+    const dpr = this.renderer.getPixelRatio();
+    this.renderer.setSize(window.innerWidth, window.innerHeight, false);
+    // sun shadows: cascades (max) or the single map that follows the bird
+    const cs = cfg.csm;
+    if (cs?.on && P.get('csm') !== '0') {
+      this.sun.visible = false;
+      this.csmSun.enable(cs, cfg.shadowSize);
+    } else {
+      if (this.csmSun.csm) { this.csmSun.disable(); this.sun.visible = true; }
+      const sh = this.sun.shadow;
+      if (sh.mapSize.x !== cfg.shadowSize) {
+        sh.mapSize.set(cfg.shadowSize, cfg.shadowSize);
+        if (sh.map) { sh.map.dispose(); sh.map = null; }
+      }
+    }
+    // height fog is on while fogDensity < 0 (see patchFog)
+    const hf = cfg.hfog;
+    this.scene.fog.density = hf?.on && P.get('hfog') !== '0' ? -CFG.fogDensity * hf.base : CFG.fogDensity;
+    if (this.composer) {
+      this.composer.setPixelRatio(dpr);
+      const aoOn = P.has('ao') ? P.get('ao') !== '0' : cfg.ao.on;
+      this.gtao.enabled = aoOn;
+      this.gtao.blendIntensity = cfg.ao.intensity ?? CFG.ao.intensity;
+      this.output.uniforms.uGrain.value = cfg.grain ?? 0.012;
+      this.bloom.enabled = cfg.bloom;
+      this.bloom.strength = cfg.bloomStrength ?? CFG.bloom.strength;
+      this.fxaa.enabled = cfg.aa === 'fxaa';
+      this.smaa.enabled = cfg.aa === 'smaa';
+      this.godrays.enabled = !!cfg.godrays?.on && P.get('godrays') !== '0';
+      this.dof.enabled = P.has('dof') ? P.get('dof') === '1' : !!cfg.dof?.on;
+      this._aoScale = cfg.ao.scale;
+      // fewer taps + reduced size: GTAO at full size and 12+12 samples cost ~20 ms on the iGPU
+      const sm = cfg.ao.samples || 12;
+      this.gtao.updateGtaoMaterial({ samples: sm, radius: cfg.ao.radius ?? CFG.ao.radius });
+      this.gtao.updatePdMaterial({ samples: sm, rings: cfg.ao.pdRings ?? 2 });
+    }
+    if (cfg.anisotropy || this._anisoOn) { setAnisotropy(this.scene, cfg.anisotropy ?? null); this._anisoOn = !!cfg.anisotropy; }
+    this.resize();
+    for (const fn of this.listeners) fn(this.quality, cfg);
+    if (this.csmSun.csm) this.csmSun.setupMaterials(); // after the listeners: they may have created the lake mesh
+    this._syncHires(!!cfg.hires);
+  }
+
+  // D22: 4K sky and 2K ground set follow the level (loaded at start when q=max; here when the player switches in the menu).
+  _syncHires(want) {
+    if (this._envUrl && this._envWant !== want) this.loadEnvironment(this._envUrl, want).catch((e) => console.warn('hdri switch:', e?.message || e));
+    if (GROUND.tex && GROUND.wantHi !== want) loadGroundTextures(new URL('../assets/', import.meta.url).href, want);
+  }
+
+  _applyDpr() {
+    const dpr = Math.min(window.devicePixelRatio || 1, this._dprLevels[this._dprLevel]);
+    if (this.renderer.getPixelRatio() === dpr && this._dprApplied) return;
+    this._dprApplied = true;
+    this.renderer.setPixelRatio(dpr);
+    this.renderer.setSize(window.innerWidth, window.innerHeight, false);
+    if (this.composer) { this.composer.setPixelRatio(dpr); this.resize(); }
+  }
+
+  // Adaptive resolution (call once per frame while playing, ms = frame interval): one step down when the average is
+  // above ~33 ms for 2 s, one step up when it stays under ~22 ms for 5 s (and not shortly after a drop). Only levels <= quality DPR.
+  adaptDpr(ms, now) {
+    if (!this.adaptiveDpr || this._dprLevels.length < 2) return;
+    this._dprAcc += Math.min(ms, 100); this._dprN++;
+    if (!this._dprT0) this._dprT0 = now;
+    const span = now - this._dprT0;
+    if (span < 2000) return;
+    const avg = this._dprAcc / this._dprN;
+    if (avg > 33 && this._dprLevel < this._dprLevels.length - 1) {
+      this._dprLevel++; this._dprDrops++; this._dprLock = now + 15000 * this._dprDrops; this._dprUp = 0; this._applyDpr();
+    } else if (avg < 22 && this._dprLevel > 0 && now > this._dprLock) {
+      if (++this._dprUp >= 3) { this._dprLevel--; this._dprUp = 0; this._applyDpr(); }
+    } else this._dprUp = 0;
+    this._dprAcc = 0; this._dprN = 0; this._dprT0 = now;
+  }
+
+  onQuality(fn) { this.listeners.push(fn); fn(this.quality, this.cfg || CFG.quality.low); }
+  onEnvironment(fn) { (this.envListeners ||= []).push(fn); }
+
+  resize() {
+    const w = window.innerWidth, h = window.innerHeight;
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.csmSun.frustums();
+    if (this.composer) {
+      this.composer.setSize(w, h);
+      const pr = this.renderer.getPixelRatio();
+      const bw = Math.floor(w * pr), bh = Math.floor(h * pr);
+      // AO at reduced resolution (low quality): the pass reads the full-size depth, it only writes smaller
+      const s = this._aoScale || 1;
+      if (s !== 1) this.gtao.setSize(Math.floor(bw * s), Math.floor(bh * s));
+      this.output.uniforms.uAspect.value = w / h;
+    }
+  }
+
+  // Keep the single shadow map fitted around the player; snap to texels to avoid shimmer.
+  updateShadow(center, altitude) {
+    if (this.csmSun.csm) return; // cascades follow the camera on their own (CascadedSun.update in render)
+    const ext = THREE.MathUtils.clamp(CFG.shadowNear + Math.max(0, altitude) * 0.9, CFG.shadowNear, 150);
+    const cam = this.sun.shadow.camera;
+    if (Math.abs(cam.right - ext) > 0.5) {
+      cam.left = -ext; cam.right = ext; cam.top = ext; cam.bottom = -ext;
+      cam.updateProjectionMatrix();
+    }
+    const texel = (ext * 2) / this.sun.shadow.mapSize.x;
+    // snap in light space
+    const d = this.sunDir;
+    const right = this._tmp.set(0, 1, 0).cross(d).normalize();
+    const up = this._up.copy(d).cross(right).normalize();
+    const px = Math.round(center.dot(right) / texel) * texel;
+    const py = Math.round(center.dot(up) / texel) * texel;
+    const pz = center.dot(d);
+    const pos = this._pos.copy(right).multiplyScalar(px).addScaledVector(up, py).addScaledVector(d, pz);
+    this.sun.target.position.copy(pos);
+    this.sun.position.copy(pos).addScaledVector(d, 420);
+    this.sun.target.updateMatrixWorld();
+  }
+
+  // Sun position on screen for the light-shaft pass; k fades the effect out as the camera turns away from the sun.
+  _aimGodRays() {
+    const cam = this.camera, d = this._tmp;
+    cam.updateMatrixWorld();
+    cam.getWorldDirection(d);
+    const f = d.dot(this.sunDir), k = THREE.MathUtils.smoothstep(f, 0.0, 0.6);
+    const p = this._pos.copy(cam.position).addScaledVector(this.sunDir, 1000).project(cam);
+    this.godrays.setSun(this._uv.set(p.x * 0.5 + 0.5, p.y * 0.5 + 0.5), k);
+  }
+
+  // Near plane grows with camera height (depth precision for far roads/grass), but stays under the arm length.
+  adaptNear(camY, arm = Infinity) {
+    const want = Math.min(CFG.camNear + 0.012 * Math.max(0, camY - 3), CFG.camNearMax, Math.max(0.03, arm * 0.25));
+    const cam = this.camera;
+    if (Math.abs(cam.near - want) > cam.near * 0.08) { cam.near = want; cam.updateProjectionMatrix(); this.csmSun.frustums(); }
+  }
+
+  render() {
+    this.csmSun.update();
+    if (this.godrays?.enabled) this._aimGodRays();
+    if (this.composer) { this.output.uniforms.uTime.value = performance.now() * 0.001; this.composer.render(); }
+    else this.renderer.render(this.scene, this.camera);
+  }
+}

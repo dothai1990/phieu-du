@@ -1,0 +1,481 @@
+"""Near-camera real geometry for far-city lots (web/assets/near_detail.glb, one mesh Near_<ix>_<iz>_NoCol per 100 m cell).
+
+Per lot, mirrors the facade shader (web/src/buildingmat.js) so real parts sit where the painted ones are: same bay width (`layout`), same
+floor heights (GH table), same lot-level switches (fvar = fract(seed*0.137): >0.7 balcony slab, 0.45..0.7 iron cages). Window-level random
+choices are not mirrored (GPU hash precision): cages are placed on every window of a caged lot, as the shader paints them.
+Adds: balconies (tube), cages (tube/old/tập thể), shop awnings, cantilevered upper floors (tube), French iron balconies, tập thể ledges,
+rooftop stair boxes / room doors. Materials: paint, iron, glass, cloth (cloth/iron are double sided). Deterministic from the lot seed.
+"""
+import math, random
+import numpy as np
+import osmdata as O
+import bldg as BG
+import wlayout as WL
+import winunit as WU
+from prim import Fr, wquad, squad, hquad, wbox, obox, strip, shade, col4, cyl
+
+
+def mute(c, s=0.62, v=0.86):
+    """Weathered, less saturated colour (sun-faded paint, dust): blend toward its luminance, then darken."""
+    g = 0.30 * c[0] + 0.59 * c[1] + 0.11 * c[2]
+    return tuple(max(0, min(255, int((g + (x - g) * s) * v))) for x in c[:3])
+
+GH = {0: 3.9, 1: 3.2, 2: 4.5, 3: 4.4, 4: 3.4}       # ground-floor height per style, as in the shader
+IRON = [mute(c, 0.55, 0.95) for c in ((48, 44, 42), (40, 40, 44), (110, 66, 44), (62, 92, 70), (150, 150, 146), (92, 52, 40))]   # rust / faded paint, not fresh
+AWN = [(mute(a, 0.55, 0.9), mute(b, 0.5, 0.92)) for a, b in (((200, 50, 48), (240, 238, 230)), ((52, 100, 170), (240, 238, 230)),
+       ((232, 190, 50), (238, 232, 214)), ((60, 130, 84), (238, 236, 224)), ((176, 60, 52), (176, 60, 52)), ((60, 90, 150), (60, 90, 150)),
+       ((226, 150, 60), (236, 230, 214)))]
+DOOR = [mute(c, 0.6, 0.9) for c in ((84, 60, 44), (60, 90, 120), (112, 112, 108), (58, 100, 78))]
+CLOTH = [mute(c, 0.5, 0.95) for c in ((220, 70, 70), (70, 110, 200), (240, 235, 220), (230, 190, 60), (90, 160, 100), (60, 70, 90),
+                                       (190, 160, 140), (160, 170, 180), (200, 190, 170), (120, 110, 100))]
+MAX_FLOORS = 8
+
+
+fvar_of = BG.fvar_of
+
+
+def layout(st, L, fh):
+    """-> (bays, bay width, window w, window h, sill): base values of the shader rhythm (per-floor +-1 bay and size jitter live in wlayout)."""
+    bw = WL.bay_width(st, L)
+    nb = max(1, int(math.floor(L / bw + 0.5)))
+    bw = L / nb
+    if st == 0:
+        ww, wh, sill = min(max(bw * 0.68, 1.1), 2.6), fh * 0.58, fh * 0.22
+    elif st == 1:
+        ww, wh, sill = 1.25, 1.5, 0.9
+    elif st == 2:
+        ww, wh, sill = min(bw * 0.42, 1.25), fh * 0.62, fh * 0.32
+    elif st == 4:
+        ww, wh, sill = 1.5, 1.35, 0.9
+    else:
+        ww, wh, sill = 1.2, 1.3, 0.9
+    return nb, bw, ww, wh, sill
+
+
+def floors_of(st, fh, H):
+    gh = GH[st]; out = []; fi = 0
+    while gh + fi * fh + 0.8 * fh <= H + 0.05 and fi < MAX_FLOORS:
+        out.append(gh + fi * fh); fi += 1
+    return out
+
+
+def runs_of(edge):
+    """Merged exposed runs [(u0, u1, v0)] of an edge (contiguous 7 m pieces with equal neighbour height are joined)."""
+    L = edge["L"]; out = []
+    for f0, f1, v0 in edge["segs"]:
+        if out and abs(out[-1][2] - v0) < 0.01 and abs(out[-1][1] - f0 * L) < 0.05:
+            out[-1] = (out[-1][0], f1 * L, v0)
+        else:
+            out.append((f0 * L, f1 * L, v0))
+    return out
+
+
+def run_ok(runs, u0, u1, vb):
+    for a, b, v0 in runs:
+        if a - 0.05 <= u0 and u1 <= b + 0.05 and v0 <= vb + 0.05:
+            return True
+    return False
+
+
+# ------------------------------------------------------------------ parts
+def awning(N, f, u0, u1, vtop, rng):
+    dep = rng.uniform(0.9, 1.4); drop = rng.uniform(0.3, 0.45); val = 0.2
+    c1, c2 = AWN[rng.randrange(len(AWN))]
+    n = max(2, int(round((u1 - u0) / 0.38)))
+    sw = (u1 - u0) / n
+    for k in range(n):
+        c = shade(c1 if k % 2 == 0 else c2, rng.uniform(0.86, 1.02))
+        ua, ub = u0 + k * sw, u0 + (k + 1) * sw
+        N.quad("cloth", f.P(ua, 0, vtop), f.P(ub, 0, vtop), f.P(ub, dep, vtop - drop), f.P(ua, dep, vtop - drop), (f.n[0] * drop, f.n[1] * drop, dep), None, col4(c))
+        wquad(N, f, "cloth", ua, vtop - drop - val, ub, vtop - drop, dep, shade(c, 0.78))
+    for u in (u0, u1):
+        N.tri("cloth", [f.P(u, 0, vtop), f.P(u, dep, vtop - drop), f.P(u, 0, vtop - drop)], [(0, 0)] * 3, col4(shade(c1, 0.8)))
+    for u in (u0 + 0.05, u1 - 0.05):      # two thin arms
+        strip(N, "iron", f.P(u, 0, vtop - 0.1), f.P(u, dep, vtop - drop - val), 0.03, (60, 58, 56), f.dir(1, 0))
+
+
+def slab_balcony(N, f, ua, ub, base, d, wallcol, ironc):
+    """Tube-house balcony: concrete slab + iron rail (front balusters, top/bottom rail, short side returns)."""
+    N_col = shade(wallcol, 0.82)
+    wbox(N, f, "paint", ua, ub, 0.0, d, base - 0.06, base + 0.1, N_col, cside=shade(wallcol, 0.7))
+    hv = base + 0.1; top = hv + 0.88
+    wbox(N, f, "iron", ua, ub, d - 0.07, d - 0.02, top - 0.05, top, ironc, bottom=False)
+    wquad(N, f, "iron", ua, hv + 0.08, ub, hv + 0.12, d - 0.04, ironc)
+    n = max(2, int((ub - ua) / 0.24))
+    for k in range(n + 1):
+        u = ua + 0.03 + (ub - ua - 0.06) * k / n
+        wquad(N, f, "iron", u - 0.014, hv + 0.1, u + 0.014, top - 0.05, d - 0.045, ironc)
+    for u, sg in ((ua + 0.02, -1), (ub - 0.02, 1)):
+        squad(N, f, "iron", 0.0, d - 0.04, top - 0.05, top, u, ironc, sg)
+        for w in (d * 0.35, d * 0.7):
+            squad(N, f, "iron", w - 0.014, w + 0.014, hv + 0.1, top - 0.05, u, ironc, sg)
+
+
+def cage(N, f, uc, vc, w, h, dep, ironc, roof_col):
+    """Chuồng cọp: iron box on a window, grid front, side bars, slab floor and a small sloped roof."""
+    u0, u1, v0, v1 = uc - w / 2, uc + w / 2, vc - h / 2, vc + h / 2
+    t = 0.032
+    wquad(N, f, "iron", u0, v0, u1, v0 + t, dep, ironc); wquad(N, f, "iron", u0, v1 - t, u1, v1, dep, ironc)
+    wquad(N, f, "iron", u0, v0, u0 + t, v1, dep, ironc); wquad(N, f, "iron", u1 - t, v0, u1, v1, dep, ironc)
+    nv = max(2, int(w / 0.3))
+    for k in range(1, nv):
+        u = u0 + w * k / nv
+        wquad(N, f, "iron", u - t / 2, v0, u + t / 2, v1, dep, ironc)
+    for k in range(1, 3 if h > 1.1 else 2):
+        v = v0 + h * k / (3 if h > 1.1 else 2)
+        wquad(N, f, "iron", u0, v - t / 2, u1, v + t / 2, dep, ironc)
+    for u, sg in ((u0, -1), (u1, 1)):
+        squad(N, f, "iron", 0.0, dep, v0, v0 + t, u, ironc, sg); squad(N, f, "iron", 0.0, dep, v1 - t, v1, u, ironc, sg)
+        squad(N, f, "iron", dep - t, dep, v0, v1, u, ironc, sg); squad(N, f, "iron", dep * 0.5 - t / 2, dep * 0.5 + t / 2, v0, v1, u, ironc, sg)
+    hquad(N, f, "iron", u0, u1, 0.0, dep, v0, shade(ironc, 0.8), False)
+    N.quad("iron", f.P(u0, 0, v1 + 0.02), f.P(u1, 0, v1 + 0.02), f.P(u1, dep, v1 - 0.06), f.P(u0, dep, v1 - 0.06), (0, 0, 1), None, col4(roof_col))
+
+
+def cantilever(N, f, L, vbot, vtop, dep, wallcol, st, fh, floors, rng):
+    """Upper floors pushed out over the street: box + real windows on its face."""
+    wbox(N, f, "paint", 0.0, L, 0.0, dep, vbot, vtop, shade(wallcol, 0.97), bottom=True, top=True, cside=shade(wallcol, 0.84))
+    nb, bw, ww, wh, sill = layout(st, L, fh)
+    for base in floors:
+        for bi in range(nb):
+            uc = (bi + 0.5) * bw
+            u0, u1, v0, v1 = uc - ww / 2, uc + ww / 2, base + sill, base + sill + wh
+            wquad(N, f, "paint", u0 - 0.07, v0 - 0.07, u1 + 0.07, v1 + 0.07, dep + 0.012, (236, 236, 230))
+            lit = rng.random() < 0.14
+            gc = (240, 205, 140) if lit else (shade((54, 70, 84), 0.85 + 0.6 * rng.random()))
+            wquad(N, f, "glass", u0, v0, u1, v1, dep + 0.026, gc)
+            hquad(N, f, "paint", u0 - 0.1, u1 + 0.1, dep, dep + 0.1, v0 - 0.07, (220, 220, 214))
+
+
+def fr_balcony(N, f, uc, base, wwid, d, ironc):
+    """French wrought-iron balconette in front of a tall window."""
+    u0, u1 = uc - wwid / 2, uc + wwid / 2
+    hv = base
+    wbox(N, f, "iron", u0, u1, 0.0, d, hv - 0.07, hv, shade(ironc, 1.1), cside=ironc)
+    top = hv + 0.92
+    wbox(N, f, "iron", u0, u1, d - 0.05, d, top - 0.04, top, ironc, bottom=False)
+    n = max(3, int((u1 - u0) / 0.16))
+    for k in range(n + 1):
+        u = u0 + 0.02 + (u1 - u0 - 0.04) * k / n
+        wquad(N, f, "iron", u - 0.011, hv, u + 0.011, top - 0.04, d - 0.025, ironc)
+    for u, sg in ((u0 + 0.01, -1), (u1 - 0.01, 1)):
+        squad(N, f, "iron", 0.0, d - 0.02, top - 0.04, top, u, ironc, sg)
+        for w in (d * 0.33, d * 0.66):
+            squad(N, f, "iron", w - 0.011, w + 0.011, hv, top - 0.04, u, ironc, sg)
+    for u in (u0 + 0.12, u1 - 0.12):
+        strip(N, "iron", f.P(u, 0.0, hv - 0.45), f.P(u, d * 0.9, hv - 0.07), 0.03, ironc, f.dir(1, 0))
+
+
+def tt_ledge(N, f, ua, ub, base, wallcol, ironc):
+    wbox(N, f, "paint", ua, ub, 0.0, 0.85, base - 0.1, base + 0.05, shade(wallcol, 0.72), cside=shade(wallcol, 0.6))
+    wbox(N, f, "paint", ua, ub, 0.77, 0.85, base + 0.05, base + 0.92, shade(wallcol, 0.88), bottom=False, back=True, cside=shade(wallcol, 0.8))
+
+
+def ac_unit(N, f, uc, v0):
+    """Split-system outdoor unit on a wall bracket: box + dark fan grille + short pipe."""
+    wbox(N, f, "paint", uc - 0.4, uc + 0.4, 0.0, 0.32, v0, v0 + 0.55, (206, 205, 198), bottom=True, cside=(186, 185, 178))
+    wquad(N, f, "iron", uc - 0.32, v0 + 0.08, uc - 0.02, v0 + 0.48, 0.325, (52, 54, 56))
+    strip(N, "iron", f.P(uc + 0.3, 0.0, v0 + 0.1), f.P(uc + 0.45, 0.0, v0 - 0.5), 0.03, (190, 190, 186), f.dir(0, 1))
+
+
+def garment(N, f, c0, kind, col, rng):
+    """One hanging garment: a few cloth columns whose top follows the line and whose hem is uneven; folds push neighbours in/out a little."""
+    wd = {"shirt": 0.42, "towel": 0.5, "sheet": 0.85, "trouser": 0.34}[kind]
+    hh = {"shirt": rng.uniform(0.55, 0.7), "towel": rng.uniform(0.5, 0.8), "sheet": rng.uniform(0.9, 1.3), "trouser": rng.uniform(0.7, 0.95)}[kind]
+    nc = 4 if kind != "trouser" else 3
+    tx, ty = f.t; nx, ny = f.n
+    xs = [(-wd / 2 + wd * k / nc) for k in range(nc + 1)]
+    fold = [0.0] + [rng.uniform(-0.035, 0.035) for _ in range(nc - 1)] + [0.0]
+    sag = [hh * (1.0 + rng.uniform(-0.1, 0.12)) for _ in range(nc + 1)]
+    if kind == "trouser":
+        sag = [hh, hh * 0.85, hh * 0.92, hh]
+    for k in range(nc):
+        def Pt(i, down):
+            return (c0[0] + tx * xs[i] + nx * fold[i], c0[1] + ty * xs[i] + ny * fold[i], c0[2] - down)
+        cl = shade(col, 0.88 + 0.2 * ((k + (1 if fold[k] > fold[k + 1] else 0)) % 2))
+        N.quad("cloth", Pt(k, 0.0), Pt(k + 1, 0.0), Pt(k + 1, sag[k + 1]), Pt(k, sag[k]), (f.n[0], f.n[1], 0), None, col4(cl))
+
+
+def laundry_pole(N, f, uc, v, rng):
+    """Bamboo pole out of a window, slightly bowed, with a few muted garments hanging from it."""
+    p0, p1 = f.P(uc, 0.05, v), f.P(uc + 0.25, 1.7, v + 0.3)
+    pm = ((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, (p0[2] + p1[2]) / 2 - 0.05)
+    strip(N, "iron", p0, pm, 0.045, (130, 110, 78), (0, 0, 1)); strip(N, "iron", pm, p1, 0.045, (130, 110, 78), (0, 0, 1))
+    for k in range(rng.randint(2, 4)):
+        s = 0.28 + 0.2 * k
+        a, b = (p0, pm) if s < 0.5 else (pm, p1)
+        t = s * 2 if s < 0.5 else (s - 0.5) * 2
+        c = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t - 0.03)
+        garment(N, f, c, rng.choice(("shirt", "shirt", "towel", "sheet", "trouser")), CLOTH[rng.randrange(len(CLOTH))], rng)
+
+
+def blade_sign(N, f, u, v0, rng):
+    """Shop sign hanging perpendicular to the wall."""
+    c = mute([(200, 45, 45), (45, 95, 185), (235, 195, 40), (240, 240, 235), (45, 140, 75)][rng.randrange(5)], 0.6, 0.9)
+    squad(N, f, "paint", 0.04, 0.9, v0, v0 + 0.5, u - 0.03, c, -1.0)
+    squad(N, f, "paint", 0.04, 0.9, v0, v0 + 0.5, u + 0.03, shade(c, 0.9), 1.0)
+    hquad(N, f, "paint", u - 0.03, u + 0.03, 0.04, 0.9, v0 + 0.5, (60, 60, 60), True)
+    strip(N, "iron", f.P(u, 0.0, v0 + 0.7), f.P(u, 0.9, v0 + 0.5), 0.03, (50, 50, 50), f.dir(1, 0))
+
+
+def corner_extras(N, lot, rng):
+    """Outer building corners: drainpipe on one corner (35% of lots), French quoin strips on every corner."""
+    ring, typ, H = lot["ring"], lot["typ"], lot["H"]
+    n = len(ring); cut = lot["cut"]
+    ed = {e["i"]: e for e in lot["edges"]}
+    piped = rng.random() > 0.35
+    for j in range(n):
+        e0, e1 = ed.get((j - 1) % n), ed.get(j)
+        if not e0 or not e1 or not e0["segs"] or not e1["segs"] or cut[(j - 1) % n] or cut[j]:
+            continue
+        cr = e0["t"][0] * e1["t"][1] - e0["t"][1] * e1["t"][0]
+        if not 0.5 < cr < 0.99:
+            continue
+        if typ == BG.T_FR:
+            for e, u0, u1 in ((e0, e0["L"] - 0.42, e0["L"]), (e1, 0.0, 0.42)):
+                if e["L"] > 1.2:
+                    f = Fr(e["a"], e["b"])
+                    wbox(N, f, "paint", u0, u1, 0.0, 0.035, 0.0, H - 0.5, shade(lot["col"], 1.1), bottom=False, top=True, cside=shade(lot["col"], 0.9))
+        elif not piped and typ in (BG.T_TUBE, BG.T_OLD, BG.T_TT):
+            piped = True
+            bx, by = e0["nrm"][0] + e1["nrm"][0], e0["nrm"][1] + e1["nrm"][1]; bl = math.hypot(bx, by) or 1.0
+            cx, cy = ring[j][0] + bx / bl * 0.075, ring[j][1] + by / bl * 0.075
+            cyl(N, "paint", cx, cy, 0.0, 0.04, H - 0.3, 6, (96, 98, 96), cap=True)
+            cyl(N, "paint", cx, cy, H - 0.3, 0.07, 0.12, 6, (110, 112, 110), cap=True)
+
+
+def pier_strips(N, f, L, nb, bw, ww, gh, H, wallcol, rng, runs):
+    """Hairline relief: low (1.5 cm) plaster strips on the piers between windows and at the lot edges, slightly different shade."""
+    xs = [0.0] + [k * bw - min(0.25, (bw - ww) * 0.35) for k in range(1, nb)] + [L - 0.25]
+    for k, u0 in enumerate(xs):
+        if rng.random() < 0.55:
+            continue
+        w = 0.25 if k in (0, len(xs) - 1) else min(0.5, (bw - ww) * 0.7)
+        v0 = gh + rng.uniform(0.1, 1.5); v1 = min(H - 0.3, v0 + rng.uniform(2.0, 7.0))
+        if v1 - v0 > 1.0 and run_ok(runs, u0, u0 + w, v0):
+            wbox(N, f, "paint", u0, u0 + w, 0.0, 0.015, v0, v1, shade(wallcol, rng.uniform(0.92, 1.08)), bottom=False, top=False)
+
+
+# ------------------------------------------------------------------ roof extras
+def room_details(N, lot, rng):
+    r = lot["room"]; cs = r["cs"]; H = lot["H"]; h = r["h"]
+    cx = sum(c[0] for c in cs) / 4; cy = sum(c[1] for c in cs) / 4
+    lc = lot["c"]
+    best, bd = 0, -9
+    for i in range(4):
+        f = Fr(cs[i], cs[(i + 1) % 4])
+        mid = (cs[i][0] + cs[(i + 1) % 4][0]) / 2; midy = (cs[i][1] + cs[(i + 1) % 4][1]) / 2
+        d = (f.n[0] * (lc[0] - cx) + f.n[1] * (lc[1] - cy)) + (f.n[0] * (cx - mid) + f.n[1] * (cy - midy)) * 0
+        # face whose outward normal points toward the lot centre is the open side of the roof
+        dd = f.n[0] * (lc[0] - mid) + f.n[1] * (lc[1] - midy)
+        if dd > bd:
+            best, bd = i, dd
+    f = Fr(cs[best], cs[(best + 1) % 4])
+    door_stub(N, f, f.L / 2, H, rng)
+    f2 = Fr(cs[(best + 1) % 4], cs[(best + 2) % 4])
+    if f2.L > 1.5:
+        wquad(N, f2, "paint", f2.L / 2 - 0.45, H + 1.1, f2.L / 2 + 0.45, H + 1.9, 0.011, (230, 230, 224))
+        wquad(N, f2, "glass", f2.L / 2 - 0.38, H + 1.17, f2.L / 2 + 0.38, H + 1.83, 0.022, (60, 76, 90))
+
+
+def door_stub(N, f, uc, H, rng):
+    dc = DOOR[rng.randrange(len(DOOR))]
+    wquad(N, f, "paint", uc - 0.5, H, uc + 0.5, H + 2.08, 0.011, (226, 224, 216))
+    wquad(N, f, "paint", uc - 0.42, H, uc + 0.42, H + 2.0, 0.022, dc)
+    wbox(N, f, "paint", uc - 0.7, uc + 0.7, 0.0, 0.55, H + 2.1, H + 2.18, (190, 190, 186), bottom=True)
+
+
+def stair_box(N, lot, rng):
+    cx, cy, ux, uy, L, W = lot["obb"]
+    if W < 3.0 or L < 5.0 or lot["area"] < 45:
+        return
+    rw, rl = rng.uniform(1.8, 2.4), rng.uniform(2.2, 3.0)
+    vx, vy = -uy, ux
+    for _ in range(8):
+        t = rng.uniform(-L / 2 + rl / 2 + 0.6, L / 2 - rl / 2 - 0.6) if L > rl + 1.4 else 0.0
+        s = rng.uniform(-W / 2 + rw / 2 + 0.6, W / 2 - rw / 2 - 0.6) if W > rw + 1.4 else 0.0
+        px, py = cx + ux * t + vx * s, cy + uy * t + vy * s
+        cs = [(px + ux * a + vx * b, py + uy * a + vy * b) for a, b in ((-rl / 2, -rw / 2), (rl / 2, -rw / 2), (rl / 2, rw / 2), (-rl / 2, rw / 2))]
+        if not all(O.pip(c, lot["ring"]) and O.ring_dist(c, lot["ring"]) > 0.5 for c in cs):
+            continue
+        if any(math.hypot(px - ox, py - oy) < orr + math.hypot(rl, rw) / 2 for ox, oy, orr in lot.get("occ", [])):
+            continue
+        H = lot["H"]; h = rng.uniform(2.3, 2.6); col = shade(lot["col"], rng.uniform(0.85, 1.0))
+        obox(N, "paint", px, py, H, ux, uy, rl, rw, h, col, cside=shade(col, 0.88))
+        obox(N, "paint", px, py, H + h, ux, uy, rl + 0.24, rw + 0.24, 0.1, (176, 174, 168))
+        lot.setdefault("occ", []).append((px, py, math.hypot(rl, rw) / 2 + 0.3))
+        lot["room"] = {"cs": cs, "h": h, "u": (ux, uy)}
+        room_details(N, lot, rng)
+        return
+
+
+# ------------------------------------------------------------------ window units
+CASING = [(232, 232, 226), (104, 76, 54), (160, 164, 166)]        # as the shader's frame colours: white / brown / grey (by fvar)
+SHUT = [(70, 110, 78), (120, 86, 60), (150, 155, 150), (90, 120, 150)]
+FULL_MAX_FI = 1          # floors above this get lite units on fronts (size budget of near_detail.glb)
+
+
+def mod_offset(lot, e, wn):
+    """Depth (m, +out) of the wall plane at this window: cantilevered upper floors / enclosed balcony box push it out, a set-back floor pulls it in."""
+    mod = lot.get("_mod")
+    if not mod or mod["i"] != e["i"]:
+        return 0.0
+    v0, v1, u0, u1 = wn["v0"], wn["v0"] + wn["h"], wn["u"] - wn["w"] / 2, wn["u"] + wn["w"] / 2
+    if mod["k"] == "cant":
+        return mod["dep"] if v0 >= BG.GHT[lot["typ"]] - 0.05 else 0.0
+    if mod["k"] == "step":
+        return -mod["sb"] if v0 >= mod["vs"] - 0.05 else 0.0
+    if mod["k"] == "encl":
+        return mod["dep"] if (u0 >= mod["u0"] - 0.02 and u1 <= mod["u1"] + 0.02 and v0 >= mod["vb"] and v1 <= mod["vt"]) else 0.0
+    return 0.0
+
+
+def window_units(N, lot, e, wins, runs, rng, fvar, frames):
+    """Real recessed units for the painted openings `wins` (wlayout.windows) of edge e."""
+    typ, H, seed, L = lot["typ"], lot["H"], lot["seed"], min(e["L"], 63.0)
+    cc0 = CASING[0] if fvar < 0.5 else CASING[1] if fvar < 0.8 else CASING[2]
+    if typ == BG.T_FR:
+        cc0 = (236, 234, 224)
+    wc = lot["col"]
+    cc0 = tuple(int(0.88 * a + 0.12 * b) for a, b in zip(mute(cc0, 0.8, 0.93), wc))
+    shut = mute(SHUT[int(WL.fract(seed * 0.41) * 4)], 0.75, 0.95)
+    n = 0
+    for wn in wins:
+        if wn["hole"] or wn["side"] or wn["t"] != "win":
+            continue                                     # web keeps doors, shops and side/back walls painted; fronts' windows are real
+        w, h, u, v0 = wn["w"], wn["h"], wn["u"], wn["v0"]
+        mg = 0.05 if wn["t"] == "shop" else 0.2
+        if u - w / 2 < mg or u + w / 2 > L - mg or v0 + h > H - 0.12:
+            continue
+        lod = 0 if wn["fi"] <= FULL_MAX_FI else 1
+        pad = 0.0 if wn["t"] == "shop" else 0.2
+        if not run_ok(runs, u - w / 2 - pad, u + w / 2 + pad, v0 - 0.1):
+            continue
+        off = mod_offset(lot, e, wn)
+        key = round(off, 3)
+        if key not in frames:
+            frames[key] = Fr((e["a"][0] + e["nrm"][0] * off, e["a"][1] + e["nrm"][1] * off), (e["b"][0] + e["nrm"][0] * off, e["b"][1] + e["nrm"][1] * off))
+        f = frames[key]
+        dep = rng.uniform(0.12, 0.2)
+        cc = shade(cc0, rng.uniform(0.94, 1.04))
+        t = wn["t"]
+        if t == "shop":
+            cell = WU.pick("shopfront", w, h, rng)
+            cols = max(1, int(round(w / (h * cell["g"])))) if cell else 1
+            WU.unit(N, f, u, v0 + 0.05, w, h - 0.05, cell, dep, shade(cc0, 0.9), rng, "shop", cols, shut=shut if wn["shut"] else None, lod=min(lod, 1))
+        elif False:
+            pass
+        else:
+            ty = "window_french" if typ == BG.T_FR else "window_tube"
+            cell = WU.pick(ty, w, h, rng, lit=wn["lit"])
+            if cell:
+                h = max(0.75 * h, min(1.25 * h, w / cell["g"]))
+                if v0 + h > H - 0.12:
+                    h = H - 0.12 - v0
+            osh = mute(SHUT[int(WL.fract(seed * 0.29) * 2)], 0.8, 0.95) if (typ == BG.T_FR and wn["open"]) else None
+            WU.unit(N, f, u, v0, w, h, cell, dep, cc, rng, "win", 1, shut=shut if wn["shut"] else None, open_shutter=osh, lod=lod)
+        wn["_built"] = True
+        n += 1
+    return n
+
+
+# ------------------------------------------------------------------ lot
+def lot_detail(N, lot, grid, rg):
+    typ, H, seed = lot["typ"], lot["H"], lot["seed"]
+    if lot.get("whole") or typ == BG.T_MOD or "edges" not in lot:
+        return
+    rng = random.Random(int(seed * 1000) + 991)
+    rw = random.Random(int(seed * 1000) + 313)               # windows have their own stream: changing parts above does not move them
+    fh = max(lot["floorH"], 2.5)
+    fv = fvar_of(seed)
+    fl = floors_of(typ, fh, H)
+    gh = GH[typ]
+    wallcol = lot["col"]
+    ironc = IRON[rng.randrange(len(IRON))]
+    roof_col = shade(ironc, 1.2)
+    do_awn = (typ == BG.T_TUBE and rng.random() < 0.6) or (typ == BG.T_TT and rng.random() < 0.3)
+    structural = lot.get("_mod") is not None
+    ac_p = {BG.T_TUBE: 0.24, BG.T_TT: 0.3, BG.T_FR: 0.12, BG.T_OLD: 0.15}.get(typ, 0.0)
+    pole_left = (1 + (rng.random() < 0.4)) if (typ in (BG.T_TUBE, BG.T_TT) and rng.random() < 0.45) else 0
+    blade = typ in (BG.T_TUBE, BG.T_TT) and rng.random() < 0.35
+    fr_mode = rng.choices([0, 1, 2, 3], [20, 40, 25, 15])[0]
+    bal_d = rng.uniform(0.6, 1.0); cage_d = rng.uniform(0.38, 0.55); cant_d = rng.uniform(0.5, 1.0)
+    do_awn_done = False
+    # every exposed wall gets real window units (fronts and sparse side walls)
+    for e in lot["edges"]:
+        if e["segs"] and e["L"] >= 1.5 and typ in WL.GH and e["kind"] == BG.K_FRONT:
+            e["_w"] = WL.windows(typ, seed, fh, min(e["L"], 63.0), H, 0 if e["kind"] == BG.K_FRONT else 1)
+            frames = {}
+            window_units(N, lot, e, e["_w"], runs_of(e), rw, fv, frames)
+    fronts = [e for e in lot["edges"] if e["kind"] == BG.K_FRONT and 2.2 <= e["L"] <= 63 and e["segs"]]
+    fronts.sort(key=lambda e: -e["L"])
+    for e in fronts:
+        f = Fr(e["a"], e["b"]); L = e["L"]; runs = runs_of(e)
+        nb, bw, ww, wh, sill = layout(typ, min(L, 63.0), fh)
+        wins = [wn for wn in e.get("_w", []) if wn["t"] == "win" and wn["fi"] >= 0 and not wn["hole"] and mod_offset(lot, e, wn) == 0.0]
+        if typ in (BG.T_TUBE, BG.T_TT) and do_awn and L >= 2.6:
+            for ua, ub, v0 in runs:
+                u0, u1 = max(ua, 0.3), min(ub, L - 0.3)
+                if v0 < 1.5 and u1 - u0 > 1.6:
+                    awning(N, f, u0, u1, gh - 0.88, rng)
+            do_awn = typ == BG.T_TT
+            do_awn_done = True
+        if typ == BG.T_TUBE:
+            if fv > 0.7:
+                for base in fl:
+                    for ua, ub, v0 in runs:
+                        u0, u1 = max(ua, 0.15), min(ub, L - 0.15)
+                        if u1 - u0 > 1.0 and v0 <= base - 0.1:
+                            slab_balcony(N, f, u0, u1, base, bal_d, wallcol, ironc)
+        if typ in (BG.T_TUBE, BG.T_OLD, BG.T_TT) and (0.45 < fv < 0.7 or typ == BG.T_TT):
+            for wn in wins:
+                if typ == BG.T_OLD and wn["fi"] > 0:
+                    continue
+                if typ == BG.T_TT and (wn["bi"] * 3 + int(wn["fi"] * 7)) % 3 == 0:
+                    continue
+                cw, chh = wn["w"] + 0.36, wn["h"] + 0.3
+                if run_ok(runs, wn["u"] - cw / 2, wn["u"] + cw / 2, wn["v0"] - 0.2):
+                    cage(N, f, wn["u"], wn["v0"] + wn["h"] / 2, cw, chh, cage_d, ironc, roof_col)
+        if typ == BG.T_TT:
+            for base in fl:
+                for ua, ub, v0 in runs:
+                    if v0 <= base - 0.2 and ub - ua > 1.5:
+                        tt_ledge(N, f, ua, ub, base, wallcol, ironc)
+        if typ == BG.T_FR and fr_mode:
+            maxfi = 0 if fr_mode in (1, 3) else 1
+            for wn in wins:
+                if wn["fi"] > maxfi:
+                    continue
+                if fr_mode == 3:
+                    continue
+                if run_ok(runs, wn["u"] - wn["w"] / 2 - 0.3, wn["u"] + wn["w"] / 2 + 0.3, wn["v0"] - 0.1):
+                    fr_balcony(N, f, wn["u"], wn["v0"] - 0.1, wn["w"] + 0.5, 0.55 + 0.25 * rng.random(), ironc)
+            if fr_mode == 3:
+                for base in fl[:1]:
+                    for ua, ub, v0 in runs:
+                        u0, u1 = max(ua, 0.4), min(ub, L - 0.4)
+                        if u1 - u0 > 2.0 and v0 <= base - 0.1:
+                            fr_balcony(N, f, (u0 + u1) / 2, base + sill - 0.1, u1 - u0, 0.7, ironc)
+        if typ in (BG.T_TUBE, BG.T_OLD, BG.T_TT) and not structural and L >= 3.0:
+            pier_strips(N, f, L, nb, bw, ww, gh, H, wallcol, rng, runs)
+        if ac_p > 0 and not structural:
+            for wn in wins:
+                if rng.random() < ac_p:
+                    u = wn["u"] + wn["w"] / 2 + 0.45
+                    if 0.5 < u < L - 0.5 and run_ok(runs, u - 0.45, u + 0.45, wn["v0"]):
+                        ac_unit(N, f, u, wn["v0"] - 0.1)
+            while pole_left > 0 and wins:
+                pole_left -= 1
+                wn = wins[rng.randrange(len(wins))]
+                if run_ok(runs, wn["u"] - 0.3, wn["u"] + 0.5, wn["v0"] + wn["h"]):
+                    laundry_pole(N, f, wn["u"], wn["v0"] + wn["h"] * 0.8, rng)
+        if blade and typ in (BG.T_TUBE, BG.T_TT) and not do_awn_done and L >= 3.0:
+            u = rng.choice((0.35, L - 0.35))
+            if run_ok(runs, u - 0.1, u + 0.1, 2.2):
+                blade_sign(N, f, u, gh - 1.7, rng)
+            blade = False
+    corner_extras(N, lot, rng)
+    if lot["rtype"] in (BG.RT_FLAT, BG.RT_GARDEN) and typ != BG.T_OLD and not structural:
+        if lot.get("room"):
+            room_details(N, lot, rng)
+        elif rng.random() < 0.3:
+            stair_box(N, lot, rng)

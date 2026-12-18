@@ -1,0 +1,30 @@
+{
+ "mean": {
+  "grass_a": [
+   0.1269,
+   0.1613,
+   0.0343
+  ],
+  "grass_b": [
+   0.0604,
+   0.1091,
+   0.0226
+  ],
+  "grass_dry": [
+   0.0557,
+   0.0703,
+   0.0139
+  ],
+  "dirt": [
+   0.3306,
+   0.3062,
+   0.1114
+  ]
+ },
+ "source": {
+  "grass_a": "ambientCG Grass004",
+  "grass_b": "ambientCG Grass001",
+  "grass_dry": "ambientCG Grass003",
+  "dirt": "ambientCG Ground037"
+ }
+}

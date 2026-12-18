@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phiêu Du</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="src/style.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three/build/three.module.js",
+    "three/addons/": "./vendor/three/examples/jsm/",
+    "three-mesh-bvh": "./vendor/three-mesh-bvh/index.module.js"
+  }
+}
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud" hidden>
+  <div id="altbox">Độ cao <b id="alt">0</b> m</div>
+  <div id="hinthint">H &nbsp;Phím</div>
+</div>
+
+<section id="start" class="screen">
+  <h1>Phiêu Du</h1>
+  <p id="region" class="region">Hà Nội · Hồ Gươm</p>
+  <div id="loading">
+    <div class="bar"><i id="barfill"></i></div>
+    <p id="loadtxt">Đang tải</p>
+  </div>
+  <button id="btnStart" class="primary" hidden>Bắt đầu</button>
+  <p id="errtxt" class="err" hidden></p>
+  <div class="row">
+    <span class="lbl">Chất lượng</span>
+    <div class="seg" data-quality>
+      <button data-q="low">Thấp</button>
+      <button data-q="high">Cao</button>
+      <button data-q="max" title="Cho máy tính mạnh">Tối đa</button>
+    </div>
+  </div>
+  <div class="row">
+    <button class="link" data-open="hints">Phím</button>
+    <button class="link" data-open="credits">Nguồn dữ liệu</button>
+  </div>
+</section>
+
+<section id="pause" class="screen" hidden>
+  <h1>Tạm dừng</h1>
+  <button id="btnResume" class="primary">Tiếp tục</button>
+  <div class="row">
+    <span class="lbl">Chất lượng</span>
+    <div class="seg" data-quality>
+      <button data-q="low">Thấp</button>
+      <button data-q="high">Cao</button>
+      <button data-q="max" title="Cho máy tính mạnh">Tối đa</button>
+    </div>
+  </div>
+  <div class="row">
+    <button class="link" data-open="hints">Phím</button>
+    <button class="link" data-open="credits">Nguồn dữ liệu</button>
+  </div>
+</section>
+
+<aside id="hints" class="panel" hidden>
+  <h2>Phím</h2>
+  <table>
+    <tr><td>Chuột</td><td>Nhìn</td></tr>
+    <tr><td>W / S</td><td>Tiến, lùi</td></tr>
+    <tr><td>A / D</td><td>Rẽ trái, rẽ phải</td></tr>
+    <tr><td>Space</td><td>Cất cánh, vỗ cánh</td></tr>
+    <tr><td>Shift</td><td>Hạ xuống</td></tr>
+    <tr><td>Lăn chuột</td><td>Xa, gần</td></tr>
+    <tr><td>R</td><td>Về chỗ đầu</td></tr>
+    <tr><td>H</td><td>Ẩn, hiện bảng này</td></tr>
+    <tr><td>Esc</td><td>Tạm dừng</td></tr>
+  </table>
+  <button class="link" data-close="hints">Đóng</button>
+</aside>
+
+<aside id="credits" class="panel" hidden>
+  <h2>Nguồn dữ liệu</h2>
+  <ul id="creditlist"></ul>
+  <button class="link" data-close="credits">Đóng</button>
+</aside>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

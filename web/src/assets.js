@@ -1,0 +1,227 @@
+// Asset loading: manifest.json, city/landmarks/pigeon glb (meshopt, draco, ktx2 aware), trees.json.
+// Every file is optional; missing ones are reported in `missing` and main.js falls back to placeholders.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { parseTrees } from './trees.js';
+
+const BASE = new URL('../assets/', import.meta.url).href;
+const DEFAULTS = {
+  city: 'city.glb', landmarks: 'landmarks.glb', pigeon: 'pigeon.glb', colliders: 'colliders.glb', trees: 'trees.json',
+  treeModels: 'trees_models.glb', nearDetail: 'near_detail.glb', props: 'props.glb', roofProps: 'roofprops.json',
+};
+
+async function fetchJson(name) {
+  try {
+    const r = await fetch(BASE + name, { cache: 'no-cache' });
+    if (!r.ok) return null;
+    return await r.json();
+  } catch { return null; }
+}
+
+async function exists(name) {
+  try {
+    const r = await fetch(BASE + name, { method: 'HEAD', cache: 'no-cache' });
+    return r.ok;
+  } catch { return false; }
+}
+
+// manifest.files may be {city:"city.glb",...} or ["city.glb", ...] or [{name|file|path, role|type}]
+function fileMap(manifest) {
+  const map = {};
+  const f = manifest?.files ?? manifest?.assets;
+  const rolesByName = (n) => {
+    const l = n.toLowerCase();
+    if (l.includes('tree') && l.includes('model')) return 'treeModels';
+    if (l.includes('near_detail')) return 'nearDetail';
+    if (l.includes('roofprops')) return 'roofProps';
+    if (l === 'props.glb') return 'props';
+    return Object.keys(DEFAULTS).find((k) => l.includes(k.toLowerCase()));
+  };
+  if (f && !Array.isArray(f) && typeof f === 'object') {
+    for (const [k, v] of Object.entries(f)) {
+      const name = typeof v === 'string' ? v : v?.file ?? v?.path ?? v?.name;
+      const role = DEFAULTS[k] ? k : rolesByName(k);
+      if (name && role) map[role] = name;
+    }
+  } else if (Array.isArray(f)) {
+    for (const v of f) {
+      const name = typeof v === 'string' ? v : v?.file ?? v?.path ?? v?.name;
+      if (!name) continue;
+      const role = (typeof v === 'object' && (v.role || v.type) && DEFAULTS[v.role || v.type]) || rolesByName(name.split('/').pop());
+      if (role) map[role] = name;
+    }
+  }
+  return map;
+}
+
+export function attributionList(manifest) {
+  const a = manifest?.attribution ?? manifest?.attributions ?? manifest?.credits;
+  const out = [];
+  const add = (x) => {
+    if (!x) return;
+    if (typeof x === 'string') { out.push(x); return; }
+    if (Array.isArray(x)) { x.forEach(add); return; }
+    if (typeof x === 'object') {
+      const text = x.text ?? x.name ?? x.title ?? x.source;
+      if (text) out.push(x.license && !String(text).includes(x.license) ? `${text} (${x.license})` : String(text));
+      else Object.values(x).forEach(add);
+    }
+  };
+  add(a);
+  return out;
+}
+
+export async function loadAssets(renderer, onProgress = () => {}) {
+  const manifest = await fetchJson('manifest.json');
+  // Listed files load as named; roles the manifest does not list fall back to the default name (probed with HEAD).
+  const listed = fileMap(manifest);
+  const named = { ...DEFAULTS, ...listed };
+  const hasListed = Object.keys(listed).length > 0;
+  const result = { manifest, city: null, landmarks: null, colliders: null, pigeon: null, trees: null, treeModels: null, nearDetail: null, props: null, roofProps: null, missing: [] };
+
+  const draco = new DRACOLoader().setDecoderPath(new URL('../vendor/three/examples/jsm/libs/draco/gltf/', import.meta.url).href);
+  const ktx2 = new KTX2Loader().setTranscoderPath(new URL('../vendor/three/examples/jsm/libs/basis/', import.meta.url).href).detectSupport(renderer);
+  const gltf = new GLTFLoader().setDRACOLoader(draco).setKTX2Loader(ktx2).setMeshoptDecoder(MeshoptDecoder);
+
+  const jobs = ['city', 'landmarks', 'pigeon', 'colliders', 'trees', 'treeModels', 'nearDetail', 'props', 'roofProps'];
+  const frac = Object.fromEntries(jobs.map((j) => [j, 0]));
+  const report = () => onProgress(jobs.reduce((s, j) => s + frac[j], 0) / jobs.length);
+
+  await Promise.all(jobs.map(async (role) => {
+    const name = named[role];
+    // a manifest with a files section is authoritative: unlisted roles are not probed (no 404 for the optional colliders.glb)
+    if (!name || (!listed[role] && (hasListed || !(await exists(name))))) { result.missing.push(role); frac[role] = 1; report(); return; }
+    try {
+      if (role === 'trees') {
+        result.trees = parseTrees(await (await fetch(BASE + name, { cache: 'no-cache' })).json());
+      } else if (role === 'roofProps') {
+        result.roofProps = await fetchJson(name);
+      } else {
+        result[role] = await gltf.loadAsync(BASE + name, (e) => {
+          if (e.lengthComputable) { frac[role] = e.loaded / e.total; report(); }
+        });
+      }
+    } catch (err) {
+      console.warn('asset failed:', name, err);
+      result.missing.push(role);
+    }
+    frac[role] = 1; report();
+  }));
+  draco.dispose(); ktx2.dispose();
+  result.manifest = manifest;
+  return result;
+}
+
+// Static scenery: freeze matrices, set shadow flags, sharpen textures.
+// Material sanity: with an HDRI lighting the scene, shiny dielectrics read as plastic or mirrors.
+// Non-metals get a roughness floor (glass lower); metalness only survives on real metal (gold, tin roofs).
+export function tameMaterial(m, floor = 0.55) {
+  if (!m || !m.isMeshStandardMaterial) return;
+  const glass = /glass|water/i.test(m.name);
+  const metal = /gold|metal|steel|tin/i.test(m.name);
+  m.roughness = Math.max(m.roughness ?? 1, glass ? 0.2 : metal ? 0.35 : floor);
+  if (!metal) m.metalness = Math.min(m.metalness ?? 0, 0.1);
+}
+
+export function prepareStatic(root, { castRegex = /^(Bldg_|ThapRua|CauTheHuc|DenNgocSon|ThapBut|Tree)/, castAll = false, maxAniso = 4 } = {}) {
+  root.updateMatrixWorld(true);
+  root.traverse((o) => {
+    o.matrixAutoUpdate = false;
+    if (!o.isMesh) return;
+    if (/collider/i.test(o.name)) { o.visible = false; o.castShadow = o.receiveShadow = false; return; } // collision only
+    let n = o, cast = castAll;
+    while (n && !cast) { if (castRegex.test(n.name)) cast = true; n = n.parent; }
+    o.castShadow = cast;
+    o.receiveShadow = true;
+    o.frustumCulled = true;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of mats) {
+      if (!m) continue;
+      tameMaterial(m);
+      for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']) {
+        if (m[k]) m[k].anisotropy = maxAniso;
+      }
+    }
+  });
+  return root;
+}
+
+// Merge the city's per-cell meshes (Bldg_<ix>_<iz>[_k], Ground_<ix>_<iz>[_k]) into one mesh per
+// (tile, material, class) so the GPU draws ~300 draws instead of ~2000. The original cell meshes stay in
+// the scene but invisible: world.js still builds its BVH from them (names Bldg_* keep working for probes).
+const GROUND_OFFSET = { M_grass: 2, M_pavement: 3, M_asphalt: 4 }; // overlay layers over Ground_Base: pull toward camera
+export function mergeTiles(root, { cell = 100, tile = 300 } = {}) {
+  const per = Math.max(1, Math.round(tile / cell));
+  root.updateMatrixWorld(true);
+  const rootInv = root.matrixWorld.clone().invert();
+  const groups = new Map();
+  root.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || o.userData.renderOnly) return;
+    const m = /^(Bldg|Ground)_(-?\d+)_(-?\d+)/.exec(o.name);
+    if (!m || !o.geometry?.attributes?.position) return;
+    const sig = Object.keys(o.geometry.attributes).sort().join(',') + (o.geometry.index ? 'i' : 'n');
+    const tx = Math.floor(+m[2] / per), tz = Math.floor(+m[3] / per);
+    const key = `${m[1]}|${tx}|${tz}|${o.material.uuid}|${sig}`;
+    let g = groups.get(key);
+    if (!g) groups.set(key, g = { cls: m[1], tx, tz, material: o.material, meshes: [] });
+    g.meshes.push(o);
+  });
+  const tiles = [];
+  const mats = new Map();
+  for (const g of groups.values()) {
+    const geos = g.meshes.map((o) => o.geometry.clone().applyMatrix4(o.matrixWorld).applyMatrix4(rootInv));
+    const merged = geos.length === 1 ? geos[0] : mergeGeometries(geos, false);
+    if (geos.length > 1) geos.forEach((x) => x.dispose());
+    if (!merged) continue; // incompatible attributes: leave these cells visible
+    let mat = g.material;
+    if (g.cls === 'Ground' && GROUND_OFFSET[mat.name]) {
+      mat = mats.get(mat.uuid);
+      if (!mat) {
+        mat = g.material.clone();
+        mat.polygonOffset = true; mat.polygonOffsetFactor = -1; mat.polygonOffsetUnits = -GROUND_OFFSET[g.material.name];
+        mats.set(g.material.uuid, mat);
+      }
+    }
+    const mesh = new THREE.Mesh(merged, mat);
+    mesh.name = `${g.cls}Tile_${g.tx}_${g.tz}_${g.material.name || 'm'}`;
+    mesh.userData.renderOnly = true;
+    mesh.matrixAutoUpdate = false;
+    mesh.castShadow = g.cls === 'Bldg';
+    mesh.receiveShadow = true;
+    root.add(mesh);
+    for (const o of g.meshes) {
+      o.visible = false; o.castShadow = false; o.userData.collisionOnly = true;
+      // collision needs positions + index only
+      for (const k of ['normal', 'uv', 'color', '_ba', '_bl', '_el', '_ao']) o.geometry.deleteAttribute(k);
+    }
+    tiles.push(mesh);
+  }
+  root.updateMatrixWorld(true);
+  return tiles;
+}
+
+// Pull the lake mesh out of the city: returns { geometry (world-baked), y } or null.
+export function extractWater(city) {
+  let found = null;
+  city.traverse((o) => { if (!found && o.isMesh && /^water/i.test(o.name)) found = o; });
+  if (!found) return null;
+  found.updateWorldMatrix(true, false);
+  const src = found.geometry.attributes.position;
+  const arr = new Float32Array(src.count * 3);
+  const v = new THREE.Vector3();
+  let sy = 0;
+  for (let i = 0; i < src.count; i++) {
+    v.fromBufferAttribute(src, i).applyMatrix4(found.matrixWorld);
+    arr[i * 3] = v.x; arr[i * 3 + 1] = v.y; arr[i * 3 + 2] = v.z; sy += v.y;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+  if (found.geometry.index) g.setIndex(Array.from(found.geometry.index.array));
+  const y = src.count ? sy / src.count : -0.6;
+  found.parent?.remove(found);
+  return { geometry: g, y };
+}

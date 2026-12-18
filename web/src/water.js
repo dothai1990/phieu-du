@@ -1,0 +1,189 @@
+// Lake surface. Low = standard material with sky reflection + scrolling ripples.
+// High = three.js Water (planar reflection of the scene).
+import * as THREE from 'three';
+import { Water } from 'three/addons/objects/Water.js';
+import { CFG } from './config.js';
+
+// Tileable ripple normal map from a sum of integer-frequency sines (no image file needed).
+// tilt = RMS slope of the stored normals: Hoan Kiem is a calm lake, so keep it small.
+function makeRippleNormalMap(size = 256, tilt = 0.25) {
+  const waves = [];
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 14; i++) {
+    const fx = Math.floor(rnd() * 13) - 6, fy = Math.floor(rnd() * 13) - 6;
+    if (!fx && !fy) continue;
+    waves.push({ fx, fy, ph: rnd() * 6.283, a: 1 / Math.hypot(fx, fy) });
+  }
+  const data = new Uint8Array(size * size * 4);
+  const k = 6.283185 / size;
+  const grad = new Float32Array(size * size * 2);
+  let sq = 0;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      let gx = 0, gy = 0;
+      for (const w of waves) {
+        const c = Math.cos((w.fx * x + w.fy * y) * k + w.ph) * w.a * k;
+        gx += c * w.fx; gy += c * w.fy;
+      }
+      const j = (y * size + x) * 2;
+      grad[j] = gx; grad[j + 1] = gy;
+      sq += gx * gx + gy * gy;
+    }
+  }
+  const s = tilt / Math.sqrt(sq / (size * size * 2) || 1);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const j = (y * size + x) * 2;
+      const nx = -grad[j] * s, ny = -grad[j + 1] * s, nz = 1;
+      const l = Math.hypot(nx, ny, nz);
+      const i = (y * size + x) * 4;
+      data[i] = (nx / l * 0.5 + 0.5) * 255;
+      data[i + 1] = (ny / l * 0.5 + 0.5) * 255;
+      data[i + 2] = (nz / l * 0.5 + 0.5) * 255;
+      data[i + 3] = 255;
+    }
+  }
+  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+// worldGeom: any geometry whose x/z positions outline the lake (y ignored).
+// Result lies in the local XY plane so the mesh can be rotated -90 deg about X (Water.js needs that).
+export function footprintToXY(worldGeom) {
+  const pos = worldGeom.attributes.position;
+  const n = pos.count;
+  const p = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { p[i * 3] = pos.getX(i); p[i * 3 + 1] = -pos.getZ(i); p[i * 3 + 2] = 0; }
+  let idx;
+  if (worldGeom.index) idx = Array.from(worldGeom.index.array);
+  else { idx = []; for (let i = 0; i < n; i++) idx.push(i); }
+  let area = 0;
+  for (let i = 0; i < idx.length; i += 3) {
+    const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3;
+    area += (p[b] - p[a]) * (p[c + 1] - p[a + 1]) - (p[c] - p[a]) * (p[b + 1] - p[a + 1]);
+  }
+  if (area < 0) for (let i = 0; i < idx.length; i += 3) { const t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t; }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  g.setIndex(idx);
+  // flat +Z normals (lit materials render black without them)
+  const nrm = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) nrm[i * 3 + 2] = 1;
+  g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+  g.computeBoundingBox();
+  g.computeBoundingSphere();
+  return g;
+}
+
+export class Lake {
+  constructor(stage, geomXY, y = CFG.lakeY) {
+    this.stage = stage;
+    this.normals = makeRippleNormalMap();
+    this.group = new THREE.Group();
+    this.group.rotation.x = -Math.PI / 2;
+    this.group.position.y = y;
+    this.group.updateMatrixWorld(true);
+
+    // UV from world position so any source geometry works
+    const uv = new Float32Array(geomXY.attributes.position.count * 2);
+    const pos = geomXY.attributes.position;
+    for (let i = 0; i < pos.count; i++) { uv[i * 2] = pos.getX(i) * 0.2; uv[i * 2 + 1] = pos.getY(i) * 0.2; } // 5 m tile: fine ripples
+    geomXY.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+
+    const nm = this.normals.clone();
+    nm.needsUpdate = true;
+    nm.repeat.set(1, 1);
+    this.lowTex = nm;
+    this.low = new THREE.Mesh(geomXY, new THREE.MeshStandardMaterial({
+      color: 0x5d6e4e, roughness: 0.03, metalness: 0.5, normalMap: nm,
+      normalScale: new THREE.Vector2(0.17, 0.17), envMapIntensity: 1.25, side: THREE.DoubleSide,
+    }));
+    this.low.name = 'LakeSurface';
+    this.low.receiveShadow = true;
+    this.group.add(this.low);
+    this.high = null;
+    this.reflectionHide = []; // meshes main.js wants out of the mirror pass
+    this.reflectionHooks = []; // {before(camera), after()}: swap content for the mirror pass (trees -> impostors)
+    this.geom = geomXY;
+    this.t = 0;
+    stage.scene.add(this.group);
+    this.group.updateMatrixWorld(true);
+    stage.onQuality((q, cfg) => this.setQuality(cfg));
+  }
+
+  setQuality(cfg) {
+    const wx = cfg.water; // D22 (max): sharper + blurred mirror, extra ripple detail, trees/grass drawn in it
+    const key = cfg.waterRes + (wx ? 'x' : '');
+    if (this.high && this.highKey !== key) { this.group.remove(this.high); this.high.material.dispose(); this.high = null; } // mirror size / shader changed
+    for (const t of [this.normals, this.lowTex]) t.anisotropy = cfg.anisotropy || 4;
+    if (cfg.reflection && !this.high) {
+      const w = new Water(this.geom, {
+        textureWidth: cfg.waterRes, textureHeight: cfg.waterRes,
+        waterNormals: this.normals, sunDirection: this.stage.sunDir.clone(), sunColor: 0xffe2b8,
+        waterColor: 0x3a5030, distortionScale: 0.25, fog: true, alpha: 0.96,
+      });
+      w.material.uniforms.size.value = 20; // normal map tile ~5 m
+      // stronger mirror at steep angles (stock rf0 = 0.02 reads as dark open water)
+      // and tint the mirrored sky slightly green-brown
+      w.material.fragmentShader = w.material.fragmentShader
+        .replace('float rf0 = 0.02;', 'float rf0 = 0.14;')
+        .replace('reflectionSample + specularLight', 'reflectionSample * vec3( 0.72, 0.84, 0.62 ) + specularLight');
+      if (wx) this._patchMax(w, wx);
+      this.highKey = key;
+      const orig = w.onBeforeRender;
+      w.onBeforeRender = (renderer, scene, camera) => {
+        // reflection pass without ground tiles / far tiles (they cannot show up in it)
+        const keepGrass = CFG.active?.water?.grass ? this.stage.grassRoot : null; // max: grass stays in the mirror
+        const hide = this.reflectionHide.filter((m) => m !== keepGrass);
+        const prev = hide.map((m) => m.visible); // grass may already be switched off (enabled=false)
+        for (const m of hide) m.visible = false;
+        for (const h of this.reflectionHooks) h.before(camera);
+        orig.call(w, renderer, scene, camera);
+        for (const h of this.reflectionHooks) h.after();
+        hide.forEach((m, i) => { m.visible = prev[i]; });
+      };
+      w.receiveShadow = false;
+      this.high = w;
+      this.group.add(w);
+    }
+    if (this.high) this.high.visible = cfg.reflection;
+    this.low.visible = !cfg.reflection;
+  }
+
+  // Max-only shader additions: roughness blur of the mirror (12 taps, wider with distance) and a finer ripple layer.
+  _patchMax(w, wx) {
+    const u = w.material.uniforms;
+    u.uBlur = { value: new THREE.Vector2(wx.blur / w.material.uniforms.mirrorSampler.value.image.width, wx.blur / w.material.uniforms.mirrorSampler.value.image.height) };
+    u.uDetail = { value: wx.detail };
+    w.material.fragmentShader = w.material.fragmentShader
+      .replace('uniform float time;', 'uniform float time; uniform vec2 uBlur; uniform float uDetail;')
+      .replace('return noise * 0.5 - 1.0;', `noise += ( texture2D( normalSampler, uv / vec2( 29.0, 31.0 ) + vec2( time / 23.0, - time / 27.0 ) ) - 0.5 ) * 2.0 * uDetail;
+					return noise * 0.5 - 1.0;`)
+      .replace('vec3 reflectionSample = vec3( texture2D( mirrorSampler, mirrorCoord.xy / mirrorCoord.w + distortion ) );', `vec2 muv = mirrorCoord.xy / mirrorCoord.w + distortion;
+					vec3 reflectionSample = vec3( texture2D( mirrorSampler, muv ) );
+					{
+						vec2 br = uBlur * ( 0.45 + 0.55 * smoothstep( 8.0, 160.0, distance ) );
+						for ( int i = 0; i < 12; i ++ ) {
+							float a = float( i ) * 2.39996, r = sqrt( ( float( i ) + 0.5 ) / 12.0 );
+							reflectionSample += texture2D( mirrorSampler, muv + vec2( cos( a ), sin( a ) ) * r * br ).rgb;
+						}
+						reflectionSample /= 13.0;
+					}`);
+  }
+
+  update(dt) {
+    this.t += dt;
+    this.lowTex.offset.set(this.t * 0.004, this.t * 0.0025);
+    if (this.high) this.high.material.uniforms.time.value += dt * 0.12; // slow drift
+  }
+
+  // Meshes usable for raycasts (surface height test)
+  get rayMesh() { return this.low; }
+}

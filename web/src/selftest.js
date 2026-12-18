@@ -1,0 +1,221 @@
+// ?selftest=1 : headless checks of collision, landing, walking, takeoff, altitude cap, camera arm, lake.
+// Works on real assets (Bldg_*, Ground_*, ThapRua, CauTheHuc) and on the placeholder.
+// Result goes to window.__selftest, document.title ("selftest:PASS|FAIL") and <pre id="selftest-out">.
+import * as THREE from 'three';
+import { CFG } from './config.js';
+import { scanFlat, underName, nodePos } from './probe.js';
+
+const DT = 1 / 60;
+
+export async function runSelfTest(app) {
+  const { world, player, input, stage } = app;
+  const results = [];
+  const check = (name, ok, info = '') => results.push({ name, ok: !!ok, info: String(info) });
+  const run = (sec, until) => {
+    const n = Math.round(sec / DT);
+    for (let i = 0; i < n; i++) { player.update(DT); player.updateCamera(DT); if (until?.()) return i * DT; }
+    return sec;
+  };
+  const keys = (...c) => { input.keys.clear(); c.forEach((k) => input.keys.add(k)); };
+  const lift = new THREE.Vector3(0, 0.22, 0);
+
+  // Drop the bird straight down onto spot s; true when it ends up walking on it.
+  const landAt = (s) => {
+    player.spawn({ x: s.x, y: s.y + 3, z: s.z, yaw: 0 });
+    player.cooldown = 0; player.events.length = 0;
+    keys('ShiftLeft');
+    let t = 0;
+    for (let i = 0; i < 300 && player.mode !== 'walk'; i++) { player.speed = 0.3; player.update(DT); t += DT; }
+    keys();
+    const ok = player.mode === 'walk' && Math.abs(player.pos.y - s.y) < 0.4 && player.events.includes('land');
+    return { ok, info: `${s.mesh?.name || '?'} at ${s.x.toFixed(0)},${s.z.toFixed(0)} top y=${s.y.toFixed(2)}, bird y=${player.pos.y.toFixed(2)} mode=${player.mode} t=${t.toFixed(1)}s` };
+  };
+  const notFound = (name, what) => check(name, false, `no ${what} found`);
+
+  try {
+    check('scene', world.items.length > 0, `${world.items.length} meshes, ${Math.round(world.stats.triangles)} triangles`);
+
+    // 1. roof of a real building
+    const roof = scanFlat(world, (h) => /^Bldg_/.test(h.mesh.name) && h.point.y > 5, { step: 12, flatR: 2.5, max: 1 })[0];
+    if (roof) { const r = landAt(roof); check('lands-on-roof', r.ok, r.info); } else notFound('lands-on-roof', 'flat roof');
+
+    // 2. walking on ground
+    const gr = scanFlat(world, (h) => /^Ground_/.test(h.mesh.name) && h.point.y < 3, { step: 12, flatR: 5, max: 1 })[0] || null;
+    let base = new THREE.Vector3(0, 20, 300);
+    if (gr) {
+      const r = landAt(gr);
+      check('lands-on-ground', r.ok, r.info);
+      keys('KeyW');
+      const p0 = player.pos.clone();
+      run(2);
+      const g = world.groundBelow(player.pos.x, player.pos.y + 1, player.pos.z, 0, 3);
+      check('walks-on-ground', player.mode === 'walk' && player.pos.distanceTo(p0) > 1.5 && g && Math.abs(g.y - player.pos.y) < 0.5,
+        `moved ${player.pos.distanceTo(p0).toFixed(2)} m, y=${player.pos.y.toFixed(2)} ground=${g ? g.y.toFixed(2) : 'none'}`);
+      keys('Space');
+      run(0.3);
+      keys();
+      const y0 = player.pos.y;
+      let ymax = y0;
+      for (let i = 0; i < 120; i++) { player.update(DT); ymax = Math.max(ymax, player.pos.y); }
+      check('takes-off', player.mode === 'fly' && ymax > y0 + 0.5, `mode=${player.mode} peak +${(ymax - y0).toFixed(1)} m`);
+      base = new THREE.Vector3(gr.x, gr.y + 2, gr.z);
+    } else notFound('lands-on-ground', 'flat ground');
+
+    // 3. wall of a building: bird flies at it, must stop; camera arm must pull in
+    {
+      let best = null;
+      for (let a = 0; a < 72; a++) {
+        const d = new THREE.Vector3(Math.sin(a * 0.0873), 0, -Math.cos(a * 0.0873));
+        const h = world.raycast(base, d, 200);
+        if (h && /^Bldg_/.test(h.mesh.name) && Math.abs(h.normal.y) < 0.3 && h.distance > 5 && (!best || h.distance < best.h.distance)) best = { h, d };
+      }
+      if (best) {
+        const { h: wall, d } = best;
+        const yaw = Math.atan2(-d.x, -d.z);
+        player.spawn({ x: base.x, y: base.y, z: base.z, yaw }, 'fly');
+        player.cooldown = 99;
+        keys('KeyW');
+        let crossed = 0, prev = player.pos.clone().add(lift);
+        for (let i = 0; i < 60 * 12; i++) {
+          player.update(DT);
+          const cur = player.pos.clone().add(lift);
+          if (world.segmentBlocked(prev, cur)) crossed++;
+          prev = cur;
+        }
+        const travelled = player.pos.clone().sub(base).dot(d);
+        check('wall-blocks-bird', crossed === 0 && travelled < wall.distance + 0.5,
+          `${wall.mesh.name}: wall ${wall.distance.toFixed(1)} m, travelled ${travelled.toFixed(1)} m, crossings ${crossed}`);
+
+        const stand = wall.point.clone().addScaledVector(d, -1.0);
+        player.spawn({ x: stand.x, y: stand.y, z: stand.z, yaw: yaw + Math.PI }, 'fly');
+        player.cooldown = 99; player.camYaw = yaw + Math.PI; player.aimPitch = 0; player.camDist = 6;
+        keys();
+        for (let i = 0; i < 40; i++) player.updateCamera(DT);
+        const head = player.pos.clone().add(lift);
+        const dist = stage.camera.position.distanceTo(head);
+        check('camera-arm-pulls-in', dist < 3.5, `arm ${dist.toFixed(2)} m of 6 m`);
+        check('camera-not-in-wall', !world.segmentBlocked(head, stage.camera.position), '');
+        // back flat against the wall (bird 0.35 m off it), looking level / down / up: camera must stay in free space
+        const probeOut = { normals: [], up: null, upY: 0 };
+        const bad = [];
+        for (const pitch of [0, -0.6, 0.6, 1.2]) {
+          const s2 = wall.point.clone().addScaledVector(d, -0.35);
+          player.spawn({ x: s2.x, y: s2.y, z: s2.z, yaw: yaw + Math.PI }, 'fly');
+          player.cooldown = 99; player.camYaw = yaw + Math.PI; player.aimPitch = pitch; player.camDist = 6;
+          for (let i = 0; i < 40; i++) player.updateCamera(DT);
+          const hd = player.pos.clone().add(lift);
+          const cp = stage.camera.position.clone();
+          const buried = world.collideSphere(cp.clone(), 0.04, probeOut).normals.length > 0;
+          if (world.segmentBlocked(hd, cp) || buried) bad.push(`pitch ${pitch}: arm ${cp.distanceTo(hd).toFixed(2)}${buried ? ' buried' : ' crossed'}`);
+        }
+        check('camera-back-to-wall-free', bad.length === 0, bad.join('; ') || 'free at 4 pitches');
+        player.aimPitch = -0.12;
+        player.camDist = CFG.camDistDefault;
+      } else notFound('wall-blocks-bird', 'Bldg_ wall');
+    }
+
+    // 4. landmarks: islet of the tower, deck of the bridge
+    {
+      const c = nodePos(stage.scene, 'ThapRua');
+      const spots = c ? scanFlat(world, (h) => underName(h.mesh, 'ThapRua'), { x0: c.x - 35, x1: c.x + 35, z0: c.z - 35, z1: c.z + 35, step: 1.5, flatR: 0.5, minNy: 0.9 }) : [];
+      spots.sort((a, b) => a.y - b.y);
+      if (spots[0]) { const r = landAt(spots[0]); check('lands-on-ThapRua-islet', r.ok, r.info); } else notFound('lands-on-ThapRua-islet', 'flat spot on ThapRua');
+    }
+    {
+      const c = nodePos(stage.scene, 'CauTheHuc');
+      const spots = c ? scanFlat(world, (h) => underName(h.mesh, 'CauTheHuc'), { x0: c.x - 30, x1: c.x + 30, z0: c.z - 12, z1: c.z + 12, step: 1, flatR: 1.0, flatTol: 0.2, minNy: 0.9 }) : [];
+      spots.sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z));
+      if (spots[0]) {
+        const r = landAt(spots[0]); check('lands-on-CauTheHuc-deck', r.ok, r.info);
+        // walk 5 m along the planks (either direction): no falling, no stutter
+        const s = spots[0];
+        const tries = [Math.PI / 2, -Math.PI / 2].map((yaw) => {
+          player.spawn({ x: s.x, y: s.y, z: s.z, yaw }, 'walk');
+          player.cooldown = 0; keys('KeyW');
+          let maxJump = 0, py = player.pos.y, minY = py, moved = 0;
+          for (let i = 0; i < 60 * 6 && player.mode === 'walk' && moved < 5; i++) {
+            player.update(DT); player.updateCamera(DT);
+            maxJump = Math.max(maxJump, Math.abs(player.pos.y - py)); py = player.pos.y; minY = Math.min(minY, py);
+            moved = Math.hypot(player.pos.x - s.x, player.pos.z - s.z);
+          }
+          keys();
+          return { ok: player.mode === 'walk' && moved >= 5 && minY > s.y - 0.4 && maxJump < 0.15, info: `yaw ${(yaw * 57.3).toFixed(0)}: moved ${moved.toFixed(1)} m, mode=${player.mode}, min y ${minY.toFixed(2)} (deck ${s.y.toFixed(2)}), max step ${maxJump.toFixed(3)}` };
+        });
+        check('walks-5m-on-CauTheHuc-deck', tries.some((t) => t.ok), tries.map((t) => t.info).join(' | '));
+      } else notFound('lands-on-CauTheHuc-deck', 'flat spot on CauTheHuc');
+    }
+
+    // 5. altitude cap along the lake axis
+    player.spawn({ x: 0, y: 140, z: 250, yaw: 0 }, 'fly');
+    player.cooldown = 99;
+    keys('Space');
+    run(25);
+    keys();
+    check('altitude-cap', player.pos.y <= CFG.maxAlt + 0.01 && player.pos.y > 100, `y=${player.pos.y.toFixed(1)}`);
+
+    // 5b. grass blades: grow near a lawn, and sit on the surface the bird would stand on (none buried under a path / plinth)
+    if (app.grass?.enabled) {
+      const g = app.grass, cam = stage.camera;
+      cam.position.set(105, 2, -40); g.setQuality(stage.quality); g.prime(cam);
+      const iPos = []; for (const L of g.layers) for (const c of L.chunks.values()) if (c.mesh) iPos.push(c.mesh.geometry.attributes.iPos);
+      const total = iPos.reduce((n, a) => n + a.count, 0);
+      let bad = 0, n = 0;
+      for (let k = 0; k < 600 && total; k++) {
+        const a = iPos[k % iPos.length], i = Math.floor(((k * 2654435761) % 4294967296) / 4294967296 * a.count);
+        const x = a.getX(i), y = a.getY(i), z = a.getZ(i);
+        const h = world.groundBelow(x, y + 1.5, z, 0, 4);
+        if (!h || h.water) continue;
+        n++;
+        if (h.y > y + 0.05) bad++; // something walkable above the blade foot: it would poke through a path or plinth
+      }
+      check('grass-on-lawn', total > 500 && n > 50 && bad / Math.max(1, n) < 0.02, `${total} blades near the lawn, ${bad}/${n} sampled under a path`);
+      cam.position.set(0, 60, 330);
+    }
+
+    // 6. the bird never sinks below the lake
+    if (world.water) {
+      player.spawn({ x: 0, y: 2, z: 0, yaw: 0 }, 'fly');
+      player.cooldown = 99; player.speed = 3.5;
+      keys('KeyS', 'ShiftLeft');
+      run(4);
+      keys();
+      check('lake-surface-holds', player.pos.y >= CFG.lakeY - 0.01 && player.mode === 'fly', `y=${player.pos.y.toFixed(2)} mode=${player.mode}`);
+    }
+    // 7. fast dive into the lake (vy about -17 m/s, long 50 ms frames) at both qualities: stays on the surface
+    if (world.water) {
+      const q0 = stage.quality;
+      for (const q of ['low', 'high']) {
+        stage.setQuality(q);
+        player.spawn({ x: 0, y: 60, z: 20, yaw: 0 }, 'fly');
+        player.cooldown = 99; player.speed = 17; player.aimPitch = -0.85;
+        keys('KeyW', 'ShiftLeft');
+        let minY = Infinity, maxVy = 0, reset = false;
+        for (let i = 0; i < 20 * 6; i++) {
+          player.update(0.05);
+          minY = Math.min(minY, player.pos.y); maxVy = Math.min(maxVy, player.vy);
+          if (Math.abs(player.pos.z - CFG.spawn.z) < 5 && Math.abs(player.pos.y - CFG.spawn.y) < 5) reset = true;
+        }
+        keys();
+        check(`lake-dive-${q}`, minY >= world.waterY + 0.09 && player.mode === 'fly' && !reset && maxVy < -12,
+          `min y ${minY.toFixed(2)} (water ${world.waterY.toFixed(2)}), peak descent ${maxVy.toFixed(1)} m/s, mode=${player.mode}, reset=${reset}`);
+      }
+      stage.setQuality(q0);
+      player.aimPitch = -0.12;
+    }
+    player.spawn(CFG.spawn);
+  } catch (e) {
+    check('exception', false, e?.stack || e);
+  }
+  keys();
+
+  if ((window.__errors || []).length) results.push({ name: 'page-errors', ok: false, info: window.__errors.join(' | ') });
+  const pass = results.every((r) => r.ok);
+  window.__selftest = { pass, results };
+  const pre = document.createElement('pre');
+  pre.id = 'selftest-out';
+  pre.hidden = true;
+  pre.textContent = JSON.stringify({ pass, results }, null, 1);
+  document.body.appendChild(pre);
+  document.title = `selftest:${pass ? 'PASS' : 'FAIL'}`;
+  return window.__selftest;
+}

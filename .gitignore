@@ -1,0 +1,18 @@
+# Machine-local / rebuildable
+tools/
+setup/local_paths.json
+data/work/
+data/preview/
+web/_shots/
+node_modules/
+__pycache__/
+*.pyc
+*.blend
+*.blend1
+*.part
+*.tmp
+*.log
+*.err
+# Download leftovers (installer)
+setup/_download/
+# data/raw/**/.done and *.done markers stay tracked: fetch scripts skip finished downloads by them

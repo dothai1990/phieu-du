@@ -1,0 +1,492 @@
+{
+ "version": 1,
+ "atlas": "trees/leaf_atlas.png",
+ "species": [
+  {
+   "id": "lieu",
+   "vn": "Liễu rủ",
+   "latin": "Salix babylonica",
+   "bark": "trees/bark_lieu.jpg",
+   "barkN": "trees/bark_lieu_n.jpg",
+   "tint": [
+    1.84,
+    1.794,
+    1.656
+   ],
+   "variants": [
+    {
+     "node": "lieu_v0",
+     "H": 9.28,
+     "R": 6.75,
+     "minY": -0.03,
+     "bbox": [
+      -6.0,
+      -0.03,
+      -8.18,
+      5.07,
+      9.28,
+      7.75
+     ],
+     "trunkR": 0.34,
+     "trunkH": 2.0,
+     "tris": 5274,
+     "cards": 948
+    },
+    {
+     "node": "lieu_v1",
+     "H": 11.37,
+     "R": 6.49,
+     "minY": -0.03,
+     "bbox": [
+      -6.81,
+      -0.03,
+      -7.57,
+      6.03,
+      11.37,
+      6.65
+     ],
+     "trunkR": 0.34,
+     "trunkH": 2.3,
+     "tris": 5416,
+     "cards": 948
+    },
+    {
+     "node": "lieu_v2",
+     "H": 9.09,
+     "R": 6.14,
+     "minY": -0.01,
+     "bbox": [
+      -5.13,
+      -0.01,
+      -7.25,
+      4.9,
+      9.09,
+      4.75
+     ],
+     "trunkR": 0.34,
+     "trunkH": 1.7,
+     "tris": 5010,
+     "cards": 948
+    }
+   ]
+  },
+  {
+   "id": "locvung",
+   "vn": "Lộc vừng",
+   "latin": "Barringtonia acutangula",
+   "bark": "trees/bark_locvung.jpg",
+   "barkN": "trees/bark_locvung_n.jpg",
+   "tint": [
+    1.377,
+    1.232,
+    1.131
+   ],
+   "variants": [
+    {
+     "node": "locvung_v0",
+     "H": 8.06,
+     "R": 7.8,
+     "minY": -0.03,
+     "bbox": [
+      -0.49,
+      -0.03,
+      -5.98,
+      8.48,
+      8.06,
+      2.56
+     ],
+     "trunkR": 0.3,
+     "trunkH": 2.18,
+     "tris": 6392,
+     "cards": 1380
+    },
+    {
+     "node": "locvung_v1",
+     "H": 8.57,
+     "R": 9.06,
+     "minY": -0.44,
+     "bbox": [
+      -0.28,
+      -0.44,
+      -5.47,
+      10.16,
+      8.57,
+      4.23
+     ],
+     "trunkR": 0.3,
+     "trunkH": 2.47,
+     "tris": 6822,
+     "cards": 1510
+    }
+   ]
+  },
+  {
+   "id": "si",
+   "vn": "Si, đa",
+   "latin": "Ficus microcarpa / F. virens",
+   "bark": "trees/bark_si.jpg",
+   "barkN": "trees/bark_si_n.jpg",
+   "tint": [
+    1.232,
+    1.16,
+    1.073
+   ],
+   "variants": [
+    {
+     "node": "si_v0",
+     "H": 16.32,
+     "R": 12.43,
+     "minY": -1.32,
+     "bbox": [
+      -13.37,
+      -1.32,
+      -12.71,
+      14.57,
+      16.32,
+      14.09
+     ],
+     "trunkR": 0.78,
+     "trunkH": 6.84,
+     "tris": 26948,
+     "cards": 6545
+    },
+    {
+     "node": "si_v1",
+     "H": 14.03,
+     "R": 11.0,
+     "minY": -1.76,
+     "bbox": [
+      -9.61,
+      -1.76,
+      -10.73,
+      13.05,
+      14.03,
+      11.18
+     ],
+     "trunkR": 0.6,
+     "trunkH": 5.51,
+     "tris": 24386,
+     "cards": 6184
+    },
+    {
+     "node": "si_v2",
+     "H": 20.16,
+     "R": 13.86,
+     "minY": -1.74,
+     "bbox": [
+      -14.99,
+      -1.74,
+      -12.49,
+      15.73,
+      20.16,
+      14.12
+     ],
+     "trunkR": 0.95,
+     "trunkH": 7.98,
+     "tris": 28262,
+     "cards": 6563
+    }
+   ]
+  },
+  {
+   "id": "sau",
+   "vn": "Sấu",
+   "latin": "Dracontomelon duperreanum",
+   "bark": "trees/bark_sau.jpg",
+   "barkN": "trees/bark_sau_n.jpg",
+   "tint": [
+    1.275,
+    1.224,
+    1.156
+   ],
+   "variants": [
+    {
+     "node": "sau_v0",
+     "H": 16.33,
+     "R": 6.67,
+     "minY": -0.0,
+     "bbox": [
+      -6.81,
+      -0.0,
+      -6.63,
+      6.98,
+      16.33,
+      5.49
+     ],
+     "trunkR": 0.36,
+     "trunkH": 7.03,
+     "tris": 3294,
+     "cards": 495
+    },
+    {
+     "node": "sau_v1",
+     "H": 13.28,
+     "R": 5.79,
+     "minY": -0.0,
+     "bbox": [
+      -5.26,
+      -0.0,
+      -6.01,
+      4.87,
+      13.28,
+      6.24
+     ],
+     "trunkR": 0.36,
+     "trunkH": 5.92,
+     "tris": 3020,
+     "cards": 495
+    }
+   ]
+  },
+  {
+   "id": "xacu",
+   "vn": "Xà cừ",
+   "latin": "Khaya senegalensis",
+   "bark": "trees/bark_xacu.jpg",
+   "barkN": "trees/bark_xacu_n.jpg",
+   "tint": [
+    1.16,
+    1.131,
+    1.073
+   ],
+   "variants": [
+    {
+     "node": "xacu_v0",
+     "H": 22.04,
+     "R": 11.75,
+     "minY": -0.0,
+     "bbox": [
+      -11.15,
+      -0.0,
+      -12.46,
+      12.51,
+      22.04,
+      11.57
+     ],
+     "trunkR": 0.58,
+     "trunkH": 9.03,
+     "tris": 16358,
+     "cards": 3885
+    },
+    {
+     "node": "xacu_v1",
+     "H": 18.24,
+     "R": 11.13,
+     "minY": -0.24,
+     "bbox": [
+      -7.56,
+      -0.24,
+      -8.27,
+      11.34,
+      18.24,
+      12.41
+     ],
+     "trunkR": 0.58,
+     "trunkH": 7.52,
+     "tris": 16380,
+     "cards": 4095
+    }
+   ]
+  },
+  {
+   "id": "phuong",
+   "vn": "Phượng vĩ",
+   "latin": "Delonix regia",
+   "bark": "trees/bark_phuong.jpg",
+   "barkN": "trees/bark_phuong_n.jpg",
+   "tint": [
+    1.16,
+    1.102,
+    1.015
+   ],
+   "variants": [
+    {
+     "node": "phuong_v0",
+     "H": 13.5,
+     "R": 10.73,
+     "minY": -1.09,
+     "bbox": [
+      -10.25,
+      -1.09,
+      -11.17,
+      11.16,
+      13.5,
+      11.14
+     ],
+     "trunkR": 0.4,
+     "trunkH": 6.0,
+     "tris": 9038,
+     "cards": 2000
+    },
+    {
+     "node": "phuong_v1",
+     "H": 10.95,
+     "R": 10.43,
+     "minY": -1.11,
+     "bbox": [
+      -12.23,
+      -1.11,
+      -8.98,
+      11.95,
+      10.95,
+      9.29
+     ],
+     "trunkR": 0.4,
+     "trunkH": 5.4,
+     "tris": 8976,
+     "cards": 2150
+    }
+   ]
+  },
+  {
+   "id": "bang",
+   "vn": "Bàng",
+   "latin": "Terminalia catappa",
+   "bark": "trees/bark_bang.jpg",
+   "barkN": "trees/bark_bang_n.jpg",
+   "tint": [
+    1.087,
+    1.015,
+    0.928
+   ],
+   "variants": [
+    {
+     "node": "bang_v0",
+     "H": 11.54,
+     "R": 6.94,
+     "minY": -0.72,
+     "bbox": [
+      -7.35,
+      -0.72,
+      -7.11,
+      7.35,
+      11.54,
+      7.11
+     ],
+     "trunkR": 0.34,
+     "trunkH": 3.38,
+     "tris": 5262,
+     "cards": 1125
+    },
+    {
+     "node": "bang_v1",
+     "H": 10.06,
+     "R": 6.98,
+     "minY": -0.0,
+     "bbox": [
+      -7.11,
+      -0.0,
+      -7.78,
+      5.93,
+      10.06,
+      6.21
+     ],
+     "trunkR": 0.34,
+     "trunkH": 2.83,
+     "tris": 4862,
+     "cards": 1050
+    }
+   ]
+  },
+  {
+   "id": "sua",
+   "vn": "Sưa",
+   "latin": "Dalbergia tonkinensis",
+   "bark": "trees/bark_sua.jpg",
+   "barkN": "trees/bark_sua_n.jpg",
+   "tint": [
+    1.276,
+    1.232,
+    1.16
+   ],
+   "variants": [
+    {
+     "node": "sua_v0",
+     "H": 11.08,
+     "R": 6.47,
+     "minY": -1.29,
+     "bbox": [
+      -6.23,
+      -1.29,
+      -6.64,
+      6.39,
+      11.08,
+      7.33
+     ],
+     "trunkR": 0.27,
+     "trunkH": 5.32,
+     "tris": 2038,
+     "cards": 225
+    },
+    {
+     "node": "sua_v1",
+     "H": 9.99,
+     "R": 6.3,
+     "minY": -0.0,
+     "bbox": [
+      -6.74,
+      -0.0,
+      -5.94,
+      4.57,
+      9.99,
+      6.53
+     ],
+     "trunkR": 0.27,
+     "trunkH": 4.37,
+     "tris": 1890,
+     "cards": 225
+    }
+   ]
+  },
+  {
+   "id": "banglang",
+   "vn": "Bằng lăng",
+   "latin": "Lagerstroemia speciosa",
+   "bark": "trees/bark_banglang.jpg",
+   "barkN": "trees/bark_banglang_n.jpg",
+   "tint": [
+    1.276,
+    1.232,
+    1.16
+   ],
+   "variants": [
+    {
+     "node": "banglang_v0",
+     "H": 10.51,
+     "R": 5.36,
+     "minY": -0.01,
+     "bbox": [
+      -2.72,
+      -0.01,
+      -3.21,
+      6.14,
+      10.51,
+      5.24
+     ],
+     "trunkR": 0.28,
+     "trunkH": 3.06,
+     "tris": 4078,
+     "cards": 840
+    },
+    {
+     "node": "banglang_v1",
+     "H": 9.54,
+     "R": 6.11,
+     "minY": -0.03,
+     "bbox": [
+      -5.66,
+      -0.03,
+      -5.29,
+      7.36,
+      9.54,
+      6.13
+     ],
+     "trunkR": 0.28,
+     "trunkH": 2.72,
+     "tris": 7794,
+     "cards": 1670
+    }
+   ]
+  }
+ ]
+}

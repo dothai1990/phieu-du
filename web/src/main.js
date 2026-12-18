@@ -1,0 +1,407 @@
+// Entry: builds the stage, loads assets (or placeholders), runs the loop.
+// Debug URL params: autostart=1, cam=overview|fly|landed|thaprua|thehuc|street, q=low|high, x/y/z, yaw/pitch (degrees), selftest=1, fps=1
+import * as THREE from 'three';
+import { CFG, DEFAULT_ATTRIBUTION } from './config.js';
+import { Stage } from './stage.js';
+import { Lake, footprintToXY } from './water.js';
+import { World } from './world.js';
+import { Input } from './input.js';
+import { Pigeon } from './pigeon.js';
+import { Player } from './player.js';
+import { UI } from './ui.js';
+import { buildPlaceholder } from './placeholder.js';
+import { scanFlat, nodePos, pickStreet, underName } from './probe.js';
+import { buildTrees, buildTreesFromModels } from './trees.js';
+import { GrassSystem } from './grass.js';
+import { loadGroundTextures, patchGroundMaterial, isGrassMaterial, buildWetField } from './groundmat.js';
+import { loadAssets, prepareStatic, mergeTiles, extractWater, attributionList } from './assets.js';
+import { patchBuildingMaterials, patchRoads, setupAO, setNearDetail, setRoofProps, aoUniform } from './buildingmat.js';
+import { NearDetail } from './neardetail.js';
+import { initFacadeAtlas, useAtlasOnNear } from './facadeatlas.js';
+import { RoofProps } from './props.js';
+
+const params = new URLSearchParams(location.search);
+const ui = new UI();
+const canvas = document.getElementById('c');
+const app = { params, ui };
+window.__app = app;
+window.__errors = [];
+window.addEventListener('error', (e) => window.__errors.push(String(e.message)));
+window.addEventListener('unhandledrejection', (e) => window.__errors.push(String(e.reason)));
+
+let stage;
+try {
+  stage = new Stage(canvas);
+} catch (e) {
+  ui.showError('Trình duyệt không hỗ trợ đồ họa 3D. Hãy dùng Chrome hoặc Edge bản mới.');
+  throw e;
+}
+app.stage = stage;
+{
+  const gl = stage.renderer.getContext();
+  const ext = gl.getExtension('WEBGL_debug_renderer_info');
+  app.glRenderer = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'unknown';
+}
+
+// perf A/B switches: refl=0 (no mirror pass), shadow=0, dpr=<n>
+if (params.get('refl') === '0') for (const k in CFG.quality) CFG.quality[k].reflection = false;
+if (params.has('dpr')) for (const k in CFG.quality) CFG.quality[k].pixelRatio = parseFloat(params.get('dpr'));
+if (params.get('shadow') === '0') stage.sun.castShadow = false;
+let quality = params.get('q') || localStorage.getItem('hoguom.quality') || 'low';
+if (!CFG.quality[quality]) quality = 'low';
+ui.setQuality(quality);
+ui.onQuality = (q) => { quality = q; localStorage.setItem('hoguom.quality', q); ui.setQuality(q); stage.setQuality(q); };
+
+const world = new World();
+const input = new Input(canvas);
+const pigeon = new Pigeon();
+let player = null, lake = null, grass = null, near = null, roofProps = null, atlas = null;
+let state = 'loading'; // loading | menu | play | pause
+let frozenCam = false;
+app.world = world; app.input = input;
+
+async function init() {
+  ui.setProgress(0);
+  // HDRI sky light loads alongside the assets; if it fails the procedural sky stays
+  const envJob = stage.loadEnvironment(new URL('../assets/' + CFG.hdri, import.meta.url).href)
+    .catch((e) => console.warn('hdri not loaded, using procedural sky:', e?.message || e));
+  const assets = await loadAssets(stage.renderer, (p) => ui.setProgress(p * 0.7));
+  await envJob;
+  const groundOk = params.get('ground') === '0' ? false : await loadGroundTextures(new URL('../assets/', import.meta.url).href);
+  app.assets = assets;
+  ui.setRegion(assets.manifest?.region);
+
+  // --- scenery: real city or placeholder
+  let waterInfo = null;
+  let treeList = assets.trees;
+  const scenery = new THREE.Group();
+  scenery.name = 'Scenery';
+  if (assets.city) {
+    const city = assets.city.scene;
+    waterInfo = extractWater(city);
+    prepareStatic(city);
+    patchBuildingMaterials(city, stage); // procedural facades/roofs (buildingmat.js)
+    atlas = await initFacadeAtlas(stage, new URL('../assets/', import.meta.url).href, assets.manifest); // D24 photo windows/doors/shops (null = drawn ones stay)
+    app.tiles = params.get('tiles') === '0' ? [] : mergeTiles(city); // tiles=0: A/B against per-cell draws
+    scenery.add(city);
+  } else {
+    const ph = buildPlaceholder();
+    scenery.add(ph.root);
+    waterInfo = { geometry: ph.lakeGeo, y: ph.waterY, xy: true };
+    if (!treeList) treeList = ph.trees;
+  }
+  let landmarks = null;
+  if (assets.landmarks) { landmarks = assets.landmarks.scene; prepareStatic(landmarks, { castAll: true }); scenery.add(landmarks); }
+  let treeGroup = null;
+  if (treeList?.length && params.get('trees') !== '0') { // trees=0: A/B for perf
+    const models = assets.treeModels ? buildTreesFromModels(treeList, assets.treeModels, { renderer: stage.renderer }) : null;
+    if (models?.userData.whenReady) await models.userData.whenReady; // textures + impostor bake (trees.js)
+    treeGroup = models;
+    scenery.add(models || buildTrees(treeList));
+  }
+  stage.scene.add(scenery);
+
+  // --- lake
+  if (waterInfo) {
+    const geo = waterInfo.xy ? waterInfo.geometry : footprintToXY(waterInfo.geometry);
+    lake = new Lake(stage, geo, waterInfo.y);
+    world.setWater(lake.rayMesh);
+    if (groundOk && !waterInfo.xy) buildWetField(waterInfo.geometry); // damp band along the shore
+    // reflection pass: skip ground tiles (back faces from below) and tiles far from the lake
+    lake.reflectionHide = (app.tiles || []).filter((m) => {
+      if (m.name.startsWith('GroundTile')) return true;
+      m.geometry.computeBoundingSphere();
+      const s = m.geometry.boundingSphere;
+      return Math.hypot(s.center.x, s.center.z) - s.radius > 450;
+    });
+    // ...and fine detail that is invisible in a mirror: *_NoCol meshes and small props outside the landmarks
+    const refl = lake.reflectionHide, seen = new Set(refl), lmSet = new Set();
+    landmarks?.traverse((o) => lmSet.add(o));
+    scenery.traverse((o) => {
+      if (!o.isMesh || o.isInstancedMesh || !o.visible || seen.has(o) || !o.geometry?.attributes?.position) return;
+      if (lmSet.has(o)) return;
+      if (/^(Tree|water|Lake)/i.test(o.name)) return;
+      if (!isNoCol(o)) { o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere.radius > 4) return; }
+      refl.push(o);
+    });
+    if (treeGroup?.userData.reflection) lake.reflectionHooks.push(treeGroup.userData.reflection);
+  }
+
+  // --- colliders: colliders.glb if present, else the scenery meshes
+  ui.setProgress(0.72, 'Đang tải');
+  let list;
+  if (assets.colliders) {
+    const cr = assets.colliders.scene;
+    cr.updateMatrixWorld(true);
+    list = world.collect(cr, (m) => !isNoCol(m));
+  } else {
+    // *_NoCol = small detail meshes (wires, AC units, signs, plants): drawn, never collided
+    list = world.collect(scenery, (m) => !m.userData.renderOnly && !isNoCol(m) && !/^water/i.test(m.name) && !/^Tree/.test(m.name) && !/^Lake/.test(m.name));
+  }
+  await world.register(list, (p) => ui.setProgress(0.72 + p * 0.25));
+
+  // --- grass: ground shader on every grass material + instanced blades on the grass surfaces
+  grass = new GrassSystem(stage);
+  if (groundOk) {
+    scenery.traverse((o) => {
+      if (!o.isMesh) return;
+      for (const mt of Array.isArray(o.material) ? o.material : [o.material]) if (isGrassMaterial(mt)) patchGroundMaterial(mt);
+    });
+    const blades = [], cover = [];
+    scenery.traverse((o) => {
+      if (!o.isMesh || o.isInstancedMesh || o.userData.renderOnly || !o.geometry?.attributes?.position || isNoCol(o) || /^(Tree|water|Lake)/i.test(o.name)) return;
+      if (isGrassMaterial(o.material)) blades.push({ mesh: o, islet: /^(ThapRua|DenNgocSon)_/.test(o.name) });
+      else cover.push(o);
+    });
+    grass.setSurfaces(blades, cover);
+    grass.enabled = params.get('grass') !== '0';
+    stage.onQuality((q) => grass.setQuality(q));
+    if (lake) lake.reflectionHide.push(grass.root);
+  }
+  app.grass = grass;
+  patchRoads(scenery);
+  app.setupAOCount = setupAO(scenery); // baked _AO (pipeline) -> ambient occlusion in every material that carries it; after all other patches
+  app.ao = aoUniform;                  // live tuning: app.ao.set(strength, directShare, gamma, floor)
+
+  // --- real near-camera detail + rooftop props: own groups (not `scenery`), so never collided; out of the lake mirror
+  if (assets.nearDetail && params.get('near') !== '0') {
+    near = new NearDetail(assets.nearDetail);
+    if (atlas) useAtlasOnNear(near.root);
+    stage.scene.add(near.root);
+    stage.onQuality((q) => near.setQuality(q));
+    setNearDetail(true, near.tex, near.grid);
+    lake?.reflectionHide.push(near.root);
+  }
+  if (assets.props && assets.roofProps && params.get('props') !== '0') {
+    roofProps = new RoofProps(assets.props, assets.roofProps);
+    stage.scene.add(roofProps.root);
+    stage.onQuality((q) => { roofProps.setQuality(q); setRoofProps(true, ...roofProps.paintRange()); });
+    setRoofProps(true, ...roofProps.paintRange());
+    lake?.reflectionHide.push(roofProps.root);
+  }
+  app.near = near; app.roofProps = roofProps;
+
+  // --- bird
+  pigeon.init(assets.pigeon, assets.manifest?.pigeon_forward || params.get('pigeonFwd') || '-z');
+  player = new Player({ world, stage, pigeon, input });
+  app.player = player; app.lake = lake;
+
+  stage.setQuality(quality);
+
+  const credits = attributionList(assets.manifest);
+  const base = credits.length ? credits : DEFAULT_ATTRIBUTION;
+  if (!base.some((t) => /openstreetmap/i.test(t))) base.unshift(DEFAULT_ATTRIBUTION[0]);
+  if (atlas?.credits?.length && !base.some((t) => /cửa|atlas|facade/i.test(t))) base.push(...atlas.credits);
+  ui.setCredits(base);
+
+  placePlayer();
+  if (params.get('warm') !== '0') await warmUp(scenery, treeGroup);
+  ui.setProgress(1);
+  return assets;
+}
+
+// Before the menu: compile every program and draw the whole scene once with culling off (plus the grass around the spawn),
+// so first-use uploads of geometry/textures/programs do not land as 100-300 ms stalls during play.
+async function warmUp(scenery, treeGroup) {
+  const r = stage.renderer, cam = stage.camera;
+  ui.setProgress(0.97, 'Đang chuẩn bị cảnh');
+  await new Promise((res) => setTimeout(res, 30)); // let the bar paint
+  const off = [];
+  scenery.traverse((o) => { if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; off.push(o); } });
+  const wt = treeGroup?.userData.warm;
+  near?.warm(true); roofProps?.warm(true);
+  try {
+    for (let i = 0; i < 3; i++) player.updateCamera(1 / 60); // camera at the spawn, so the grass/trees primed are the ones seen first
+    grass?.prime(cam);
+    wt?.(true);
+    const dbg = params.has('glsldebug'), t0 = performance.now();
+    r.getContext().canvas.addEventListener('webglcontextlost', () => console.warn('GLSLDBG context lost at ' + Math.round(performance.now() - t0) + ' ms'));
+    try { await r.compileAsync(stage.scene, cam); } catch (e) { console.warn('compileAsync:', e?.message || e); }
+    if (dbg) console.warn('GLSLDBG compileAsync done ' + Math.round(performance.now() - t0) + ' ms');
+    for (let i = 0; i < 2; i++) { stage.render(); r.getContext().finish(); if (dbg) console.warn('GLSLDBG render ' + i + ' done ' + Math.round(performance.now() - t0) + ' ms'); }
+  } finally {
+    wt?.(false);
+    near?.warm(false); roofProps?.warm(false);
+    for (const o of off) o.frustumCulled = true;
+  }
+}
+
+// Mesh (or a parent node) named *_NoCol: render-only detail, kept out of the collision BVH.
+function isNoCol(m) {
+  for (let n = m; n; n = n.parent) if (n.name.includes('_NoCol')) return true;
+  return false;
+}
+
+function groundAt(x, z) {
+  const g = world.groundBelow(x, 400, z, 0, 800);
+  return g && !g.water ? g.y : 0;
+}
+
+function placePlayer() {
+  const p = (k, d) => (params.has(k) ? parseFloat(params.get(k)) : d);
+  const deg = (k, d) => THREE.MathUtils.degToRad(p(k, d)); // yaw/pitch URL params are degrees
+  const cam = params.get('cam');
+  const sp = CFG.spawn;
+  if (cam === 'landed') {
+    const x = p('x', 108), z = p('z', 120);
+    player.spawn({ x, y: groundAt(x, z), z, yaw: deg('yaw', 90) }, 'walk');
+    if (params.has('pitch')) player.aimPitch = deg('pitch', 0);
+    if (params.has('dist')) player.camDist = p('dist', 2.4);
+  } else if (cam === 'fly') {
+    player.spawn({ x: p('x', -122), y: p('y', 12), z: p('z', 40), yaw: deg('yaw', 0) });
+    player.aimPitch = deg('pitch', -7);
+  } else if (cam === 'thaprua') {
+    // side view of the tower, ~10 m away, flying past
+    const c = nodePos(stage.scene, 'ThapRua') || new THREE.Vector3(-21, 0, 122);
+    // bird 10 m east of the tower (a bit south), heading west so the tower sits ahead and slightly left
+    player.spawn({ x: c.x + p('dx', 10), y: p('y', 4), z: c.z + p('dz', 3), yaw: deg('yaw', 90) });
+    player.aimPitch = deg('pitch', 2); player.camDist = p('dist', 3);
+  } else if (cam === 'thehuc') {
+    const c = nodePos(stage.scene, 'CauTheHuc') || new THREE.Vector3(30, 0, -218);
+    const deck = scanFlat(world, (h) => underName(h.mesh, 'CauTheHuc'), { x0: c.x - 25, x1: c.x + 25, z0: c.z - 8, z1: c.z + 8, step: 1, flatR: 1.0, flatTol: 0.2, minNy: 0.9 })
+      .sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z))[0];
+    const at = deck || { x: c.x, y: 0.5, z: c.z };
+    player.spawn({ x: at.x, y: at.y, z: at.z, yaw: deg('yaw', 90) }, 'walk');
+    player.aimPitch = deg('pitch', -8); player.camDist = p('dist', 2.6);
+  } else if (cam === 'street') {
+    const s = pickStreet(world, p('wall', 6)) || { x: -122, y: 0, z: 40, yaw: 0 };
+    player.spawn({ x: s.x, y: s.y + 2, z: s.z, yaw: s.yaw });
+    player.aimPitch = deg('pitch', -4); player.camDist = p('dist', 2.6);
+    app.street = s;
+  } else {
+    player.spawn({ ...sp, x: p('x', sp.x), y: p('y', sp.y), z: p('z', sp.z), yaw: deg('yaw', sp.yaw) });
+    if (params.has('pitch')) player.aimPitch = deg('pitch', 0);
+  }
+}
+
+const ZERO = new THREE.Vector3();
+// Slow orbit behind the menu
+const orbit = { a: 0.6 };
+function attractCamera(dt) {
+  orbit.a += dt * 0.035;
+  const r = 460, h = 150;
+  stage.camera.position.set(Math.sin(orbit.a) * r * 0.55, h, Math.cos(orbit.a) * r);
+  stage.camera.lookAt(0, 6, 0);
+  stage.adaptNear(h);
+  stage.updateShadow(ZERO, 120);
+}
+
+function overviewCamera() {
+  stage.camera.position.set(p3('ox', -250), p3('oy', 150), p3('oz', 440));
+  stage.camera.lookAt(p3('lx', 0), p3('ly', 0), p3('lz', -40));
+  stage.adaptNear(stage.camera.position.y);
+  stage.updateShadow(ZERO, 120);
+}
+function p3(k, d) { return params.has(k) ? parseFloat(params.get(k)) : d; }
+
+function start() {
+  if (state === 'play') return;
+  const first = state === 'menu';
+  state = 'play';
+  ui.mode('play');
+  input.enabled = true;
+  if (!params.has('autostart')) input.lock();
+  if (first && !params.has('autostart')) ui.panel('hints', true);
+}
+
+function pause() {
+  if (state !== 'play') return;
+  state = 'pause';
+  input.enabled = false;
+  input.keys.clear();
+  ui.mode('pause');
+}
+
+input.onLockLost = () => pause();
+document.getElementById('btnResume').addEventListener('click', start);
+input.onKeyPress = (code) => {
+  if (code === 'KeyH') ui.panel('hints');
+  else if (code === 'KeyR' && state === 'play') placePlayerDefault();
+  else if (code === 'Escape' && state === 'play' && !input.locked) pause();
+};
+function placePlayerDefault() { player.spawn({ ...CFG.spawn }); }
+
+// Frame loop
+let last = performance.now();
+let fpsAcc = 0, fpsN = 0;
+// Frame intervals are kept (ring buffer) only after an explicit perfReset() or with ?fps=1
+const PERF_RING = 4096;
+const perf = { n: 0, sum: 0, max: 0, t0: 0, list: new Float32Array(PERF_RING), keep: params.has('fps') };
+app.perfReset = () => { perf.n = 0; perf.sum = 0; perf.max = 0; perf.spikes.length = 0; perf.keep = true; perf.t0 = performance.now(); };
+// frame interval stats since perfReset (ms); fps = frames / elapsed seconds
+app.perfRead = () => {
+  const el = (performance.now() - perf.t0) / 1000;
+  const l = Array.from(perf.list.subarray(0, Math.min(perf.n, PERF_RING))).sort((a, b) => a - b);
+  return { frames: perf.n, seconds: +el.toFixed(2), fps: +(perf.n / el).toFixed(1), avgMs: +(perf.sum / Math.max(1, perf.n)).toFixed(1), p95Ms: +(l[Math.floor(l.length * 0.95)] || 0).toFixed(1), maxMs: +perf.max.toFixed(1), spikes: perf.spikes };
+};
+perf.t0 = performance.now();
+// frames > 50 ms are logged with the CPU split of the frame that caused them (stutter hunting: app.perfRead().spikes)
+perf.spikes = [];
+let cpu = { upd: 0, grass: 0, render: 0, progs: 0 };
+function tick(now) {
+  const raw = now - last;
+  const dt = Math.min(0.05, raw / 1000);
+  last = now;
+  if (player && raw < 2000) {
+    if (perf.keep) perf.list[perf.n % PERF_RING] = raw;
+    perf.n++; perf.sum += raw; perf.max = Math.max(perf.max, raw);
+    if (perf.keep && raw > 50 && perf.spikes.length < 40) perf.spikes.push({ at: +((now - perf.t0) / 1000).toFixed(2), ms: +raw.toFixed(0), cpuUpd: +cpu.upd.toFixed(1), cpuGrass: +cpu.grass.toFixed(1), cpuRender: +cpu.render.toFixed(1), progs: cpu.progs, tex: cpu.tex, geo: cpu.geo, calls: cpu.calls });
+  }
+  if (!player) { return; }
+  if (state === 'play' && raw < 2000) stage.adaptDpr(raw, now);
+  const c0 = performance.now();
+  if (state === 'play' && !frozenCam) {
+    player.update(dt);
+    player.updateCamera(dt);
+    stage.updateShadow(player.pos, player.pos.y);
+    ui.setAlt(player.altitude);
+  } else if (!frozenCam) {
+    attractCamera(dt);
+    pigeon.root.visible = false;
+  }
+  lake?.update(dt);
+  const c1 = performance.now();
+  grass?.update(stage.camera, dt);
+  near?.update(stage.camera); roofProps?.update(stage.camera);
+  const c2 = performance.now();
+  stage.render();
+  const c3 = performance.now();
+  cpu = { upd: c1 - c0, grass: c2 - c1, render: c3 - c2, progs: stage.renderer.info.programs?.length || 0, tex: stage.renderer.info.memory.textures, geo: stage.renderer.info.memory.geometries, calls: stage.renderer.info.render.calls };
+  app.frames = (app.frames || 0) + 1;
+  if (params.has('fps')) {
+    fpsAcc += dt; fpsN++;
+    if (fpsAcc > 1) { document.title = `fps ${Math.round(fpsN / fpsAcc)}`; fpsAcc = 0; fpsN = 0; }
+  }
+}
+
+app.start = start;
+app.step = (dt) => { player.update(dt); player.updateCamera(dt); lake?.update(dt); };
+
+init().then(async () => {
+  state = 'menu';
+  ui.mode('menu');
+  stage.renderer.setAnimationLoop(tick);
+  ui.ready(start);
+  const cam = params.get('cam');
+  if (cam === 'overview') {
+    frozenCam = true; pigeon.root.visible = false;
+    ui.mode('play'); ui.hud.hidden = true; overviewCamera();
+    state = 'play';
+  }
+  if (params.has('autostart') && cam !== 'overview') {
+    state = 'menu';
+    start();
+    for (let i = 0; i < 3; i++) { player.update(1 / 60); player.updateCamera(1 / 60); }
+  }
+  if (params.has('autostart') && cam === 'overview') ui.panel('hints', false);
+  grass?.prime(stage.camera);
+  app.ready = true;
+  if (params.has('selftest')) {
+    const { runSelfTest } = await import('./selftest.js');
+    await runSelfTest(app);
+  }
+}).catch((e) => {
+  console.error(e);
+  window.__errors.push(String(e?.stack || e));
+  ui.showError('Không tải được. Tải lại trang để thử lại.');
+});

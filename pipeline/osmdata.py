@@ -1,0 +1,223 @@
+"""Pure-Python OSM loading + 2D geometry helpers (no bpy). All coordinates are metres via geo.to_blender (x east, y north)."""
+import json, math, os, sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from geo import to_blender  # noqa: E402
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RAW = os.path.join(ROOT, "data", "raw", "osm")
+
+
+def load(name):
+    with open(os.path.join(RAW, name + ".json"), encoding="utf8") as f:
+        return json.load(f)["elements"]
+
+
+def pts_of(geom):
+    return [to_blender(g["lat"], g["lon"])[:2] for g in geom]
+
+
+def stitch(segs):
+    """Join open polylines (lists of lat/lon-derived points) into closed rings."""
+    rings, open_ = [], [list(s) for s in segs if len(s) > 1]
+    key = lambda p: (round(p[0], 3), round(p[1], 3))
+    while open_:
+        cur = open_.pop()
+        while key(cur[0]) != key(cur[-1]):
+            for i, s in enumerate(open_):
+                if key(s[0]) == key(cur[-1]):
+                    cur += s[1:]; open_.pop(i); break
+                if key(s[-1]) == key(cur[-1]):
+                    cur += s[::-1][1:]; open_.pop(i); break
+                if key(s[-1]) == key(cur[0]):
+                    cur = s[:-1] + cur; open_.pop(i); break
+                if key(s[0]) == key(cur[0]):
+                    cur = s[::-1][:-1] + cur; open_.pop(i); break
+            else:
+                break
+        if key(cur[0]) == key(cur[-1]) and len(cur) >= 4:
+            rings.append(cur[:-1])
+    return rings
+
+
+def rel_rings(e):
+    outer = [pts_of(m["geometry"]) for m in e.get("members", []) if m.get("role") == "outer" and m.get("geometry")]
+    inner = [pts_of(m["geometry"]) for m in e.get("members", []) if m.get("role") == "inner" and m.get("geometry")]
+    return stitch(outer), stitch(inner)
+
+
+def way_ring(e):
+    p = pts_of(e["geometry"])
+    if len(p) >= 4 and abs(p[0][0] - p[-1][0]) < 1e-3 and abs(p[0][1] - p[-1][1]) < 1e-3:
+        return p[:-1]
+    return None
+
+
+def area(r):
+    return 0.5 * sum(r[i][0] * r[(i + 1) % len(r)][1] - r[(i + 1) % len(r)][0] * r[i][1] for i in range(len(r)))
+
+
+def ccw(r):
+    return r if area(r) > 0 else r[::-1]
+
+
+def centroid(r):
+    a = area(r)
+    if abs(a) < 1e-6:
+        return (sum(p[0] for p in r) / len(r), sum(p[1] for p in r) / len(r))
+    cx = cy = 0.0
+    for i in range(len(r)):
+        x0, y0 = r[i]; x1, y1 = r[(i + 1) % len(r)]
+        c = x0 * y1 - x1 * y0
+        cx += (x0 + x1) * c; cy += (y0 + y1) * c
+    return cx / (6 * a), cy / (6 * a)
+
+
+def pip(pt, r):
+    x, y = pt; inside = False; n = len(r)
+    j = n - 1
+    for i in range(n):
+        xi, yi = r[i]; xj, yj = r[j]
+        if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / (yj - yi + 1e-12) + xi:
+            inside = not inside
+        j = i
+    return inside
+
+
+def seg_dist(p, a, b):
+    ax, ay = a; bx, by = b; px, py = p
+    dx, dy = bx - ax, by - ay
+    l2 = dx * dx + dy * dy
+    t = 0.0 if l2 == 0 else max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / l2))
+    qx, qy = ax + t * dx, ay + t * dy
+    return math.hypot(px - qx, py - qy), (qx, qy)
+
+
+def ring_dist(p, r):
+    return min(seg_dist(p, r[i], r[(i + 1) % len(r)])[0] for i in range(len(r)))
+
+
+def is_convex(r):
+    s = 0
+    for i in range(len(r)):
+        a, b, c = r[i], r[(i + 1) % len(r)], r[(i + 2) % len(r)]
+        cr = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])
+        if cr * area(r) < -1e-6:
+            return False
+    return True
+
+
+class SegGrid:
+    """Uniform grid over polyline segments for nearest-distance queries."""
+    def __init__(self, cell=40.0):
+        self.cell, self.g, self.segs = cell, {}, []
+
+    def add_line(self, pts, tag=None):
+        for i in range(len(pts) - 1):
+            a, b = pts[i], pts[i + 1]
+            idx = len(self.segs); self.segs.append((a, b, tag))
+            x0, x1 = sorted((a[0], b[0])); y0, y1 = sorted((a[1], b[1]))
+            for cx in range(int(x0 // self.cell), int(x1 // self.cell) + 1):
+                for cy in range(int(y0 // self.cell), int(y1 // self.cell) + 1):
+                    self.g.setdefault((cx, cy), []).append(idx)
+
+    def within(self, p, r):
+        """All (distance, tag) of segments closer than r."""
+        out, seen = [], set()
+        k = int(r // self.cell) + 1
+        cx, cy = int(p[0] // self.cell), int(p[1] // self.cell)
+        for i in range(cx - k, cx + k + 1):
+            for j in range(cy - k, cy + k + 1):
+                for idx in self.g.get((i, j), ()):
+                    if idx in seen:
+                        continue
+                    seen.add(idx)
+                    a, b, tag = self.segs[idx]
+                    d = seg_dist(p, a, b)[0]
+                    if d < r:
+                        out.append((d, tag))
+        return out
+
+    def nearest(self, p, rmax):
+        best = (rmax, None, None)
+        r = int(rmax // self.cell) + 1
+        cx, cy = int(p[0] // self.cell), int(p[1] // self.cell)
+        seen = set()
+        for i in range(cx - r, cx + r + 1):
+            for j in range(cy - r, cy + r + 1):
+                for idx in self.g.get((i, j), ()):
+                    if idx in seen:
+                        continue
+                    seen.add(idx)
+                    a, b, tag = self.segs[idx]
+                    d, q = seg_dist(p, a, b)
+                    if d < best[0]:
+                        best = (d, q, tag)
+        return best
+
+
+def load_buildings():
+    """-> list of dict(id, ring(ccw), tags, part). Relations: outer rings only (holes ignored)."""
+    out = []
+    for e in load("buildings"):
+        t = e.get("tags", {})
+        rings = []
+        if e["type"] == "way":
+            r = way_ring(e)
+            if r:
+                rings = [r]
+        elif e["type"] == "relation":
+            rings = rel_rings(e)[0]
+        for k, r in enumerate(rings):
+            if len(r) < 3 or abs(area(r)) < 4:
+                continue
+            out.append({"id": e["id"] * 10 + k if e["type"] == "relation" else e["id"], "ring": ccw(r), "tags": t,
+                        "part": "building:part" in t and "building" not in t})
+    return out
+
+
+def load_lake():
+    """-> (outer_ring ccw, [island rings ccw]) of the biggest natural=water relation."""
+    best = None
+    for e in load("water"):
+        if e["type"] == "relation" and e.get("tags", {}).get("water") == "lake":
+            o, i = rel_rings(e)
+            if o:
+                best = (ccw(max(o, key=lambda r: abs(area(r)))), [ccw(r) for r in i])
+    return best
+
+
+def load_roads():
+    """-> list of dict(pts, hw, name, tags) from highways.json (rail/tunnel/construction skipped)."""
+    out = []
+    for e in load("highways"):
+        t = e.get("tags", {})
+        hw = t.get("highway")
+        if not hw or hw in ("construction", "proposed", "corridor", "elevator") or t.get("tunnel") in ("yes", "building_passage"):
+            continue
+        if t.get("area") == "yes":
+            continue
+        out.append({"id": e["id"], "pts": pts_of(e["geometry"]), "hw": hw, "name": t.get("name", ""), "tags": t})
+    return out
+
+
+def load_green():
+    out = []
+    for e in load("green"):
+        t = e.get("tags", {})
+        kind = None
+        if t.get("leisure") in ("park", "garden", "recreation_ground", "playground"):
+            kind = "park"
+        elif t.get("landuse") in ("grass", "forest", "recreation_ground", "village_green", "meadow") or t.get("natural") in ("wood", "scrub", "grassland"):
+            kind = "grass"
+        if not kind:
+            continue
+        rings = [way_ring(e)] if e["type"] == "way" else rel_rings(e)[0]
+        for r in rings:
+            if r and len(r) >= 3:
+                out.append({"id": e["id"], "ring": ccw(r), "kind": kind, "tags": t})
+    return out
+
+
+def load_trees():
+    return [to_blender(e["lat"], e["lon"])[:2] + (e.get("tags", {}),) for e in load("trees")]

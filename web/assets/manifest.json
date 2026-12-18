@@ -1,0 +1,196 @@
+{
+ "version": 1,
+ "built": "2026-12-18",
+ "coordinates": {
+  "origin": {
+   "lat": 21.0288,
+   "lon": 105.8525
+  },
+  "axes": "+X east, +Y up, -Z north (metres)",
+  "waterY": -0.6
+ },
+ "bbox": {
+  "south": 21.0215,
+  "west": 105.8455,
+  "north": 21.0355,
+  "east": 105.8585
+ },
+ "cell": {
+  "size": 100,
+  "name": "Bldg_<ix>_<iz>, ix=floor(x/100), iz=floor(z/100) in scene metres"
+ },
+ "files": {
+  "city": {
+   "file": "city.glb",
+   "bytes": 18434536,
+   "desc": "nền, đường, vỉa hè, nước hồ (Water), nhà Bldg_<ix>_<iz>, chi tiết không va chạm Detail_<ix>_<iz>_NoCol"
+  },
+  "trees": {
+   "file": "trees.json",
+   "bytes": 71156,
+   "desc": "vị trí cây"
+  },
+  "treeModels": {
+   "file": "trees_models.glb",
+   "bytes": 8602364,
+   "desc": "thư viện cây theo loài (nodes <loài>_v<k>; texture/lib.json ở trees/)"
+  },
+  "landmarks": {
+   "file": "landmarks.glb",
+   "bytes": 7374808,
+   "desc": "công trình biểu tượng"
+  },
+  "pigeon": {
+   "file": "pigeon.glb",
+   "bytes": 982780,
+   "desc": "bồ câu"
+  },
+  "colliders": null,
+  "nearDetail": {
+   "file": "near_detail.glb",
+   "bytes": 24596448,
+   "desc": "chi tiết 3D gần camera: Near_<ix>_<iz>_NoCol (ban công, chuồng cọp, mái che, tầng lấn, tầng tum)"
+  },
+  "props": {
+   "file": "props.glb",
+   "bytes": 33800,
+   "desc": "đồ trên mái: node Prop_<loại> (tank, solar, antenna, dish, tarp, plant, laundry, ac, box; tank2/tarp2 = biến thể màu)"
+  },
+  "roofProps": {
+   "file": "roofprops.json",
+   "bytes": 914643,
+   "desc": "vị trí đồ trên mái: {props:[{t,x,y,z,ry,s}]} tọa độ cảnh"
+  },
+  "facadeAtlas": {
+   "file": "facade_atlas/meta.json",
+   "bytes": 16949,
+   "files": {
+    "albedo": {
+     "file": "facade_atlas/albedo.jpg",
+     "bytes": 4395061
+    },
+    "albedo2k": {
+     "file": "facade_atlas/albedo_2k.jpg",
+     "bytes": 1000138
+    },
+    "normal": {
+     "file": "facade_atlas/normal.jpg",
+     "bytes": 382789
+    },
+    "meta": {
+     "file": "facade_atlas/meta.json",
+     "bytes": 16949
+    }
+   },
+   "desc": "ảnh cửa/mặt tiền thật cắt từ Wikimedia Commons: albedo 4096 + 2K, normal 2048, meta.json (ô: id, type, u0 v0 u1 v1 gốc trên-trái, aspect, glass_rect). Vật liệu M_facadeAtlas trong near_detail.glb dùng ảnh này"
+  },
+  "tree_bark_bang.jpg": {
+   "file": "trees/bark_bang.jpg",
+   "bytes": 93000,
+   "desc": "tree library asset"
+  },
+  "tree_bark_bang_n.jpg": {
+   "file": "trees/bark_bang_n.jpg",
+   "bytes": 113262,
+   "desc": "tree library asset"
+  },
+  "tree_bark_banglang.jpg": {
+   "file": "trees/bark_banglang.jpg",
+   "bytes": 51438,
+   "desc": "tree library asset"
+  },
+  "tree_bark_banglang_n.jpg": {
+   "file": "trees/bark_banglang_n.jpg",
+   "bytes": 99804,
+   "desc": "tree library asset"
+  },
+  "tree_bark_lieu.jpg": {
+   "file": "trees/bark_lieu.jpg",
+   "bytes": 104057,
+   "desc": "tree library asset"
+  },
+  "tree_bark_lieu_n.jpg": {
+   "file": "trees/bark_lieu_n.jpg",
+   "bytes": 110737,
+   "desc": "tree library asset"
+  },
+  "tree_bark_locvung.jpg": {
+   "file": "trees/bark_locvung.jpg",
+   "bytes": 76285,
+   "desc": "tree library asset"
+  },
+  "tree_bark_locvung_n.jpg": {
+   "file": "trees/bark_locvung_n.jpg",
+   "bytes": 135017,
+   "desc": "tree library asset"
+  },
+  "tree_bark_phuong.jpg": {
+   "file": "trees/bark_phuong.jpg",
+   "bytes": 57712,
+   "desc": "tree library asset"
+  },
+  "tree_bark_phuong_n.jpg": {
+   "file": "trees/bark_phuong_n.jpg",
+   "bytes": 144259,
+   "desc": "tree library asset"
+  },
+  "tree_bark_sau.jpg": {
+   "file": "trees/bark_sau.jpg",
+   "bytes": 96418,
+   "desc": "tree library asset"
+  },
+  "tree_bark_sau_n.jpg": {
+   "file": "trees/bark_sau_n.jpg",
+   "bytes": 127152,
+   "desc": "tree library asset"
+  },
+  "tree_bark_si.jpg": {
+   "file": "trees/bark_si.jpg",
+   "bytes": 71166,
+   "desc": "tree library asset"
+  },
+  "tree_bark_si_n.jpg": {
+   "file": "trees/bark_si_n.jpg",
+   "bytes": 120642,
+   "desc": "tree library asset"
+  },
+  "tree_bark_sua.jpg": {
+   "file": "trees/bark_sua.jpg",
+   "bytes": 101432,
+   "desc": "tree library asset"
+  },
+  "tree_bark_sua_n.jpg": {
+   "file": "trees/bark_sua_n.jpg",
+   "bytes": 132217,
+   "desc": "tree library asset"
+  },
+  "tree_bark_xacu.jpg": {
+   "file": "trees/bark_xacu.jpg",
+   "bytes": 105874,
+   "desc": "tree library asset"
+  },
+  "tree_bark_xacu_n.jpg": {
+   "file": "trees/bark_xacu_n.jpg",
+   "bytes": 112120,
+   "desc": "tree library asset"
+  },
+  "tree_leaf_atlas.png": {
+   "file": "trees/leaf_atlas.png",
+   "bytes": 2404859,
+   "desc": "tree library asset"
+  },
+  "tree_lib.json": {
+   "file": "trees/lib.json",
+   "bytes": 7968,
+   "desc": "tree library asset"
+  }
+ },
+ "totalBytes": 71070891,
+ "attribution": [
+  "© OpenStreetMap contributors (ODbL)",
+  "Textures + vỏ cây: ambientCG.com (CC0)",
+  "Ảnh tham chiếu cây: Wikimedia Commons (xem data/raw/trees/refs/refs.json)",
+  "Chữ trên biển hiệu: font Inter (SIL OFL 1.1), đã vẽ sẵn vào texture",
+  "Ảnh cửa và mặt tiền (Wikimedia Commons, bản phái sinh CC BY-SA 4.0): Richard Mortel from Riyadh, Saudi Arabia (CC BY 2.0); The Hanoian (CC BY-SA 4.0); I Love Triệu Đà (CC BY-SA 4.0); Phương Huy (CC BY-SA 4.0). Chi tiết từng ảnh: web/assets/facade_atlas/meta.json"
+ ]
+}
