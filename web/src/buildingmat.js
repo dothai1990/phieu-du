@@ -207,7 +207,7 @@ vec3 facade0(vec2 p, vec3 wall, float seed, float st, float kind, float fh, floa
     float gr = bh2(gc + seed * 3.0);
     vec3 goods = pickCol(fract(gr * 7.0), SRGB(170, 70, 60), SRGB(70, 110, 150), SRGB(90, 140, 86), SRGB(210, 180, 90));
     float shelf = step(fract(v / 0.34), 0.1);
-    vec3 inner = mix(wallIn, goods * 0.85, step(0.45, gr) * (1.0 - shelf) * 0.8 * dqs + 0.0);
+    vec3 inner = mix(wallIn, goods * 0.7, step(0.5, gr) * (1.0 - shelf) * 0.5 * dqs);   // muted goods: bright cells read as a brick wall at 4 m
     inner = mix(inner, SRGB(52, 40, 32), shelf * 0.8);
     inner = mix(inner, SRGB(40, 34, 30), (1.0 - smoothstep(0.5, 0.9, v)) * 0.6 + smoothstep(0.0, 1.0, abs(u - L * 0.5) / L) * 0.15);
     inner = mix(inner, shutCol * rib * 0.9, step(shT - 0.32, v));
@@ -739,4 +739,3 @@ export function patchRoads(root) {
 
 // D24: the photo atlas (facadeatlas.js) fills these; uATOn = 0 keeps the drawn windows.
 export const atlasUniforms = U;
-            
