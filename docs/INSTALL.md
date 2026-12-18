@@ -13,7 +13,7 @@ git lfs install
 git clone <repo-private> ho-guom-3d
 cd ho-guom-3d
 ```
-Repo private: đăng nhập GitHub bằng Git Credential Manager hoặc token. Nếu quên `git lfs install` trước khi clone, các file `.glb`, ảnh sẽ chỉ là file con trỏ vài chục byte; chạy `git lfs pull` (hoặc `python setup/install.py`, nó tự làm).
+Repo công khai: clone không cần đăng nhập. Nếu quên `git lfs install` trước khi clone, các file `.glb`, ảnh sẽ chỉ là file con trỏ vài chục byte; chạy `git lfs pull` (hoặc `python setup/install.py`, nó tự làm).
 
 ## 2. Chơi
 ```
@@ -51,3 +51,15 @@ python setup/install.py all        # play + pipeline + data
 - Blender (GPL) và BlenderGIS (GPL) chỉ là công cụ, repo không chứa; installer tải trực tiếp từ nguồn gốc.
 - Ảnh Mapillary (CC BY-SA 4.0), nếu sau này dùng: phải ghi nguồn và giữ cùng giấy phép cho phần phái sinh.
 - HDRI bầu trời `web/assets/env/`: ambientCG DaySkyHDRI063B (CC0), nguồn ghi trong `web/vendor/VERSIONS.md`.
+
+
+## Chỉ cần chơi (tiết kiệm dung lượng)
+Máy chỉ để chơi không cần dữ liệu gốc `data/raw` (ảnh tham chiếu, cache OSM, texture gốc — phần lớn dung lượng LFS):
+```
+GIT_LFS_SKIP_SMUDGE=1 git clone https://github.com/dothai1990/phieu-du.git
+cd phieu-du
+git lfs pull --include "web/**"
+python setup/install.py
+python setup/play.py
+```
+Khi cần dựng lại asset: `git lfs pull` (tải nốt phần còn lại) rồi `python setup/install.py all`.

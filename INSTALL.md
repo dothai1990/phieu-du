@@ -14,3 +14,6 @@ Cần: Windows 10/11, Python 3.10 trở lên, git + git-lfs, Chrome hoặc Edge.
 - Chỉ xem tình trạng, không đổi gì: thêm `--check`.
 
 Chi tiết, xử lý lỗi, giấy phép: [docs/INSTALL.md](docs/INSTALL.md)
+
+
+Chỉ để chơi (tải ít hơn): `GIT_LFS_SKIP_SMUDGE=1 git clone https://github.com/dothai1990/phieu-du.git`, rồi `git lfs pull --include "web/**"`. Chi tiết: docs/INSTALL.md.

@@ -69,7 +69,7 @@ def main():
                 sys.exit(f"FAIL: {n} is an LFS pointer, not the real file")
             print(f"ok  {n}  {r.headers.get('Content-Length')} bytes")
         if a.selftest:
-            node = shutil.which("node") or r"D:\Users\thaidv\AppData\Local\qwen-code\node\node.exe"
+            node = os.environ.get("NODE") or shutil.which("node") or "node"  # set NODE if node is not on PATH
             out = run([node, "web/tools/shot.mjs", base + "?autostart=1&selftest=1",
                        os.path.join(dest, "selftest.png"), "--selftest"], clone, timeout=600)
             if "selftest:PASS" not in out:
