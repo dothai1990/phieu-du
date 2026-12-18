@@ -17,3 +17,6 @@ Chi tiết, xử lý lỗi, giấy phép: [docs/INSTALL.md](docs/INSTALL.md)
 
 
 Chỉ để chơi (tải ít hơn): `GIT_LFS_SKIP_SMUDGE=1 git clone https://github.com/dothai1990/phieu-du.git`, rồi `git lfs pull --include "web/**"`. Chi tiết: docs/INSTALL.md.
+
+
+Nên dùng Git ≥ 2.45.2 (bản 2.45.1 chặn nhầm Git LFS khi clone — xem docs/INSTALL.md).

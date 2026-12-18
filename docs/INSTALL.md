@@ -63,3 +63,7 @@ python setup/install.py
 python setup/play.py
 ```
 Khi cần dựng lại asset: `git lfs pull` (tải nốt phần còn lại) rồi `python setup/install.py all`.
+
+
+## Lỗi "active post-checkout hook found during git clone"
+Git 2.45.1 chặn nhầm hook của Git LFS khi clone (đã sửa ở Git 2.45.2). Cách xử lý: cập nhật Git (khuyên dùng), hoặc clone kèm biến `GIT_CLONE_PROTECTION_ACTIVE=false` (PowerShell: `$env:GIT_CLONE_PROTECTION_ACTIVE="false"` trước lệnh clone). Nếu đã lỡ clone lỗi: vào thư mục rồi chạy `git restore --source=HEAD :/` và `git lfs pull`.

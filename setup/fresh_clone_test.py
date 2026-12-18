@@ -41,7 +41,9 @@ def main():
     if os.path.exists(os.path.join(dest, ".git")):
         sys.exit(f"dest not empty: {dest}")
     clone = os.path.join(dest, "phieu-du")
-    run(["git", "clone", "--no-local", REPO, clone], dest)
+    # git 2.45.1 wrongly blocks the git-lfs post-checkout hook during clone (fixed in 2.45.2)
+    env = dict(os.environ, GIT_CLONE_PROTECTION_ACTIVE="false")
+    run(["git", "clone", "--no-local", REPO, clone], dest, env=env)
     run(["git", "lfs", "pull"], clone)
 
     # play check (no tools dir needed to play)
