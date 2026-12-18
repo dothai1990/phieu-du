@@ -1,6 +1,6 @@
 #!/bin/sh
 # usage: sh tools/matrix.sh <port> [runs] [extra params] -> fps table for 4 views x low/high (settle 4 s + 5 s). Close other Chrome windows first.
-NODE="/d/Users/thaidv/AppData/Local/qwen-code/node/node.exe"
+NODE="${NODE:-node}"  # set NODE if node is not on PATH
 cd "$(dirname "$0")/.." || exit 1
 for cam in overview street thaprua thehuc; do for q in low high; do for i in $(seq 1 ${2:-2}); do
   printf '%s %s run%s: ' "$cam" "$q" "$i"
