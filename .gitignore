@@ -1,5 +1,5 @@
 # Machine-local / rebuildable
-tools/
+/tools/
 setup/local_paths.json
 data/work/
 data/preview/

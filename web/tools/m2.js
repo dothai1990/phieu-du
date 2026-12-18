@@ -1,0 +1,1 @@
+(async()=>{const a=window.__app;await new Promise(r=>setTimeout(r,6000));a.perfReset();await new Promise(r=>setTimeout(r,6000));const d=a.perfRead();return JSON.stringify(d.spikes.map(s=>s.at+':'+s.ms))+' avg '+d.avgMs+' max '+d.maxMs;})()
