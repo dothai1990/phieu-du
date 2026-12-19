@@ -1,7 +1,7 @@
 // Entry: builds the stage, loads assets (or placeholders), runs the loop.
 // Debug URL params: autostart=1, cam=overview|fly|landed|thaprua|thehuc|street, q=low|high, x/y/z, yaw/pitch (degrees), selftest=1, fps=1
 import * as THREE from 'three';
-import { CFG, DEFAULT_ATTRIBUTION } from './config.js';
+import { CFG, DEFAULT_ATTRIBUTION, boundsFromManifest } from './config.js';
 import { Stage } from './stage.js';
 import { Lake, footprintToXY } from './water.js';
 import { World } from './world.js';
@@ -184,6 +184,11 @@ async function init() {
   // --- bird
   pigeon.init(assets.pigeon, assets.manifest?.pigeon_forward || params.get('pigeonFwd') || '-z');
   player = new Player({ world, stage, pigeon, input });
+  { // D27 flight boundary: manifest bbox inset, else the loaded city bounds
+    let b = boundsFromManifest(assets.manifest);
+    if (!b) { const bb = new THREE.Box3().setFromObject(scenery), i = CFG.bounds.inset; if (!bb.isEmpty()) b = { x0: bb.min.x + i, x1: bb.max.x - i, z0: bb.min.z + i, z1: bb.max.z - i }; }
+    player.setBounds(b);
+  }
   app.player = player; app.lake = lake;
 
   stage.setQuality(quality);
@@ -355,6 +360,7 @@ function tick(now) {
     player.updateCamera(dt);
     stage.updateShadow(player.pos, player.pos.y);
     ui.setAlt(player.altitude);
+    ui.setEdge(player.edgePress, now, CFG.bounds.hintHold);
   } else if (!frozenCam) {
     attractCamera(dt);
     pigeon.root.visible = false;

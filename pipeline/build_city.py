@@ -210,8 +210,11 @@ def step_nearcells():
             if not l["whole"]:
                 BG.gen_lot(S, l, grid, rg)
                 ND.lot_detail(NS, l, grid, rg)
+        npz = os.path.join(CELLS, nm + "_NoCol.npz")
         if NS.n_tris():
-            NS.save(os.path.join(CELLS, nm + "_NoCol.npz")); nn += 1
+            NS.save(npz); nn += 1
+        elif os.path.exists(npz):
+            os.remove(npz)   # cell lost all units: don't ship a stale npz on export
         if k % 20 == 0:
             log("near cell", c, NS.n_tris(), "tris", "%.0fs" % (time.time() - t0))
     import winunit

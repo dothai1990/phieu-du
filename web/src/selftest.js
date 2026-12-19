@@ -275,6 +275,54 @@ export async function runSelfTest(app) {
         `offset ${offL.toFixed(2)} -> ${first.toFixed(2)} (1 frame) -> ${mid2.toFixed(2)} (0.3 s) -> ${end.toFixed(3)} (1.1 s), camera ${angOff().toFixed(3)} rad off behind`);
       input.lookHeld = false;
     }
+    // 9. D27 flight boundary: fly/strafe/walk toward the edge never cross it, no jitter, hint flag
+    {
+      const B = player.bounds;
+      if (!B) notFound('edge-fly-outward-stays-inside', 'bounds');
+      else {
+        const eps = 1e-6, inside = () => player.pos.x <= B.x1 + eps && player.pos.x >= B.x0 - eps && player.pos.z <= B.z1 + eps && player.pos.z >= B.z0 - eps;
+        // 9a. full speed outward, each of the four edges, 10 s
+        const dirs = [['E', -Math.PI / 2, B.x1 - 30, 0], ['W', Math.PI / 2, B.x0 + 30, 0], ['N', 0, 0, B.z0 + 30], ['S', Math.PI, 0, B.z1 - 30]];
+        const outs = [];
+        for (const [nm, yaw, x, z] of dirs) {
+          player.spawn({ x: nm === 'E' || nm === 'W' ? x : -100, y: 110, z: nm === 'N' || nm === 'S' ? z : -100, yaw }, 'fly'); player.cooldown = 99;
+          keys('KeyW');
+          let bad = false, pressed = false;
+          for (let i = 0; i < 600; i++) { player.update(DT); player.updateCamera(DT); if (!inside()) bad = true; if (player.edgePress) pressed = true; }
+          outs.push({ nm, bad, pressed, d: player.edgeDistOf(player.pos.x, player.pos.z) });
+        }
+        keys();
+        check('edge-fly-outward-stays-inside', outs.every((o) => !o.bad && o.d >= 0 && o.d < 15 && o.pressed), outs.map((o) => `${o.nm} edge dist ${o.d.toFixed(2)} m pressed=${o.pressed}`).join(' | '));
+        // 9b. along the edge (W north) while pressing outward (D east) and with S+A: smooth, no jitter
+        player.spawn({ x: B.x1 - 4, y: 110, z: 200, yaw: 0 }, 'fly'); player.cooldown = 99;
+        keys('KeyW', 'KeyD');
+        run(4);
+        const xs = [], z0 = player.pos.z;
+        for (let i = 0; i < 180; i++) { player.update(DT); player.updateCamera(DT); xs.push(player.pos.x); }
+        let d2 = 0; for (let i = 2; i < xs.length; i++) d2 = Math.max(d2, Math.abs(xs[i] - 2 * xs[i - 1] + xs[i - 2]));
+        const rng = Math.max(...xs) - Math.min(...xs);
+        check('edge-strafe-no-jitter', inside() && d2 < 0.02 && rng < 1 && z0 - player.pos.z > 10, `x range ${rng.toFixed(3)} m, max 2nd diff ${d2.toFixed(4)} m, advanced ${(z0 - player.pos.z).toFixed(1)} m along the edge`);
+        keys();
+        // 9c. hint flag off in the middle, fog factor grows toward the edge
+        player.spawn({ x: 0, y: 110, z: 0, yaw: 0 }, 'fly'); keys(); run(1);
+        check('edge-no-hint-inside', !player.edgePress && player.edgeDistOf(0, 0) > 100, `edge dist ${player.edgeDistOf(0, 0).toFixed(0)} m`);
+        // 9d. walk outward stops at the edge
+        let g = null;
+        for (let z = B.z0 + 40; z < B.z1 - 40 && !g; z += 20) {
+          const h = world.groundBelow(B.x1 - 8, 60, z, 0.45, 80, 0.08);
+          if (h && !h.water && h.y < 3 && h.y > -0.3) g = { x: B.x1 - 8, y: h.y, z };
+        }
+        if (!g) notFound('edge-walk-outward-stops', 'ground near the east edge');
+        else {
+          player.spawn({ x: g.x, y: g.y, z: g.z, yaw: -Math.PI / 2 }, 'walk'); player.cooldown = 99;
+          keys('KeyW');
+          let bad = false; run(0.2);
+          for (let i = 0; i < 900; i++) { player.update(DT); if (!inside()) bad = true; }
+          keys();
+          check('edge-walk-outward-stops', !bad && inside() && player.mode === 'walk' && player.edgeDistOf(player.pos.x, player.pos.z) < 6, `edge dist ${player.edgeDistOf(player.pos.x, player.pos.z).toFixed(2)} m mode=${player.mode} pressed=${player.edgePress}`);
+        }
+      }
+    }
     player.spawn(CFG.spawn);
   } catch (e) {
     check('exception', false, e?.stack || e);

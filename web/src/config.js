@@ -32,6 +32,9 @@ export const CFG = {
   // D26: no auto-forward. fwd/back/strafe = top speeds for W / S / A,D; levelPitch = aim pitch that flies level; bob = hover bob (visual only)
   fly: { fwd: 14, back: 4, strafe: 6, levelPitch: -0.12, flapLift: 5.5, dive: 6.5, turnRate: 2.6, bob: 0.05 },
   walk: { speed: 1.7, back: 1.0, strafe: 1.3, turnRate: 9 },
+  // D27 flight boundary: manifest bbox inset by `inset`; inside `band` the bird is pushed back and outward speed shrinks to 0 at the edge;
+  // fog thickens within `fogBand` of the edge (camera distance), up to (1 + fogBoost) x density; hint shows when pressing within `press` m.
+  bounds: { inset: 60, band: 40, push: 6, fogBand: 130, fogBoost: 5, press: 12, hintHold: 1.5 },
   lookReturn: 0.8, // seconds: camera eases back behind the bird after free look (D26)
   // Camera arm
   camDistDefault: 2.4,
@@ -76,3 +79,16 @@ export const DEFAULT_ATTRIBUTION = [
   'Esri World Imagery',
   'Poly Haven, ambientCG',
 ];
+
+// D27: manifest bbox (south/west/north/east lat-lon) -> scene rectangle {x0,x1,z0,z1}, inset by `inset` m.
+// Same local tangent formula as pipeline/geo.py (WGS84 radii at the origin). Null if the manifest has no bbox.
+export function boundsFromManifest(m, inset = CFG.bounds.inset) {
+  const b = m?.bbox, o = m?.coordinates?.origin || { lat: 21.0288, lon: 105.8525 };
+  if (!b) return null;
+  const A = 6378137.0, E2 = 6.69437999014e-3, phi = o.lat * Math.PI / 180, s = 1 - E2 * Math.sin(phi) ** 2;
+  const mLat = (Math.PI / 180) * A * (1 - E2) / s ** 1.5, mLon = (Math.PI / 180) * A * Math.cos(phi) / s ** 0.5;
+  return {
+    x0: (b.west - o.lon) * mLon + inset, x1: (b.east - o.lon) * mLon - inset,
+    z0: -(b.north - o.lat) * mLat + inset, z1: -(b.south - o.lat) * mLat - inset,
+  };
+}

@@ -237,6 +237,13 @@ export class Stage {
     for (const fn of this.envListeners || []) fn(rt.texture);
   }
 
+  // D27: 0..1 = how close the camera is to the flight edge; thickens the fog (uniform only, no recompile)
+  setEdgeFog(k) {
+    if (Math.abs(k - (this._edgeFog || 0)) < 1e-3 || !this._fogBase) return;
+    this._edgeFog = k;
+    this.scene.fog.density = this._fogBase * (1 + k * CFG.bounds.fogBoost);
+  }
+
   setQuality(q) {
     const cfg = CFG.quality[q] || CFG.quality.low;
     this.quality = CFG.quality[q] ? q : 'low';
@@ -264,7 +271,8 @@ export class Stage {
     }
     // height fog is on while fogDensity < 0 (see patchFog)
     const hf = cfg.hfog;
-    this.scene.fog.density = hf?.on && P.get('hfog') !== '0' ? -CFG.fogDensity * hf.base : CFG.fogDensity;
+    this._fogBase = hf?.on && P.get('hfog') !== '0' ? -CFG.fogDensity * hf.base : CFG.fogDensity;
+    this.scene.fog.density = this._fogBase * (1 + (this._edgeFog || 0) * CFG.bounds.fogBoost);
     if (this.composer) {
       const aoOn = P.has('ao') ? P.get('ao') !== '0' : cfg.ao.on;
       this.gtao.enabled = aoOn;

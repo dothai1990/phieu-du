@@ -15,7 +15,8 @@ const state = { tex: {}, loading: {}, near: new Set(), q: 'low', ok: false, attr
 const RAW = new URLSearchParams(location.search).get('atraw') === '1';
 const albedoFile = (hi) => {
   const f = state.files;
-  const pick = RAW ? (hi ? f.albedo : f.albedo2k) : (hi ? f.albedoDelit : f.albedoDelit2k);
+  // manifest uses camelCase keys, meta.json snake_case: accept both
+  const pick = RAW ? (hi ? f.albedo : (f.albedo2k ?? f.albedo_2k)) : (hi ? (f.albedoDelit ?? f.albedo_delit) : (f.albedoDelit2k ?? f.albedo_delit_2k));
   return (typeof pick === 'string' ? pick : pick?.file)?.replace(/^.*\//, '') || (RAW ? (hi ? 'albedo.jpg' : 'albedo_2k.jpg') : (hi ? 'albedo_delit.jpg' : 'albedo_delit_2k.jpg'));
 };
 
@@ -105,11 +106,13 @@ export function useAtlasOnNear(root) {
       state.near.add(m); n++;
       m.roughness = 0.82; m.metalness = 0;
       m.onBeforeCompile = (sh) => {
+        // de-light only for raw photos (?atraw=1): the default albedo_delit* is already de-lit
+        const delight = RAW ? '\n diffuseColor.rgb *= pow(clamp(0.3 / (dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)) + 0.06), 0.55, 1.9), 0.45);' : '';
         sh.fragmentShader = sh.fragmentShader
-          .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb *= pow(clamp(0.3 / (dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)) + 0.06), 0.55, 1.9), 0.45);')   // de-light, as in buildingmat
+          .replace('#include <map_fragment>', '#include <map_fragment>' + delight)
           .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + NEAR_GLASS);
       };
-      m.customProgramCacheKey = () => 'facadeAtlasNear-v3' + (RAW ? 'r' : 'd');
+      m.customProgramCacheKey = () => 'facadeAtlasNear-v4' + (RAW ? 'r' : 'd');
       if (state.tex.a2k || state.tex.a4k) { m.map = state.tex.a4k && state.q !== 'low' ? state.tex.a4k : state.tex.a2k; }
       m.needsUpdate = true;
     }

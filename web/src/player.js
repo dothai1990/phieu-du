@@ -25,6 +25,7 @@ export class Player {
     this.cooldown = 0; this.landTimer = 0; this.flapHold = 0;
     this.contact = { normals: [], up: null, upY: 0 };
     this.walkSpeed = 0;
+    this.bounds = null; this.edgePress = false; this.edgeDist = 1e9; this._pressVx = 0; this._pressVz = 0; // D27
     this.events = []; // 'land' | 'takeoff' (for tests)
     this._c = new THREE.Vector3();
     this._f = new THREE.Vector3();
@@ -50,6 +51,45 @@ export class Player {
     this.focus.copy(this.pos);
     this.pigeon.set(mode === 'fly' ? 'Flap' : 'Idle', 0);
     this._applyVisual();
+  }
+
+  // D27: scene rectangle {x0,x1,z0,z1} the bird may not leave (null = unlimited)
+  setBounds(b) { this.bounds = b; }
+
+  // Nearest edge distance (m, negative outside) of a point.
+  edgeDistOf(x, z) {
+    const b = this.bounds;
+    return b ? Math.min(x - b.x0, b.x1 - x, z - b.z0, b.z1 - z) : 1e9;
+  }
+
+  // Soft boundary on a horizontal velocity (vx, vz): inside the band the outward part is capped at maxOut * dist/band
+  // (reaches 0 at the edge, so the bird eases in and never crosses) and a gentle inward push grows toward the edge.
+  // Also sets this.edgePress. Result is left in this._bv.
+  _bound(vx, vz, maxOut, dt, intentX, intentZ) {
+    const b = this.bounds, B = CFG.bounds, bv = this._bv || (this._bv = { x: 0, z: 0 });
+    bv.x = vx; bv.z = vz;
+    if (!b) { this.edgePress = false; return bv; }
+    let press = false;
+    const side = (dist, nx, nz) => { // outward normal (nx, nz)
+      if (dist >= B.band) return;
+      const s = Math.min(1, Math.max(0, 1 - dist / B.band)), d = Math.max(0, dist);
+      const vo = bv.x * nx + bv.z * nz;
+      const cap = maxOut * (d / B.band);
+      if (vo > cap) { bv.x -= (vo - cap) * nx; bv.z -= (vo - cap) * nz; }
+      const a = B.push * s * s * (maxOut / 14) * dt; // push (m/s^2 at the edge) scales with the speed class so walking is not flung back
+      bv.x -= nx * a; bv.z -= nz * a;
+      if (dist < B.press && intentX * nx + intentZ * nz > 0.15 * maxOut) press = true;
+    };
+    side(b.x1 - this.pos.x, 1, 0); side(this.pos.x - b.x0, -1, 0);
+    side(b.z1 - this.pos.z, 0, 1); side(this.pos.z - b.z0, 0, -1);
+    this.edgePress = press;
+    return bv;
+  }
+
+  _clampPos() {
+    const b = this.bounds;
+    if (!b) return;
+    this.pos.x = clamp(this.pos.x, b.x0, b.x1); this.pos.z = clamp(this.pos.z, b.z0, b.z1);
   }
 
   get altitude() {
@@ -126,6 +166,11 @@ export class Player {
     const world = this.world;
     const fwd = this._f.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     const right = this._r.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
+    if (this.bounds) { // D27: soft edge, applied to the state speeds so the inertia carries no outward motion
+      const bv = this._bound(fwd.x * this.speed + right.x * this.strafe, fwd.z * this.speed + right.z * this.strafe, f.fwd, dt,
+        fwd.x * tS + right.x * tR, fwd.z * tS + right.z * tR);
+      this.speed = bv.x * fwd.x + bv.z * fwd.z; this.strafe = bv.x * right.x + bv.z * right.z;
+    } else this.edgePress = false;
     const n = Math.max(1, Math.ceil((Math.hypot(hspeed, this.vy) * dt) / 0.12));
     const h = dt / n;
     for (let k = 0; k < n; k++) {
@@ -137,6 +182,7 @@ export class Player {
       }
       if (this._collideFly(fwd, right)) break;
     }
+    this._clampPos();
     if (this.pos.y > CFG.maxAlt) { this.pos.y = CFG.maxAlt; this.vy = Math.min(this.vy, 0); }
     const pv = clamp(Math.atan2(this.vy, Math.max(fwdSpeed, 1)) * 0.8, -0.7, 0.7) * clamp(fwdSpeed / 6, 0, 1);
     this.pitchVis += (pv - this.pitchVis) * Math.min(1, dt * 5);
@@ -193,7 +239,11 @@ export class Player {
     const fwd = this._f.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     const right = this._r.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     const ox = this.pos.x, oz = this.pos.z;
-    const vx = fwd.x * this.walkSpeed + right.x * this.walkStrafe, vz = fwd.z * this.walkSpeed + right.z * this.walkStrafe;
+    let vx = fwd.x * this.walkSpeed + right.x * this.walkStrafe, vz = fwd.z * this.walkSpeed + right.z * this.walkStrafe;
+    if (this.bounds) { // D27
+      const bv = this._bound(vx, vz, w.speed, dt, fwd.x * tF + right.x * tR, fwd.z * tF + right.z * tR);
+      vx = bv.x; vz = bv.z;
+    } else this.edgePress = false;
     const steps = Math.max(1, Math.ceil(Math.hypot(vx, vz) * dt / 0.1));
     for (let k = 0; k < steps; k++) {
       let nx = this.pos.x + vx * dt / steps;
@@ -207,6 +257,7 @@ export class Player {
       this.pos.x = nx; this.pos.z = nz;
       this.pos.y += (g.y - this.pos.y) * Math.min(1, dt * 20);
     }
+    this._clampPos();
     if (this.landTimer > 0) this.pigeon.set('Land', 0.1);
     else this.pigeon.set(Math.hypot(this.walkSpeed, this.walkStrafe) > 0.15 ? 'Walk' : 'Idle');
     this.moved = Math.hypot(this.pos.x - ox, this.pos.z - oz);
@@ -256,6 +307,10 @@ export class Player {
     }
     cam.lookAt(cam.position.x + view.x, cam.position.y + view.y, cam.position.z + view.z);
     this.stage.adaptNear(cam.position.y, this.armLen);
+    if (this.bounds) { // D27: haze thickens toward the edge (smoothstep of the camera's distance to it)
+      const t = clamp(1 - this.edgeDistOf(cam.position.x, cam.position.z) / CFG.bounds.fogBand, 0, 1);
+      this.stage.setEdgeFog(t * t * (3 - 2 * t));
+    }
     const fov = CFG.camFov + (this.mode === 'fly' ? clamp((this.speed - 9) * 0.6, 0, 5) : 0);
     if (Math.abs(cam.fov - fov) > 0.05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 4); cam.updateProjectionMatrix(); }
     this.pigeon.root.visible = this.armLen > 0.45;

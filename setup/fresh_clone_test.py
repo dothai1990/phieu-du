@@ -47,20 +47,28 @@ def main():
     run(["git", "lfs", "pull"], clone)
 
     # a file snapshotted while another process was writing it can carry NUL bytes: block those
-    for root, _, files in os.walk(os.path.join(clone, "web")):
-        for fn in files:
-            if fn.endswith((".js", ".mjs", ".html", ".json", ".css")):
-                p = os.path.join(root, fn)
-                with open(p, "rb") as f:
-                    if b"\x00" in f.read():
-                        sys.exit(f"FAIL: NUL bytes in {os.path.relpath(p, clone)} (file was committed mid-write)")
+    for sub in ("web", "pipeline", "setup"):
+        for root, _, files in os.walk(os.path.join(clone, sub)):
+            for fn in files:
+                if fn.endswith((".js", ".mjs", ".html", ".json", ".css", ".py", ".sh")):
+                    p = os.path.join(root, fn)
+                    with open(p, "rb") as f:
+                        if b"\x00" in f.read():
+                            sys.exit(f"FAIL: NUL bytes in {os.path.relpath(p, clone)} (file was committed mid-write)")
     node = os.environ.get("NODE") or shutil.which("node")
     if node:
+        tmpd = tempfile.mkdtemp(prefix="phieudu-jscheck-")
         for fn in sorted(os.listdir(os.path.join(clone, "web", "src"))):
             if fn.endswith(".js"):
-                r = subprocess.run([node, "--check", os.path.join(clone, "web", "src", fn)], capture_output=True, text=True)
+                # copy as .mjs: older Node versions treat .js without package.json "type" as CommonJS
+                m = os.path.join(tmpd, fn[:-3] + ".mjs")
+                shutil.copyfile(os.path.join(clone, "web", "src", fn), m)
+                r = subprocess.run([node, "--check", m], capture_output=True, text=True)
                 if r.returncode != 0:
                     sys.exit(f"FAIL: syntax error in web/src/{fn}: {r.stderr.strip()[:300]}")
+        shutil.rmtree(tmpd, ignore_errors=True)
+    else:
+        print("JS syntax check skipped: no node (set NODE)")
 
     # play check (no tools dir needed to play)
     out = run([sys.executable, "-I", "setup/install.py", "play", "--check"], clone)

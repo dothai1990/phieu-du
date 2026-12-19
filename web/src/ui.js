@@ -5,7 +5,7 @@ export class UI {
   constructor() {
     this.start = $('start'); this.pause = $('pause'); this.hud = $('hud');
     this.hints = $('hints'); this.credits = $('credits');
-    this.alt = $('alt');
+    this.alt = $('alt'); this.edge = $('edgehint'); this._edgeT = -1e9;
     this.qBtns = [...document.querySelectorAll('[data-quality] button')];
     this.onQuality = null;
     for (const b of this.qBtns) b.addEventListener('click', () => this.onQuality?.(b.dataset.q));
@@ -60,5 +60,14 @@ export class UI {
     if (v === this._alt) return; // touching the DOM every frame forces style work
     this._alt = v;
     this.alt.textContent = String(v);
+  }
+
+  // D27: one short line at the flight edge; on while pressing, fades `hold` s after leaving the edge
+  setEdge(pressing, now, hold = 1.5) {
+    if (pressing) this._edgeT = now;
+    const on = now - this._edgeT < hold * 1000;
+    if (on === this._edgeOn) return;
+    this._edgeOn = on;
+    this.edge.style.opacity = on ? '0.85' : '0';
   }
 }

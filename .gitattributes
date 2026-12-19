@@ -18,3 +18,12 @@ data/raw/**/*.exr filter=lfs diff=lfs merge=lfs -text
 
 # Keep line endings as written (shell scripts need LF)
 *.sh text eol=lf
+# Text files always LF in the repo and on checkout (stops CRLF/LF flip-flop diffs on Windows)
+*.js text eol=lf
+*.mjs text eol=lf
+*.py text eol=lf
+*.html text eol=lf
+*.sh text eol=lf
+*.json text eol=lf
+*.css text eol=lf
+*.md text eol=lf
