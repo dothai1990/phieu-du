@@ -158,17 +158,6 @@ def bay(S, D, f, u0, u1, H, lv, tint, rng, ctx=None):
     elif style == "half":
         half = (ow0 + ow1) / 2 + rng.uniform(-.3, .3)
         spr(D, "gate_%d" % rng.randrange(GATE_N), f, ow0, half, 0.02, OPEN_H - .05, -.05)
-    if style in ("open", "half") and rng.random() < .8:
-        if shop == 1:                                  # cafe stools / low tables on the pavement
-            for k in range(rng.randint(2, 5)):
-                su = rng.uniform(u0 + .5, u1 - .5); sw = rng.uniform(.5, 1.5); sc = rng.choice(STOOL)
-                abox(D, f, su - .17, su + .17, .02, .38, sw - .17, sw + .17, sc)
-                if rng.random() < .5:
-                    abox(D, f, su - .3, su + .3, .02, .6, sw + .3, sw + .9, (150, 120, 90))
-        else:                                          # goods stands: crates with coloured produce
-            for k in range(rng.randint(1, 3)):
-                su = rng.uniform(ow0, ow1 - .8)
-                abox(D, f, su, su + .7, .02, .6, .1, .6, rng.choice([(200, 60, 40), (60, 150, 70), (235, 190, 50), (90, 130, 200)]))
     # fascia sign, vertical sign, awning
     sgn = "sign_%d" % rng.randrange(SIGN_N)
     abox(D, f, u0 + .05, u1 - .05, 2.9, 3.62, 0.0, .16, WHITE, front=sgn, top=True)

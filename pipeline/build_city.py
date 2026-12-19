@@ -188,6 +188,38 @@ def step_cells():
     open(marker("cells"), "w").write("ok")
 
 
+def step_nearcells():
+    """NEAR_ONLY=1 (all cells) or "ix_iz,ix_iz" (subset): regenerate only Near_<cell>_NoCol.npz (the 3D window units etc.); Bldg/Ground/markers untouched.
+    NEAR_EXPORT=1 afterwards also runs the `near` export (near_detail.glb + manifest)."""
+    P = load_prep()
+    rg = BG.road_grid(P["roads"])
+    lots = BG.make_lots(P["buildings"], rg)
+    grid = BG.LotGrid(lots)
+    by_cell = {}
+    for l in lots:
+        by_cell.setdefault(G.cell_of(*l["c"]), []).append(l)
+    near_only = os.environ.get("NEAR_ONLY")
+    want = None if near_only == "1" else set(near_only.split(","))
+    t0 = time.time(); nn = 0
+    for k, (c, ll) in enumerate(sorted(by_cell.items())):
+        nm = G.cell_name("Near", c)
+        if want is not None and nm[5:] not in want:
+            continue
+        S = C.Soup(); NS = C.Soup()
+        for l in ll:
+            if not l["whole"]:
+                BG.gen_lot(S, l, grid, rg)
+                ND.lot_detail(NS, l, grid, rg)
+        if NS.n_tris():
+            NS.save(os.path.join(CELLS, nm + "_NoCol.npz")); nn += 1
+        if k % 20 == 0:
+            log("near cell", c, NS.n_tris(), "tris", "%.0fs" % (time.time() - t0))
+    import winunit
+    log("near-only done", nn, "cells; window stats (style, lod): [units, tris]", dict(winunit.STATS))
+    if os.environ.get("NEAR_EXPORT"):
+        step_near()
+
+
 def step_wires():
     """Poles, cables, drop cables, parked motorbikes -> Wire_<cell>.npz (merged into Detail_<cell>_NoCol at export)."""
     P = load_prep()
@@ -346,7 +378,8 @@ def soup_to_object(name, paths, M, ao_hm=None):
     return ob
 
 
-def export_glb(objs, path, draco=True):
+def export_glb(objs, path, draco=True, quant=None, **extra):
+    """quant = optional overrides of the Draco quantisation bits (near_detail uses coarser ones: size budget); extra = more exporter options."""
     bpy.ops.object.select_all(action="DESELECT") if bpy.context.object else None
     for o in bpy.context.scene.objects:
         o.select_set(False)
@@ -355,10 +388,13 @@ def export_glb(objs, path, draco=True):
     props = bpy.ops.export_scene.gltf.get_rna_type().properties.keys()
     kw = dict(filepath=path + ".tmp.glb", export_format="GLB", use_selection=True, export_apply=False, export_yup=True,
               export_materials="EXPORT", export_image_format="AUTO", export_cameras=False, export_lights=False,
-              export_draco_mesh_compression_enable=draco, export_draco_mesh_compression_level=6,
+              export_draco_mesh_compression_enable=draco, export_draco_mesh_compression_level=(10 if quant else 6),
               export_draco_position_quantization=16, export_draco_normal_quantization=10, export_draco_texcoord_quantization=14,
               export_draco_color_quantization=10, export_draco_generic_quantization=14, export_vertex_color="ACTIVE", export_all_vertex_colors=True,
               export_attributes=True)
+    if quant:
+        kw.update({"export_draco_%s_quantization" % k: v for k, v in quant.items()})
+    kw.update(extra)
     kw = {k: v for k, v in kw.items() if k in props}
     log("export kwargs", sorted(kw))
     bpy.ops.export_scene.gltf(**kw)
@@ -430,7 +466,9 @@ def step_near():
             if ob:
                 bpy.context.scene.collection.objects.link(ob); objs.append(ob)
     log("near objects", len(objs), "tris", sum(len(o.data.polygons) for o in objs))
-    export_glb(objs, os.path.join(ASSETS, "near_detail.glb"))
+    # No NORMAL attribute (-25 % size): every near-detail face is flat, and glTF/three.js GLTFLoader then shade it flat from the geometry (material clone flatShading).
+    # NEAR_NORMALS=1 writes them again.
+    export_glb(objs, os.path.join(ASSETS, "near_detail.glb"), quant=dict(position=14, normal=8, texcoord=12, color=8), export_normals=bool(os.environ.get("NEAR_NORMALS")))
     import write_manifest
     write_manifest.main()
     open(marker("near"), "w").write("ok")
@@ -476,6 +514,8 @@ STEPS = [("tex", step_tex), ("ptex", step_ptex), ("prep", step_prep), ("base", s
 
 def main():
     lower_priority()
+    if os.environ.get("NEAR_ONLY"):
+        step_nearcells(); return
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     force = set()
     if "--force" in argv:

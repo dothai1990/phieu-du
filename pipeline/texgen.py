@@ -373,27 +373,32 @@ def render_words(words, w=640, h=128):
 
 
 # ------------------------------------------------------------------ sprite atlas
-SIGN_WORDS = ["Cà phê", "Tạp hóa", "Bánh mì", "Lưu niệm", "Phở bò", "Quần áo", "Giặt là", "Nhà nghỉ", "Hiệu thuốc", "Cắt tóc",
-              "Bún chả", "Trà đá", "Sửa xe", "Điện thoại", "Nhà hàng", "Kem tươi"]
-SIGN_BG = [((205, 45, 45), (255, 255, 255)), ((45, 95, 185), (255, 255, 255)), ((235, 195, 40), (40, 30, 20)), ((45, 140, 75), (255, 255, 255)),
-           ((245, 245, 240), (190, 40, 40)), ((235, 125, 40), (255, 255, 255)), ((30, 30, 35), (250, 210, 60)), ((160, 40, 120), (255, 255, 255))]
+SIGN_N = 16      # D25: no readable words/numbers on signs; weathered boards with faint abstract marks, muted neutral colours
+SIGN_BG = [((150, 146, 136), (120, 116, 108)), ((168, 160, 142), (132, 124, 108)), ((128, 134, 132), (100, 106, 104)), ((176, 170, 158), (142, 136, 124)),
+           ((118, 112, 104), (92, 88, 82)), ((140, 128, 112), (112, 102, 88)), ((156, 158, 150), (126, 128, 120)), ((132, 120, 112), (104, 94, 88))]
 
 
-def sprite_sign(txt, i, rng, vertical=False):
+def sprite_sign(i, rng, vertical=False):
+    """Weathered board: flat muted tint, faint border, a few blurred blotches / smears of a slightly different tone. Marks are
+    round soft blobs (never strokes with stems/bowls), contrast <= ~10 %, so nothing reads as letters even close up."""
     bg, fg = SIGN_BG[(i * 3 + 1) % len(SIGN_BG)]
     w, h = 640, 128
     cv = Cv(w, h, tuple(c / 255 for c in bg) + (1,))
     cv.a[..., :3] *= (0.86 + 0.14 * fbm(rng, h, w, (2, 6, 20), (1, .6, .4)))[..., None]
     fgc = tuple(c / 255 for c in fg)
-    cv.rect(6, 6, w - 6, 10, fgc, .9); cv.rect(6, h - 10, w - 6, h - 6, fgc, .9)
-    cv.rect(0, 0, 4, h, tuple(np.array(fgc) * .5)); cv.rect(w - 4, 0, w, h, tuple(np.array(fgc) * .5))
-    m = txt
-    cv.over(0, 0, np.clip(m * 1.0, 0, 1), fgc)
+    cv.rect(6, 6, w - 6, 9, fgc, .5); cv.rect(6, h - 9, w - 6, h - 6, fgc, .5)
+    cv.rect(0, 0, 4, h, tuple(np.array(fgc) * .7)); cv.rect(w - 4, 0, w, h, tuple(np.array(fgc) * .7))
+    x = rng.uniform(40, 90)
+    while x < w - 70:                           # irregular soft ghost blobs along the board (like faded paint)
+        rw = rng.uniform(14, 44); rh = rng.uniform(14, 30)
+        cv.ell(x, h / 2 + rng.uniform(-10, 10), rw, rh, fgc, rng.uniform(.10, .22))
+        x += 2 * rw + rng.uniform(14, 50)
+    cv.a[..., :3] = (cv.a[..., :3] + np.roll(np.roll(cv.a[..., :3], 2, 0), 3, 1) + np.roll(cv.a[..., :3], -3, 1)) / 3   # blur the marks
     for _ in range(rng.integers(3, 8)):
         streak(cv, rng.uniform(10, w - 10), 8, rng.integers(20, 70), rng.integers(3, 8), rng.uniform(.15, .35), rng)
     a = cv.a
     if vertical:
-        a = resize(np.ascontiguousarray(np.rot90(cv.a, -1)), 384, 96)   # text runs top-to-bottom
+        a = resize(np.ascontiguousarray(np.rot90(cv.a, -1)), 384, 96)
     c = Cv(a.shape[1], a.shape[0]); c.a = np.ascontiguousarray(a)
     return c
 
@@ -425,32 +430,16 @@ def sprite_gate(col):
 
 
 def sprite_shop(kind, rng):
+    """D25: generic dark interior, no goods / trade cues: back wall, dim ceiling strip, floor, maybe a plain dark door or counter block."""
     w = h = 256
-    cv = Cv(w, h, (.13, .12, .12, 1))
-    if kind == 1:
-        cv.a[..., :3] = (.5, .38, .26)
-    cv.rect(0, 0, w, 40, (.9, .85, .6) if kind in (1, 2) else (.75, .8, .85), .9)           # ceiling light
-    if kind == 0:                                  # grocery shelves
-        for y in (70, 120, 170, 220):
-            cv.rect(8, y, w - 8, y + 5, (.7, .7, .68))
-            for x in range(14, w - 20, 16):
-                cv.rect(x, y - rng.integers(14, 28), x + 11, y, [(.8, .15, .12), (.15, .4, .75), (.9, .8, .2), (.2, .6, .3), (.9, .9, .88)][rng.integers(5)])
-    elif kind == 1:                                # café: stools / tables
-        for x in (50, 130, 200):
-            cv.rect(x, 150, x + 40, 158, (.25, .15, .1)); cv.rect(x + 17, 158, x + 23, 230, (.2, .12, .08))
-            cv.ell(x + 20, 140, 9, 9, [(.8, .2, .2), (.2, .4, .8), (.9, .8, .2)][rng.integers(3)])
-        cv.rect(20, 60, 236, 100, (.1, .1, .1)); cv.rect(30, 68, 130, 76, (.9, .9, .85)); cv.rect(30, 82, 100, 88, (.9, .7, .3))
-    elif kind == 2:                                # clothes
-        cv.rect(0, 70, w, 76, (.6, .6, .6))
-        for x in range(10, w - 20, 22):
-            cv.rect(x, 76, x + 17, 76 + rng.integers(60, 110), [(.8, .2, .3), (.2, .4, .8), (.9, .8, .3), (.9, .9, .9), (.25, .6, .4), (.5, .3, .7)][rng.integers(6)])
-    else:                                          # souvenir / hardware: dense small items + lanterns
-        for _ in range(60):
-            x, y = int(rng.integers(8, w - 24)), int(rng.integers(50, h - 20))
-            cv.rect(x, y, x + rng.integers(8, 22), y + rng.integers(8, 26), [(.85, .1, .1), (.95, .8, .1), (.2, .5, .8), (.9, .9, .85), (.3, .6, .3)][rng.integers(5)])
-        for x in (40, 120, 200):
-            cv.ell(x, 55, 15, 20, (.85, .1, .1))
-    cv.rect(0, h - 30, w, h, (.35, .3, .26))
+    wall = [(.17, .16, .15), (.19, .18, .16), (.15, .15, .15), (.2, .18, .15)][kind % 4]
+    cv = Cv(w, h, wall + (1,))
+    cv.rect(0, 0, w, 36, (.62, .62, .58), .55)                       # dim ceiling light
+    if kind % 2 == 0:
+        cv.rect(w // 2 - 34, 70, w // 2 + 34, h - 30, (.1, .1, .1))   # dark inner doorway
+    else:
+        cv.rect(0, 150, w, 168, (.24, .22, .2)); cv.rect(0, 168, w, h - 30, (.12, .12, .12))   # plain counter block
+    cv.rect(0, h - 30, w, h, (.3, .28, .26))
     cv.a[..., :3] *= (0.88 + 0.16 * fbm(rng, h, w, (4, 12), (1, .5)))[..., None]
     cv.rect(w - 6, 0, w, h, (.13, .12, .12)); cv.rect(w - 4, h - 4, w, h, (.13, .12, .12))
     return cv
@@ -637,13 +626,12 @@ def pack(sprites, size=2048, gut=4):
 
 def build_atlas():
     rng = np.random.default_rng(77)
-    words = render_words(SIGN_WORDS)
     S = {}
-    for i, wd in enumerate(SIGN_WORDS):
-        S["sign_%d" % i] = sprite_sign(words[wd], i, rng)
-    for i, wd in enumerate(["Phở bò", "Cắt tóc", "Nhà nghỉ", "Hiệu thuốc", "Cà phê", "Giặt là"]):
-        S["vsign_%d" % i] = sprite_sign(words[wd], i + 2, rng, vertical=True)
-    for i, c in enumerate([(150, 150, 148), (205, 200, 185), (80, 140, 85), (125, 85, 60), (110, 130, 160)]):
+    for i in range(SIGN_N):
+        S["sign_%d" % i] = sprite_sign(i, rng)
+    for i in range(6):
+        S["vsign_%d" % i] = sprite_sign(i + 2, rng, vertical=True)
+    for i, c in enumerate([(150, 150, 148), (205, 200, 185), (120, 132, 118), (125, 105, 90), (130, 138, 148)]):
         S["shutter_%d" % i] = sprite_shutter(c, rng)
     for i, c in enumerate([(30, 30, 32), (40, 90, 55), (120, 60, 40)]):
         S["gate_%d" % i] = sprite_gate(c)
@@ -660,7 +648,7 @@ def build_atlas():
     S["vine_0"] = sprite_vine(rng)
     for k in range(3):
         S["laundry_%d" % k] = sprite_laundry(rng)
-    for i, (c1, c2) in enumerate([((200, 50, 45), (245, 240, 230)), ((40, 100, 170), (245, 240, 230)), ((230, 190, 50), (245, 240, 230)), ((60, 140, 80), (240, 235, 220))]):
+    for i, (c1, c2) in enumerate([((150, 112, 100), (205, 200, 190)), ((104, 116, 130), (205, 200, 190)), ((160, 146, 108), (205, 200, 190)), ((110, 128, 112), (200, 196, 184))]):
         S["awning_%d" % i] = sprite_awning(c1, c2, rng)
     for i, c in enumerate([(150, 155, 160), (190, 130, 90)]):
         S["tin_%d" % i] = sprite_tin(c, rng)

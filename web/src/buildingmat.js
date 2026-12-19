@@ -17,7 +17,7 @@ const U = {
   uRP: { value: 0 },                          // 1 when rooftop props exist: fade painted roof clutter inside their range
   uRPD: { value: new THREE.Vector2(300, 450) },
   uAT: { value: null }, uATN: { value: null }, uATM: { value: null },   // D24 photo atlas (albedo, normal, per-cell rects as a float texture)
-  uATOn: { value: 0 }, uATNOn: { value: 0 }, uNearWin: { value: qnum('nwin', 1) },
+  uATOn: { value: 0 }, uATDelight: { value: 0 }, uATNOn: { value: 0 }, uNearWin: { value: qnum('nwin', 1) },
   uCntA: { value: new THREE.Vector4(0, 0, 0, 0) }, uCntB: { value: new THREE.Vector2(0, 0) }, // cells per type: tube, french, door, shop | balcony, modern
   uAO: { value: new THREE.Vector4(qnum('aok', 1), qnum('aod', 0.3), qnum('aog', 1.2), qnum('aof', 0.22)) }, // baked AO: ambient strength, direct share, gamma, floor
 };
@@ -25,9 +25,9 @@ const U = {
 const COMMON = /* glsl */`
 varying vec2 vBP; varying vec4 vBA; varying float vEL; varying vec2 vWXZ;
 uniform float uBQ, uWx, uNear, uRP; uniform vec2 uRPD; uniform vec4 uNearG; uniform sampler2D uNearTex;
-uniform sampler2D uAT, uATN, uATM; uniform float uATOn, uATNOn, uNearWin; uniform vec4 uCntA; uniform vec2 uCntB;
+uniform sampler2D uAT, uATN, uATM; uniform float uATOn, uATDelight, uATNOn, uNearWin; uniform vec4 uCntA; uniform vec2 uCntB;
 float gPF = 1.0; float gRP = 1.0; float gH = 0.0; // painted-feature fades (near geometry / roof props), set per pixel in main
-float gPW = 1.0;                                   // photo windows: 0 where real near-detail window units are drawn
+float gPW = 1.0; float gPWw = 1.0; float gPK1 = 0.0;                                   // photo windows: 0 where real near-detail window units are drawn
 vec2 gDPX = vec2(0.0), gDPY = vec2(0.0);           // screen derivatives of the wall coordinate (continuous, taken once in main)
 float gGlR = 0.0, gPY = 1.0; vec3 gEm = vec3(0.0); // glass reflection weight, height inside the pane (0 bottom .. 1 top), rare lit interior
 vec3 gNM = vec3(0.0, 0.0, 1.0); float gNW = 0.0;   // atlas normal (tangent space) and its weight
@@ -79,7 +79,7 @@ vec4 atWin(float t, float pick, vec2 q, vec2 box, float e, float stretch, float 
     gm = max(gm, 0.55 * step(r1.y, g.x) * step(g.x, r1.w) * step(r1.z, g.y) * step(g.y, r2.x));
   }
   cy = cl.y;
-  col *= pow(clamp(0.3 / (lum + 0.06), 0.55, 1.9), 0.45);                  // de-light: flatten the sun / shade baked into the photo, the game sun does the lighting
+  if (uATDelight > 0.5) col *= pow(clamp(0.3 / (lum + 0.06), 0.55, 1.9), 0.45);                  // de-light: flatten the sun / shade baked into the photo, the game sun does the lighting
   if (uATNOn > 0.5) {
     vec3 n = textureGrad(uATN, uv, gx, gy).xyz * 2.0 - 1.0;
     n.x *= sx;
@@ -116,7 +116,7 @@ void atRun(inout vec3 col, int mode, vec3 wall, float t, float pick, vec2 q, vec
     if (gNW > 0.0) gNW *= k;
     return;
   }
-  k = gPW;
+  k = gPWw;                                                                 // windows: kind-0 rule or kind-1 rule by floor row (set in facade())
   float cs = 0.075 + 0.04 * pr;                                             // casing thickness
   float outer = bx(q, hs + cs, e) * k;
   float lit = smoothstep(-hs.y - cs, hs.y + cs, q.y);
@@ -157,6 +157,7 @@ vec3 facade0(vec2 p, vec3 wall, float seed, float st, float kind, float fh, floa
   float fv = v - gh;
   float ground = step(fv, 0.0);
   float fi = floor(fv / fh);
+  gPWw = min(gPW, 1.0 - gPK1 * step(fi, 3.5));          // side/back walls: near window units cover rows <= floor 3 (ground row = -1); floor 4+ stays painted
   float fy = ground > 0.5 ? v : fv - fi * fh;           // height inside the floor
   float fvar = fract(seed * 0.137);                      // per-lot variant
   float vq = fract(seed * 0.0731 + 0.3);
@@ -202,15 +203,14 @@ vec3 facade0(vec2 p, vec3 wall, float seed, float st, float kind, float fh, floa
     shop *= 1.0 - 0.18 * step(0.7, bn(vec2(u * 0.8 + seed, v * 0.35)));                                    // grime on the slats
     // open shop: rolled-up shutter box on top, lit interior with shelves and goods, dark counter at the bottom
     float litK = fract(seed * 5.0);
-    vec3 wallIn = mix(SRGB(70, 56, 44), SRGB(206, 178, 128), 0.35 + 0.5 * litK);
+    vec3 wallIn = mix(SRGB(38, 33, 29), SRGB(84, 72, 58), 0.35 + 0.5 * litK);
     vec2 gc = floor(vec2(u / 0.26, v / 0.34));
     float gr = bh2(gc + seed * 3.0);
-    vec3 goods = pickCol(fract(gr * 7.0), SRGB(170, 70, 60), SRGB(70, 110, 150), SRGB(90, 140, 86), SRGB(210, 180, 90));
-    float shelf = step(fract(v / 0.34), 0.1);
-    vec3 inner = mix(wallIn, goods * 0.7, step(0.5, gr) * (1.0 - shelf) * 0.5 * dqs);   // muted goods: bright cells read as a brick wall at 4 m
-    inner = mix(inner, SRGB(52, 40, 32), shelf * 0.8);
+    vec3 inner = wallIn * (0.85 + 0.15 * gr);                                         // D25: generic dark interior, no trade goods / colour blocks
     inner = mix(inner, SRGB(40, 34, 30), (1.0 - smoothstep(0.5, 0.9, v)) * 0.6 + smoothstep(0.0, 1.0, abs(u - L * 0.5) / L) * 0.15);
-    inner = mix(inner, shutCol * rib * 0.9, step(shT - 0.32, v));
+    inner = mix(inner, shutCol * rib * 0.9, step(shT * (0.4 + 0.4 * fract(seed * 3.7)), v));      // half-open roll-up shutter
+    float gate = step(0.84, abs(fract(u / 0.13) - 0.5) * 2.0) * step(0.5, fract(seed * 9.1)) * dqs;   // folding gate bars on some shops
+    inner = mix(inner, SRGB(46, 48, 50), gate * 0.8 * step(v, shT * 0.55));
     shop = mix(shop, inner, open * step(0.12, v) * step(u, L - 0.3));
     if (uATOn > 0.5 && open < 0.5) {         // closed shop: photo shop front (roll-up, grille, wooden doors), repeated across the width, alternate panels mirrored
       float pk = fract(seed * 0.173 + 0.31), a = atAspect(3.0, pk);
@@ -222,16 +222,14 @@ vec3 facade0(vec2 p, vec3 wall, float seed, float st, float kind, float fh, floa
     // sign band
     // faded board with thin letter strokes (muted, no saturated blocks); ~40% of lots only get a plain lintel
     float sgY = min(shT + 0.45, gh - 0.3), hasSg = step(0.4, bh2(vec2(seed, 6.3)));
-    vec3 signCol = pickCol(fract(seed * 0.53), SRGB(156, 112, 100), SRGB(106, 122, 142), SRGB(170, 150, 110), SRGB(186, 184, 172));
-    signCol = mix(signCol, wall, 0.3) * (0.82 + 0.18 * bn(vec2(u * 0.6 + seed, v * 0.4)));
+    vec3 signCol = pickCol(fract(seed * 0.53), SRGB(150, 140, 126), SRGB(122, 126, 128), SRGB(164, 152, 130), SRGB(140, 134, 124));   // D25: muted neutral boards, no brand-like colours
+    signCol = mix(signCol, wall, 0.45) * (0.82 + 0.18 * bn(vec2(u * 0.6 + seed, v * 0.4)));
     float sg = bx(vec2(u - L * 0.5, v - sgY), vec2(L * 0.5 - 0.12, 0.28), e);
     col = mix(col, hasSg > 0.5 ? signCol : wall * 0.86, sg * (hasSg > 0.5 ? 0.9 : 0.55));
     if (hasSg > 0.5) {
-      float cx = u * 4.5 + seed * 3.0, cr = bh2(vec2(floor(cx), seed)), cy = (v - sgY) * 5.0 + 0.5;
-      float vb = step(abs(fract(cx) - 0.5), 0.09) * step(abs(cy - 0.5), 0.5);
-      float hb = step(abs(fract(cx) - 0.5), 0.3) * step(abs(cy - mix(0.25, 0.75, step(0.5, fract(cr * 7.0)))), 0.07);
-      float tx = max(vb, hb) * step(0.3, cr) * step(abs(v - sgY), 0.17) * step(0.4, u) * step(u, L - 0.4) * dqs;
-      col = mix(col, signCol * (fract(seed * 7.3) < 0.5 ? 0.45 : 1.6), tx * 0.55);
+      // D25: only faint weathered blotches, nothing letter-like
+      float tx = smoothstep(0.6, 0.85, bn(vec2(u * 1.1 + seed * 5.0, (v - sgY) * 2.5))) * step(abs(v - sgY), 0.2) * step(0.4, u) * step(u, L - 0.4) * dqs;
+      col = mix(col, signCol * 0.78, tx * 0.3);
     }
     return col;
   }
@@ -578,7 +576,7 @@ function patch(mat, kind) {
   mat.userData.bldgPatched = true;
   mat.roughness = 0.9; mat.metalness = 0;
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uAT: U.uAT, uATN: U.uATN, uATM: U.uATM, uATOn: U.uATOn, uATNOn: U.uATNOn, uNearWin: U.uNearWin, uCntA: U.uCntA, uCntB: U.uCntB, uBQ: U.uBQ, uWx: U.uWx, uNear: U.uNear, uNearG: U.uNearG, uNearTex: U.uNearTex, uRP: U.uRP, uRPD: U.uRPD });
+    Object.assign(sh.uniforms, { uAT: U.uAT, uATN: U.uATN, uATM: U.uATM, uATOn: U.uATOn, uATDelight: U.uATDelight, uATNOn: U.uATNOn, uNearWin: U.uNearWin, uCntA: U.uCntA, uCntB: U.uCntB, uBQ: U.uBQ, uWx: U.uWx, uNear: U.uNear, uNearG: U.uNearG, uNearTex: U.uNearTex, uRP: U.uRP, uRPD: U.uRPD });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 _ba; attribute float _bl; attribute float _el;\nvarying vec2 vBP; varying vec4 vBA; varying float vEL; varying vec2 vWXZ;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n vBP = vec2(uv.x, 1.0 - uv.y); vBA = vec4(_ba, _bl); vEL = _el; vWXZ = (modelMatrix * vec4(transformed, 1.0)).xz;');
@@ -592,6 +590,7 @@ function patch(mat, kind) {
       gDPX = dFdx(bp); gDPY = dFdy(bp);
       float e = max(aa * 0.7, 0.012);
       float sk = vBA.y; float kd = floor((sk + 0.5) / 8.0); float sty = floor(sk - kd * 8.0 + 0.5);
+      gPK1 = uNear > 0.5 ? gPW * uNearWin * step(0.5, kd) * step(sty, 4.5) : 0.0;   // kind-1 rule, applied per floor row in facade()
       gPW = uNear > 0.5 ? 1.0 - gPW * uNearWin * step(kd, 0.5) : 1.0;   // front walls: no painted photo window where the real window units are drawn
       float gGl = 0.0;
       vec3 wc = vColor.rgb;

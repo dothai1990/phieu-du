@@ -59,40 +59,121 @@ def pack(cells, scale):
         x += w; rowh = max(rowh, h)
     return pos
 
+TIGHT = {"wt014a": [0.03, 0.0, 0.73, 1.0]}     # element-fraction crop overrides (wall left inside the picked rect)
+SWPX = 192                                      # swatch px (fixed, not scaled with the cells)
+
+def delight(im, strength=0.9, keep_mean=False):
+    """Remove baked sun / cast shadow: divide by a heavily blurred luminance (clamped), keep colour, dirt and slat structure."""
+    a = np.asarray(im, float) / 255
+    l = a @ np.array([.299, .587, .114])
+    h, w = l.shape
+    sig = max(6.0, 0.22 * min(h, w))
+    pad = int(sig * 2.5)
+    lp = np.pad(l, pad, mode="reflect")
+    bl = np.asarray(Image.fromarray((lp * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(sig)), float)[pad:-pad, pad:-pad] / 255
+    gain = np.clip(l.mean() / np.maximum(bl, 0.04), 0.65, 1.7) ** strength
+    out = a * gain[..., None]
+    out *= (float(l.mean()) if keep_mean else TARGET_LUMA) / max(float((out @ np.array([.299, .587, .114])).mean()), 1e-3)
+    return Image.fromarray((np.clip(out, 0, 1) * 255 + .5).astype(np.uint8))
+
+def make_swatch(sw):
+    """Cut a patch from a rectified cell, de-light it, upsample to SWPX (keeps the aspect), optional neutralisation."""
+    c = Image.open(os.path.join(CELLS, sw["cell"] + ".png")).convert("RGB")
+    W, H = c.size
+    x0, y0, x1, y1 = sw["rect"]
+    p = c.crop((int(x0 * W), int(y0 * H), int(x1 * W), int(y1 * H)))
+    k = SWPX / max(p.size)
+    p = p.resize((max(32, int(p.size[0] * k)), max(32, int(p.size[1] * k))), Image.LANCZOS)
+    p = delight(p, 0.8, keep_mean=True)
+    if sw.get("smooth"):
+        p = p.filter(ImageFilter.GaussianBlur(sw["smooth"]))
+        a = np.asarray(p, float) / 255
+        p = Image.fromarray((np.clip(a.mean() + (a - a.mean()) * sw.get("flat", 1.0), 0, 1) * 255).astype(np.uint8))
+    if sw.get("gain"):
+        p = Image.fromarray((np.clip(np.asarray(p, float) * sw["gain"], 0, 255)).astype(np.uint8))
+    if sw.get("neutral"):
+        a = np.asarray(p, float) / 255
+        g = (a @ np.array([.299, .587, .114]))[..., None]
+        a = g + (a - g) * (1 - sw["neutral"])
+        a = a / a.mean() * 0.78
+        p = Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8))
+    return p
+
+def pack_items(sizes, scale, fixed):
+    """shelf packing of (w,h) px sizes (scaled unless fixed[i]); returns positions or None."""
+    order = sorted(range(len(sizes)), key=lambda i: -sizes[i][1] * (1 if fixed[i] else scale))
+    x = y = rowh = 0
+    pos = [None] * len(sizes)
+    for i in order:
+        s = 1.0 if fixed[i] else scale
+        w = int(round(sizes[i][0] * s)) + 2 * GUT
+        h = int(round(sizes[i][1] * s)) + 2 * GUT
+        if x + w > A:
+            x, y, rowh = 0, y + rowh, 0
+        if y + h > A:
+            return None
+        pos[i] = (x, y, w, h)
+        x += w; rowh = max(rowh, h)
+    return pos
+
 def main():
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import swatches
     els = json.load(open(os.path.join(ROOT, "pipeline", "facade_atlas", "elements.json"), encoding="utf8"))["elements"]
     refs = json.load(open(os.path.join(REF, "refs.json"), encoding="utf8"))
     ref_ix = {r["file"]: i for i, r in enumerate(refs)}
     els = [e for e in els if os.path.exists(os.path.join(CELLS, e["id"] + ".png"))]
-    cells = [normalise(Image.open(os.path.join(CELLS, e["id"] + ".png")).convert("RGB"), e["ref"]) for e in els]
+    k = 1 + 2 * MARGIN
+    cells, lit_cells, tights = [], [], []
+    for e in els:
+        raw = Image.open(os.path.join(CELLS, e["id"] + ".png")).convert("RGB")
+        W, H = raw.size
+        t = TIGHT.get(e["id"], [0.0, 0.0, 1.0, 1.0])                       # tight crop = the picked element rect (wall margin dropped)
+        box = [int(round(((MARGIN + t[0]) / k) * W)), int(round(((MARGIN + t[1]) / k) * H)), int(round(((MARGIN + t[2]) / k) * W)), int(round(((MARGIN + t[3]) / k) * H))]
+        crop = raw.crop(tuple(box))
+        n = normalise(crop, e["ref"])
+        cells.append(n); lit_cells.append(delight(n)); tights.append(t)
+    sws = [make_swatch(s) for s in swatches.SW]
+    sizes = [c.size for c in cells] + [s.size for s in sws]
+    fixed = [False] * len(cells) + [True] * len(sws)
     lo, hi = 0.3, 1.8
     for _ in range(14):
         mid = (lo + hi) / 2
-        if pack(cells, mid): lo = mid
+        if pack_items(sizes, mid, fixed): lo = mid
         else: hi = mid
     scale = min(lo, 1.6)
-    pos = pack(cells, scale)
-    atlas = Image.new("RGB", (A, A), (150, 146, 138))
-    meta_cells = []
-    for e, c, (x, y, w, h) in zip(els, cells, pos):
+    pos = pack_items(sizes, scale, fixed)
+    atl = {"albedo": Image.new("RGB", (A, A), (150, 146, 138)), "delit": Image.new("RGB", (A, A), (150, 146, 138))}
+    meta_cells, meta_sw = [], []
+    def put(src_orig, src_delit, p):
+        x, y, w, h = p
         cw, ch = w - 2 * GUT, h - 2 * GUT
-        c = c.resize((cw, ch), Image.LANCZOS)
-        # gutter = edge replication (no mip bleeding between cells)
-        arr = np.pad(np.asarray(c), ((GUT, GUT), (GUT, GUT), (0, 0)), mode="edge")
-        atlas.paste(Image.fromarray(arr), (x, y))
-        u0, v0, u1, v1 = (x + GUT) / A, (y + GUT) / A, (x + GUT + cw) / A, (y + GUT + ch) / A
+        for key, src in (("albedo", src_orig), ("delit", src_delit)):
+            c = src.resize((cw, ch), Image.LANCZOS)
+            arr = np.pad(np.asarray(c), ((GUT, GUT), (GUT, GUT), (0, 0)), mode="edge")   # gutter = edge replication (no mip bleeding)
+            atl[key].paste(Image.fromarray(arr), (x, y))
+        return (x + GUT) / A, (y + GUT) / A, (x + GUT + cw) / A, (y + GUT + ch) / A, cw, ch
+    for i, (e, t) in enumerate(zip(els, tights)):
+        u0, v0, u1, v1, cw, ch = put(cells[i], lit_cells[i], pos[i])
         cell = {"id": e["id"], "type": e["type"], "u0": round(u0, 6), "v0": round(v0, 6), "u1": round(u1, 6), "v1": round(v1, 6),
-                "aspect": round(cw / ch, 4), "ref": ref_ix[e["ref"]], "lit": bool(e.get("lit", False))}
+                "aspect": round(cw / ch, 4), "ref": ref_ix[e["ref"]], "lit": bool(e.get("lit", False)), "tight": True}
         if e.get("glass"):
-            fx0, fy0, fx1, fy1 = e["glass"]  # fractions of the element rect
-            k = 1 + 2 * MARGIN
-            cell["glass_rect"] = [round((MARGIN + fx0) / k, 4), round((MARGIN + fy0) / k, 4), round((MARGIN + fx1) / k, 4), round((MARGIN + fy1) / k, 4)]
+            fx0, fy0, fx1, fy1 = e["glass"]                                  # fractions of the element rect -> fractions of the tight crop
+            t0, t1 = t[0], t[2]; s0, s1 = t[1], t[3]
+            gr = [(fx0 - t0) / (t1 - t0), (fy0 - s0) / (s1 - s0), (fx1 - t0) / (t1 - t0), (fy1 - s0) / (s1 - s0)]
+            cell["glass_rect"] = [round(max(0.0, min(1.0, v)), 4) for v in gr]
         meta_cells.append(cell)
+    for j, (s, im) in enumerate(zip(swatches.SW, sws)):
+        u0, v0, u1, v1, cw, ch = put(im, im, pos[len(cells) + j])
+        meta_sw.append({"id": s["id"], "kind": s["kind"], "u0": round(u0, 6), "v0": round(v0, 6), "u1": round(u1, 6), "v1": round(v1, 6),
+                        "m": s["m"], "px": [cw, ch], "src": s["cell"]})
     os.makedirs(OUT, exist_ok=True)
-    atlas.save(os.path.join(OUT, "albedo.jpg"), quality=88, optimize=True, subsampling=0)
-    a2 = atlas.resize((2048, 2048), Image.LANCZOS)
-    a2.save(os.path.join(OUT, "albedo_2k.jpg"), quality=86, optimize=True)
-    # cheap height -> normal (2k): luminance relief, glass opening recessed
+    files = {}
+    for key, name in (("albedo", "albedo"), ("delit", "albedo_delit")):
+        atl[key].save(os.path.join(OUT, name + ".jpg"), quality=88, optimize=True, subsampling=0)
+        atl[key].resize((2048, 2048), Image.LANCZOS).save(os.path.join(OUT, name + "_2k.jpg"), quality=86, optimize=True)
+    a2 = atl["delit"].resize((2048, 2048), Image.LANCZOS)
+    # cheap height -> normal (2k) from the de-lit atlas: luminance relief, glass opening recessed
     lum = np.asarray(a2.convert("L"), float) / 255
     hgt = np.asarray(Image.fromarray((lum * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.2)), float) / 255
     for c in meta_cells:
@@ -111,18 +192,19 @@ def main():
     used = sorted({c["ref"] for c in meta_cells})
     attrib = [{"ref": i, "file": refs[i]["file"], "title": refs[i]["title"], "page": refs[i]["page"], "author": refs[i]["author"],
                "licence": refs[i]["licence"], "licence_url": refs[i].get("licence_url", "")} for i in used]
-    meta = {"version": 1, "size": A, "origin": "top-left (v grows downward; use flipY=false or v'=1-v)", "normal": {"file": "normal.jpg", "size": 2048, "convention": "OpenGL +Y up"},
-            "files": {"albedo": "albedo.jpg", "albedo_2k": "albedo_2k.jpg"},
-            "note": "glass_rect = [x0,y0,x1,y1] opening area as fractions of the cell (0..1 inside u0..u1, v0..v1). Shadows from the photos are kept.",
+    meta = {"version": 2, "size": A, "origin": "top-left (v grows downward; use flipY=false or v'=1-v)", "normal": {"file": "normal.jpg", "size": 2048, "convention": "OpenGL +Y up"},
+            "files": {"albedo": "albedo.jpg", "albedo_2k": "albedo_2k.jpg", "albedo_delit": "albedo_delit.jpg", "albedo_delit_2k": "albedo_delit_2k.jpg"},
+            "note": "v2: cells are TIGHT crops of the opening (no surrounding wall). glass_rect = [x0,y0,x1,y1] opening area as fractions of the cell. "
+                    "albedo_delit* = same layout with baked sun/shadow divided out (use these on the 3D units; no shader de-light needed); albedo* keep the photo light. "
+                    "swatches = small material patches in the same atlas (kind paint/louvre/iron/plaster/interior; m = metres covered by the full patch; sample a sub-rect, no tiling).",
             "licence": "Atlas is a derivative of CC BY / CC BY-SA photos from Wikimedia Commons: distribute under CC BY-SA 4.0 with the attribution list below.",
-            "cells": meta_cells, "attribution": attrib}
+            "cells": meta_cells, "swatches": meta_sw, "attribution": attrib}
     json.dump(meta, open(os.path.join(OUT, "meta.json"), "w", encoding="utf8"), indent=1, ensure_ascii=False)
     sheet(els, cells)
     sz = {f: os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT)}
-    print("cells", len(meta_cells), "scale %.2f" % scale, {k: round(v / 1e6, 2) for k, v in sz.items()}, "total MB %.2f" % (sum(sz.values()) / 1e6))
-    cnt = {}
-    for c in meta_cells: cnt[c["type"]] = cnt.get(c["type"], 0) + 1
-    print(cnt)
+    print("cells", len(meta_cells), "swatches", len(meta_sw), "scale %.2f" % scale, {k: round(v / 1e6, 2) for k, v in sz.items()}, "total MB %.2f" % (sum(sz.values()) / 1e6))
+    for key in ("delit",):
+        atl[key].save(os.path.join(ROOT, "data", "preview", "facade_atlas_v2_delit_sheet.png"))
 
 def sheet(els, cells):
     try: f = ImageFont.truetype("arial.ttf", 14)

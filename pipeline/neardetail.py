@@ -22,9 +22,10 @@ def mute(c, s=0.62, v=0.86):
 
 GH = {0: 3.9, 1: 3.2, 2: 4.5, 3: 4.4, 4: 3.4}       # ground-floor height per style, as in the shader
 IRON = [mute(c, 0.55, 0.95) for c in ((48, 44, 42), (40, 40, 44), (110, 66, 44), (62, 92, 70), (150, 150, 146), (92, 52, 40))]   # rust / faded paint, not fresh
-AWN = [(mute(a, 0.55, 0.9), mute(b, 0.5, 0.92)) for a, b in (((200, 50, 48), (240, 238, 230)), ((52, 100, 170), (240, 238, 230)),
-       ((232, 190, 50), (238, 232, 214)), ((60, 130, 84), (238, 236, 224)), ((176, 60, 52), (176, 60, 52)), ((60, 90, 150), (60, 90, 150)),
-       ((226, 150, 60), (236, 230, 214)))]
+# D25: awnings / blade signs in muted neutral colours (no brand-like red/blue/yellow combos)
+AWN = [(mute(a, 0.4, 0.9), mute(b, 0.35, 0.92)) for a, b in (((170, 120, 110), (222, 218, 208)), ((110, 124, 140), (222, 218, 208)),
+       ((176, 160, 120), (222, 218, 208)), ((116, 134, 120), (220, 216, 206)), ((150, 112, 104), (150, 112, 104)), ((108, 118, 132), (108, 118, 132)),
+       ((170, 144, 110), (218, 212, 198)))]
 DOOR = [mute(c, 0.6, 0.9) for c in ((84, 60, 44), (60, 90, 120), (112, 112, 108), (58, 100, 78))]
 CLOTH = [mute(c, 0.5, 0.95) for c in ((220, 70, 70), (70, 110, 200), (240, 235, 220), (230, 190, 60), (90, 160, 100), (60, 70, 90),
                                        (190, 160, 140), (160, 170, 180), (200, 190, 170), (120, 110, 100))]
@@ -124,9 +125,9 @@ def cage(N, f, uc, vc, w, h, dep, ironc, roof_col):
     for k in range(1, 3 if h > 1.1 else 2):
         v = v0 + h * k / (3 if h > 1.1 else 2)
         wquad(N, f, "iron", u0, v - t / 2, u1, v + t / 2, dep, ironc)
-    for u, sg in ((u0, -1), (u1, 1)):
+    for u, sg in ((u0, -1), (u1, 1)):                           # side bars (slimmed: near_detail size budget)
         squad(N, f, "iron", 0.0, dep, v0, v0 + t, u, ironc, sg); squad(N, f, "iron", 0.0, dep, v1 - t, v1, u, ironc, sg)
-        squad(N, f, "iron", dep - t, dep, v0, v1, u, ironc, sg); squad(N, f, "iron", dep * 0.5 - t / 2, dep * 0.5 + t / 2, v0, v1, u, ironc, sg)
+        squad(N, f, "iron", dep - t, dep, v0, v1, u, ironc, sg)
     hquad(N, f, "iron", u0, u1, 0.0, dep, v0, shade(ironc, 0.8), False)
     N.quad("iron", f.P(u0, 0, v1 + 0.02), f.P(u1, 0, v1 + 0.02), f.P(u1, dep, v1 - 0.06), f.P(u0, dep, v1 - 0.06), (0, 0, 1), None, col4(roof_col))
 
@@ -209,8 +210,8 @@ def laundry_pole(N, f, uc, v, rng):
 
 
 def blade_sign(N, f, u, v0, rng):
-    """Shop sign hanging perpendicular to the wall."""
-    c = mute([(200, 45, 45), (45, 95, 185), (235, 195, 40), (240, 240, 235), (45, 140, 75)][rng.randrange(5)], 0.6, 0.9)
+    """Shop sign hanging perpendicular to the wall: plain weathered board, no text (D25)."""
+    c = mute([(150, 146, 136), (128, 134, 132), (168, 160, 142), (176, 170, 158), (118, 112, 104)][rng.randrange(5)], 0.5, 0.9)
     squad(N, f, "paint", 0.04, 0.9, v0, v0 + 0.5, u - 0.03, c, -1.0)
     squad(N, f, "paint", 0.04, 0.9, v0, v0 + 0.5, u + 0.03, shade(c, 0.9), 1.0)
     hquad(N, f, "paint", u - 0.03, u + 0.03, 0.04, 0.9, v0 + 0.5, (60, 60, 60), True)
@@ -311,7 +312,8 @@ def stair_box(N, lot, rng):
 # ------------------------------------------------------------------ window units
 CASING = [(232, 232, 226), (104, 76, 54), (160, 164, 166)]        # as the shader's frame colours: white / brown / grey (by fvar)
 SHUT = [(70, 110, 78), (120, 86, 60), (150, 155, 150), (90, 120, 150)]
-FULL_MAX_FI = 1          # floors above this get lite units on fronts (size budget of near_detail.glb)
+FRONT_LEAN_FI = 2        # front windows from this floor up (above FULL_MAX_Z) use the lean lod 2
+FULL_MAX_Z = 6.8         # window tops above this height (m) get mid-detail units (single-slab shutters, no bars): size budget of near_detail.glb
 
 
 def mod_offset(lot, e, wn):
@@ -329,59 +331,157 @@ def mod_offset(lot, e, wn):
     return 0.0
 
 
-def window_units(N, lot, e, wins, runs, rng, fvar, frames):
-    """Real recessed units for the painted openings `wins` (wlayout.windows) of edge e."""
+PAL_FR = (("green", 55), ("teal", 20), ("dark", 10), ("brown", 10), ("red", 5))
+PAL_TU = (("green", 25), ("teal", 15), ("brown", 30), ("red", 10), ("dark", 20))
+
+
+def wpick(table, r):
+    t = sum(w for _, w in table); x = r * t
+    for k, w in table:
+        x -= w
+        if x < 0:
+            return k
+    return table[0][0]
+
+
+SKIP = {}                # reason -> count (debug / stats, see D:/.. cov_stats)
+
+
+def _skip(why):
+    SKIP[why] = SKIP.get(why, 0) + 1
+
+
+SIDE_MAX_FI = 3          # side/back walls: units only up to this floor index (fi <= 3; ground = -1); above it the wall stays painted
+OPEN_D = (1.2, 3.0)      # a side wall gets units only where nothing taller than the window stands within these distances (alley / yard / open lot >= ~3 m)
+
+
+def open_out(lot, grid, e, u, vb):
+    """True if the space out from wall point u (along edge e) is open to ~3 m at height vb: no lot there, or one lower than vb (a roof below the window)."""
+    for d in OPEN_D:
+        p = (e["a"][0] + e["t"][0] * u + e["nrm"][0] * d, e["a"][1] + e["t"][1] * u + e["nrm"][1] * d)
+        nb = grid.at(p, lot)
+        if nb is not None and nb["H"] > vb - 0.3:
+            return False
+    return True
+
+
+def window_units(N, lot, e, wins, runs, rng, fvar, frames, caged=False, side=False, grid=None):
+    """TRUE 3D window units (winunit.unit) for the painted openings `wins` (wlayout.windows) of front edge e: real sizes, recessed surround, louvred
+    shutter leaves in 3 states, iron grilles, glass set back. Placement (u, floor) = the painted window; size = real window size, not the painted one."""
     typ, H, seed, L = lot["typ"], lot["H"], lot["seed"], min(e["L"], 63.0)
-    cc0 = CASING[0] if fvar < 0.5 else CASING[1] if fvar < 0.8 else CASING[2]
-    if typ == BG.T_FR:
-        cc0 = (236, 234, 224)
+    fh = max(lot["floorH"], 2.5)
     wc = lot["col"]
-    cc0 = tuple(int(0.88 * a + 0.12 * b) for a, b in zip(mute(cc0, 0.8, 0.93), wc))
-    shut = mute(SHUT[int(WL.fract(seed * 0.41) * 4)], 0.75, 0.95)
+    wallcol = tuple(int(0.85 * c + 0.15 * 235) for c in wc)
+    fr = typ == BG.T_FR
+    lotr = random.Random(int(seed * 1000) + 77)
+    lot_pal = wpick(PAL_FR if fr else PAL_TU, lotr.random())
     n = 0
     for wn in wins:
-        if wn["hole"] or wn["side"] or wn["t"] != "win":
-            continue                                     # web keeps doors, shops and side/back walls painted; fronts' windows are real
-        w, h, u, v0 = wn["w"], wn["h"], wn["u"], wn["v0"]
-        mg = 0.05 if wn["t"] == "shop" else 0.2
+        if wn["hole"] or wn["side"] != side or wn["t"] != "win":
+            _skip("hole" if wn["hole"] else "side" if wn["side"] else "notwin")
+            continue                                     # doors and shops stay painted
+        u, v0 = wn["u"], wn["v0"]
+        fi = wn["fi"]
+        base = 0.0 if fi < 0 else GH[typ] + fi * fh
+        bay = L / max(wn.get("nb", 1), 1)
+        if side:                                         # sparse side / back wall: small plain windows, simplified (lod 1) units
+            if fi > SIDE_MAX_FI:
+                _skip("sidefloor"); continue
+            if fr:
+                w = rng.uniform(0.9, 1.1); h = rng.uniform(1.5, 1.9)
+            else:
+                w = rng.uniform(0.8, 1.0); h = rng.uniform(1.1, 1.4)
+            vc = v0 + wn["h"] / 2
+            v0 = vc - h / 2
+            if v0 < 0.9:
+                v0 = 0.9
+            if u - w / 2 < 0.25 or u + w / 2 > L - 0.25 or v0 + h > H - 0.2:
+                _skip("sidemargin"); continue
+            if not run_ok(runs, u - w / 2 - 0.2, u + w / 2 + 0.2, v0 - 0.1):
+                _skip("run"); continue
+            if not open_out(lot, grid, e, u, v0):
+                _skip("closed"); continue
+            f = frames.setdefault(0.0, Fr(e["a"], e["b"]))
+            pal = lot_pal if rng.random() < 0.8 else wpick(PAL_FR if fr else PAL_TU, rng.random())
+            shut_on = rng.random() < 0.45
+            nt = WU.unit(N, f, u, v0, w, h, "french" if fr else "tube", rng.uniform(0.12, 0.18), rng, wallcol, pal, "closed", 2, bay=bay, lit=wn["lit"], curtain=wn["curtain"], grill=None, shut_on=shut_on)
+            wn["_built"] = True; n += 1
+            SKIP["_side_units"] = SKIP.get("_side_units", 0) + 1; SKIP["_side_tris"] = SKIP.get("_side_tris", 0) + nt
+            continue
+        if fr:                                           # French windows: 1.1-1.3 x 2.2-2.6, nearly floor length
+            w = rng.uniform(1.1, 1.3); h = rng.uniform(2.2, 2.6)
+            if fi < 0:
+                v0 = 0.45
+            else:
+                v0 = base + max(0.12, min(0.4, (fh - h) * 0.35))
+            h = min(h, base + (fh if fi >= 0 else 3.4) - 0.25 - v0)
+        else:                                            # tube / old / tap the: 1.0-1.4 x 1.4-2.0
+            w = rng.uniform(1.0, 1.4); h = rng.uniform(1.4, 2.0)
+            if typ == BG.T_TT:
+                w = min(w, 1.3); h = rng.uniform(1.3, 1.6)
+            elif typ == BG.T_OLD:
+                h = min(h, 1.8)
+            top_lim = base + (fh if fi >= 0 else 3.4) - 0.3
+            if v0 + h > top_lim:
+                v0 = max(base + 0.5, top_lim - h)
+                h = min(h, top_lim - v0)
+        w = min(w, max(0.9, bay - 0.65))
+        if h < 1.1:
+            _skip("h<1.1"); continue
+        mg = 0.2
         if u - w / 2 < mg or u + w / 2 > L - mg or v0 + h > H - 0.12:
-            continue
-        lod = 0 if wn["fi"] <= FULL_MAX_FI else 1
-        pad = 0.0 if wn["t"] == "shop" else 0.2
-        if not run_ok(runs, u - w / 2 - pad, u + w / 2 + pad, v0 - 0.1):
-            continue
+            _skip("margin" if v0 + h <= H - 0.12 else "top"); continue
+        lod = 0 if v0 + h < FULL_MAX_Z else 1 if fi < FRONT_LEAN_FI else 2
+        if not run_ok(runs, u - w / 2 - 0.2, u + w / 2 + 0.2, v0 - 0.1):
+            _skip("run"); continue
         off = mod_offset(lot, e, wn)
         key = round(off, 3)
         if key not in frames:
             frames[key] = Fr((e["a"][0] + e["nrm"][0] * off, e["a"][1] + e["nrm"][1] * off), (e["b"][0] + e["nrm"][0] * off, e["b"][1] + e["nrm"][1] * off))
         f = frames[key]
-        dep = rng.uniform(0.12, 0.2)
-        cc = shade(cc0, rng.uniform(0.94, 1.04))
-        t = wn["t"]
-        if t == "shop":
-            cell = WU.pick("shopfront", w, h, rng)
-            cols = max(1, int(round(w / (h * cell["g"])))) if cell else 1
-            WU.unit(N, f, u, v0 + 0.05, w, h - 0.05, cell, dep, shade(cc0, 0.9), rng, "shop", cols, shut=shut if wn["shut"] else None, lod=min(lod, 1))
-        elif False:
-            pass
+        dep = rng.uniform(0.14, 0.22)
+        pal = lot_pal if rng.random() < 0.85 else wpick(PAL_FR if fr else PAL_TU, rng.random())
+        rs = rng.random()
+        if fr:
+            shut_on = rng.random() < 0.9
+            state = "closed" if (wn["shut"] or rs < 0.3) else "ajar" if rs < 0.6 else "open"
+            grill = None
         else:
-            ty = "window_french" if typ == BG.T_FR else "window_tube"
-            cell = WU.pick(ty, w, h, rng, lit=wn["lit"])
-            if cell:
-                h = max(0.75 * h, min(1.25 * h, w / cell["g"]))
-                if v0 + h > H - 0.12:
-                    h = H - 0.12 - v0
-            osh = mute(SHUT[int(WL.fract(seed * 0.29) * 2)], 0.8, 0.95) if (typ == BG.T_FR and wn["open"]) else None
-            WU.unit(N, f, u, v0, w, h, cell, dep, cc, rng, "win", 1, shut=shut if wn["shut"] else None, open_shutter=osh, lod=lod)
+            shut_on = wn["shut"] or rng.random() < (0.25 if typ == BG.T_TT else 0.4)
+            if shut_on:
+                state = "closed" if (wn["shut"] or rs < 0.6) else "ajar" if rs < 0.8 else "open"
+            else:
+                state = "ajar" if rs < 0.15 else "closed"
+            grill = None
+            if not caged and not shut_on and lod == 0 and rng.random() < 0.6:
+                grill = (rng.randrange(3), rng.random() < 0.4)
+        WU.unit(N, f, u, v0, w, h, "french" if fr else "tube", dep, rng, wallcol, pal, state, lod, bay=bay, lit=wn["lit"], curtain=wn["curtain"], grill=grill, shut_on=shut_on)
         wn["_built"] = True
         n += 1
     return n
 
 
+def side_units(N, lot, grid):
+    """Simplified window units on the sparse side / back walls (kind != front, plus modern fronts never: those are curtain walls) that face open space."""
+    typ, H, seed = lot["typ"], lot["H"], lot["seed"]
+    if typ not in WL.GH:
+        return
+    fh = max(lot["floorH"], 2.5)
+    rs = random.Random(int(seed * 1000) + 555)               # own stream: the front units do not move when side coverage changes
+    for e in lot["edges"]:
+        if e["kind"] == BG.K_FRONT or not e["segs"] or e["L"] < 1.5:
+            continue
+        e["_w"] = WL.windows(typ, seed, fh, min(e["L"], 63.0), H, 1)
+        window_units(N, lot, e, e["_w"], runs_of(e), rs, 0.0, {}, side=True, grid=grid)
+
+
 # ------------------------------------------------------------------ lot
 def lot_detail(N, lot, grid, rg):
     typ, H, seed = lot["typ"], lot["H"], lot["seed"]
-    if lot.get("whole") or typ == BG.T_MOD or "edges" not in lot:
+    if lot.get("whole") or "edges" not in lot:
+        return
+    if typ == BG.T_MOD:                                      # modern: curtain-wall fronts stay painted; only the sparse side/back walls get units
+        side_units(N, lot, grid)
         return
     rng = random.Random(int(seed * 1000) + 991)
     rw = random.Random(int(seed * 1000) + 313)               # windows have their own stream: changing parts above does not move them
@@ -405,7 +505,8 @@ def lot_detail(N, lot, grid, rg):
         if e["segs"] and e["L"] >= 1.5 and typ in WL.GH and e["kind"] == BG.K_FRONT:
             e["_w"] = WL.windows(typ, seed, fh, min(e["L"], 63.0), H, 0 if e["kind"] == BG.K_FRONT else 1)
             frames = {}
-            window_units(N, lot, e, e["_w"], runs_of(e), rw, fv, frames)
+            window_units(N, lot, e, e["_w"], runs_of(e), rw, fv, frames, typ in (BG.T_TUBE, BG.T_OLD, BG.T_TT) and (0.45 < fv < 0.7 or typ == BG.T_TT))
+    side_units(N, lot, grid)
     fronts = [e for e in lot["edges"] if e["kind"] == BG.K_FRONT and 2.2 <= e["L"] <= 63 and e["segs"]]
     fronts.sort(key=lambda e: -e["L"])
     for e in fronts:

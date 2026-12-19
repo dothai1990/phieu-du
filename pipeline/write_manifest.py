@@ -12,7 +12,7 @@ FILES = [("city", "city.glb", "nền, đường, vỉa hè, nước hồ (Water)
          ("nearDetail", "near_detail.glb", "chi tiết 3D gần camera: Near_<ix>_<iz>_NoCol (ban công, chuồng cọp, mái che, tầng lấn, tầng tum)"),
          ("props", "props.glb", "đồ trên mái: node Prop_<loại> (tank, solar, antenna, dish, tarp, plant, laundry, ac, box; tank2/tarp2 = biến thể màu)"),
          ("roofProps", "roofprops.json", "vị trí đồ trên mái: {props:[{t,x,y,z,ry,s}]} tọa độ cảnh")]
-ATLAS = [("albedo", "albedo.jpg"), ("albedo2k", "albedo_2k.jpg"), ("normal", "normal.jpg"), ("meta", "meta.json")]   # web/assets/facade_atlas/ (real door/window photos)
+ATLAS = [("albedo", "albedo.jpg"), ("albedo2k", "albedo_2k.jpg"), ("albedoDelit", "albedo_delit.jpg"), ("albedoDelit2k", "albedo_delit_2k.jpg"), ("normal", "normal.jpg"), ("meta", "meta.json")]   # web/assets/facade_atlas/ (real door/window photos)
 ATTR = ["© OpenStreetMap contributors (ODbL)", "Textures: ambientCG (CC0)", "Esri World Imagery (không dùng trong v1)" if False else None]
 
 
@@ -32,7 +32,7 @@ def main():
         if os.path.exists(p):
             sz = os.path.getsize(p); total += sz
             atlas_files[key] = {"file": "facade_atlas/" + name, "bytes": sz}
-    files["facadeAtlas"] = ({"file": "facade_atlas/meta.json", "bytes": atlas_files["meta"]["bytes"] if "meta" in atlas_files else 0, "files": atlas_files, "desc": "ảnh cửa/mặt tiền thật cắt từ Wikimedia Commons: albedo 4096 + 2K, normal 2048, meta.json (ô: id, type, u0 v0 u1 v1 gốc trên-trái, aspect, glass_rect). Vật liệu M_facadeAtlas trong near_detail.glb dùng ảnh này"}
+    files["facadeAtlas"] = ({"file": "facade_atlas/meta.json", "bytes": atlas_files["meta"]["bytes"] if "meta" in atlas_files else 0, "files": atlas_files, "desc": "ảnh cửa/mặt tiền thật cắt từ Wikimedia Commons: albedo 4096 + 2K (ô cắt SÁT lỗ cửa) + albedo_delit 4096 + 2K (đã khử bóng nắng, dùng cho cửa 3D), normal 2048, meta.json (ô: id, type, u0 v0 u1 v1 gốc trên-trái, aspect, glass_rect; swatches: id, kind paint/louvre/iron/plaster/interior, u0 v0 u1 v1, m = số mét phủ bởi cả mảnh). Vật liệu M_facadeAtlas trong near_detail.glb (cửa 3D thật: khung, nan chớp, song sắt, kính) dùng ảnh này - uv lấy thẳng, gốc trên-trái"}
                             if atlas_files else None)
     td = os.path.join(ASSETS, "trees")
     for f in (sorted(os.listdir(td)) if os.path.isdir(td) else []):

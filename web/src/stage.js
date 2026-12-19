@@ -266,7 +266,6 @@ export class Stage {
     const hf = cfg.hfog;
     this.scene.fog.density = hf?.on && P.get('hfog') !== '0' ? -CFG.fogDensity * hf.base : CFG.fogDensity;
     if (this.composer) {
-      this.composer.setPixelRatio(dpr);
       const aoOn = P.has('ao') ? P.get('ao') !== '0' : cfg.ao.on;
       this.gtao.enabled = aoOn;
       this.gtao.blendIntensity = cfg.ao.intensity ?? CFG.ao.intensity;
@@ -302,7 +301,7 @@ export class Stage {
     this._dprApplied = true;
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
-    if (this.composer) { this.composer.setPixelRatio(dpr); this.resize(); }
+    if (this.composer) this.resize();
   }
 
   // Adaptive resolution (call once per frame while playing, ms = frame interval): one step down when the average is
@@ -332,9 +331,16 @@ export class Stage {
     this.camera.updateProjectionMatrix();
     this.csmSun.frustums();
     if (this.composer) {
-      this.composer.setSize(w, h);
+      // whole-pixel targets: a fractional size (e.g. 1366 x 0.7) makes color/depth attachments round differently -> incomplete framebuffer
       const pr = this.renderer.getPixelRatio();
-      const bw = Math.floor(w * pr), bh = Math.floor(h * pr);
+      const bw = Math.max(1, Math.floor(w * pr)), bh = Math.max(1, Math.floor(h * pr));
+      this.composer.setPixelRatio(1);
+      this.composer.setSize(bw, bh);
+      // keep the shared depth textures at the new size now: GTAO/godrays/DOF may sample them before three re-sizes them on the next attach
+      for (const t of [this.composer.renderTarget1, this.composer.renderTarget2]) {
+        const d = t.depthTexture;
+        if (d && (d.image.width !== bw || d.image.height !== bh)) { d.image.width = bw; d.image.height = bh; d.dispose(); }
+      }
       // AO at reduced resolution (low quality): the pass reads the full-size depth, it only writes smaller
       const s = this._aoScale || 1;
       if (s !== 1) this.gtao.setSize(Math.floor(bw * s), Math.floor(bh * s));

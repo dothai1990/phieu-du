@@ -1,4 +1,4 @@
-// ?selftest=1 : headless checks of collision, landing, walking, takeoff, altitude cap, camera arm, lake.
+// ?selftest=1 : headless checks of collision, landing, walking, takeoff, altitude cap, camera arm, lake, D26 controls (hover, strafe, steer, free look).
 // Works on real assets (Bldg_*, Ground_*, ThapRua, CauTheHuc) and on the placeholder.
 // Result goes to window.__selftest, document.title ("selftest:PASS|FAIL") and <pre id="selftest-out">.
 import * as THREE from 'three';
@@ -201,6 +201,79 @@ export async function runSelfTest(app) {
       }
       stage.setQuality(q0);
       player.aimPitch = -0.12;
+    }
+    // 8. D26 controls: no input = hover in place; A/D strafe without turning; mouse steers; left button = free look
+    {
+      const open = { x: 0, y: 45, z: 60 }; // over the lake: nothing to hit
+      const hz = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+      // 8a. hover holds position (also from a standing start with no keys)
+      player.spawn({ ...open, yaw: 0.7 }, 'fly'); player.cooldown = 99; keys();
+      const p0 = player.pos.clone();
+      run(3);
+      check('hover-holds-position', player.mode === 'fly' && player.pos.distanceTo(p0) < 0.2 && player.pigeon.state === 'Flap' && player.speed === 0,
+        `drift ${player.pos.distanceTo(p0).toFixed(3)} m in 3 s, anim ${player.pigeon.state}`);
+      // 8b. flying at speed then releasing the keys: gentle stop, altitude held
+      player.speed = 12; player.strafe = 4; const y1 = player.pos.y;
+      const d0 = player.pos.clone();
+      run(1); const mid = Math.hypot(player.speed, player.strafe);
+      run(5);
+      check('decelerates-to-hover', mid > 2 && Math.hypot(player.speed, player.strafe) < 0.3 && Math.abs(player.pos.y - y1) < 0.3 && player.pos.distanceTo(d0) > 3,
+        `after 1 s ${mid.toFixed(1)} m/s, after 6 s ${Math.hypot(player.speed, player.strafe).toFixed(2)} m/s, dy ${(player.pos.y - y1).toFixed(2)}`);
+      // 8c. W forward, S backward (slower)
+      const fw = (yaw) => new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+      player.spawn({ ...open, yaw: 0.7 }, 'fly'); player.cooldown = 99; keys('KeyW'); run(2);
+      const dW = player.pos.clone().sub(new THREE.Vector3(open.x, open.y, open.z)).dot(fw(0.7));
+      player.spawn({ ...open, yaw: 0.7 }, 'fly'); player.cooldown = 99; keys('KeyS'); run(2);
+      const dS = player.pos.clone().sub(new THREE.Vector3(open.x, open.y, open.z)).dot(fw(0.7));
+      keys();
+      check('w-forward-s-backward', dW > 5 && dS < -0.5 && -dS < dW, `W ${dW.toFixed(1)} m, S ${dS.toFixed(1)} m in 2 s`);
+      // 8d. A / D strafe sideways, heading unchanged, bank a little
+      const sides = ['KeyD', 'KeyA'].map((k) => {
+        player.spawn({ ...open, yaw: 0.7 }, 'fly'); player.cooldown = 99; keys(k);
+        let maxRoll = 0;
+        for (let i = 0; i < 120; i++) { player.update(DT); maxRoll = Math.max(maxRoll, Math.abs(player.roll)); }
+        const d = player.pos.clone().sub(new THREE.Vector3(open.x, open.y, open.z));
+        const rt = new THREE.Vector3(Math.cos(0.7), 0, -Math.sin(0.7));
+        return { side: d.dot(rt), fwd: d.dot(fw(0.7)), yaw: player.yaw, roll: maxRoll };
+      });
+      keys();
+      check('strafe-sideways-no-turn', sides[0].side > 3 && sides[1].side < -3 && sides.every((q) => Math.abs(q.fwd) < 0.3 && Math.abs(q.yaw - 0.7) < 0.01 && q.roll > 0.03),
+        sides.map((q) => `side ${q.side.toFixed(1)} fwd ${q.fwd.toFixed(2)} yaw ${q.yaw.toFixed(3)} roll ${q.roll.toFixed(2)}`).join(' | '));
+      // 8e. diagonal is not faster than straight
+      player.spawn({ ...open, yaw: 0 }, 'fly'); player.cooldown = 99; keys('KeyW', 'KeyD'); run(6);
+      const sp = Math.hypot(player.speed, player.strafe); keys();
+      check('diagonal-normalised', sp <= CFG.fly.fwd + 0.1 && sp > 5, `speed ${sp.toFixed(1)} (straight max ${CFG.fly.fwd})`);
+      // 8f. walking strafes too
+      if (gr) {
+        player.spawn({ x: gr.x, y: gr.y, z: gr.z, yaw: 0.7 }, 'walk'); player.cooldown = 0; keys('KeyD'); run(1.5); keys();
+        const d = player.pos.clone().sub(new THREE.Vector3(gr.x, player.pos.y, gr.z));
+        const side = d.x * Math.cos(0.7) - d.z * Math.sin(0.7);
+        check('walk-strafes', player.mode === 'walk' && side > 0.8 && Math.abs(player.yaw - 0.7) < 0.01, `side ${side.toFixed(2)} m, mode=${player.mode}, yaw ${player.yaw.toFixed(3)}`);
+      }
+      // 8g. mouse without button steers: aim and bird heading follow, no free-look offset
+      player.spawn({ ...open, yaw: 0 }, 'fly'); player.cooldown = 99; keys();
+      input.lookHeld = false; input.dx += -400; run(1.5);
+      check('mouse-steers-bird', Math.abs(player.camYaw - 0.88) < 0.01 && Math.abs(player.yaw - player.camYaw) < 0.05 && player.camOffYaw === 0,
+        `aim ${player.camYaw.toFixed(2)} heading ${player.yaw.toFixed(2)} offset ${player.camOffYaw}`);
+      // 8h. left button held = free look: camera orbits, bird keeps heading + position; release eases back (no snap)
+      player.spawn({ ...open, yaw: 0 }, 'fly'); player.cooldown = 99; keys();
+      for (let i = 0; i < 40; i++) player.updateCamera(DT);
+      input.lookHeld = true;
+      for (let i = 0; i < 30; i++) { input.dx += 30; player.update(DT); player.updateCamera(DT); }
+      const camDir = () => { const q = stage.camera.position; return Math.atan2(q.x - player.pos.x, q.z - player.pos.z); };
+      const angOff = () => { let a = camDir() - Math.atan2(-Math.sin(player.yaw), -Math.cos(player.yaw)) - Math.PI; while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return Math.abs(a); };
+      const looked = angOff(), offL = Math.abs(player.camOffYaw);
+      check('free-look-orbits', looked > 0.8 && Math.abs(player.yaw) < 0.01 && player.pos.distanceTo(new THREE.Vector3(open.x, open.y, open.z)) < 0.2 && player.freeLook,
+        `camera ${looked.toFixed(2)} rad off behind, bird yaw ${player.yaw.toFixed(3)}`);
+      input.lookHeld = false;
+      player.update(DT); player.updateCamera(DT);
+      const first = Math.abs(player.camOffYaw);
+      run(0.3); const mid2 = Math.abs(player.camOffYaw);
+      run(0.8); const end = Math.abs(player.camOffYaw);
+      for (let i = 0; i < 30; i++) player.updateCamera(DT);
+      check('free-look-release-returns-behind', first > offL * 0.9 && mid2 > 0.05 * offL && mid2 < offL * 0.8 && end < 0.005 && angOff() < 0.1,
+        `offset ${offL.toFixed(2)} -> ${first.toFixed(2)} (1 frame) -> ${mid2.toFixed(2)} (0.3 s) -> ${end.toFixed(3)} (1.1 s), camera ${angOff().toFixed(3)} rad off behind`);
+      input.lookHeld = false;
     }
     player.spawn(CFG.spawn);
   } catch (e) {

@@ -29,8 +29,10 @@ export const CFG = {
   camFar: 3800,
   // Bird
   birdRadius: 0.26,
-  fly: { cruise: 9, fast: 17, slow: 3.5, sink: 0.9, flapLift: 5.5, dive: 6.5, turnRate: 2.6 },
-  walk: { speed: 1.7, back: 1.0, turnRate: 9 },
+  // D26: no auto-forward. fwd/back/strafe = top speeds for W / S / A,D; levelPitch = aim pitch that flies level; bob = hover bob (visual only)
+  fly: { fwd: 14, back: 4, strafe: 6, levelPitch: -0.12, flapLift: 5.5, dive: 6.5, turnRate: 2.6, bob: 0.05 },
+  walk: { speed: 1.7, back: 1.0, strafe: 1.3, turnRate: 9 },
+  lookReturn: 0.8, // seconds: camera eases back behind the bird after free look (D26)
   // Camera arm
   camDistDefault: 2.4,
   camDistMin: 0.8,

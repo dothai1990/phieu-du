@@ -8,8 +8,16 @@ import { wantedQuality } from './config.js';
 
 const TYPES = ['window_tube', 'window_french', 'door', 'shopfront', 'balcony', 'window_modern']; // row order in the shader (uATM)
 const WIDTH = 64;
+const NO_TEXT = new Set(['sf014', 'sf018']); // D25: shop-front crops with a sticker / sign that could read as text or a brand colour
 
-const state = { tex: {}, loading: {}, near: new Set(), q: 'low', ok: false, attribution: [], base: '' };
+const state = { tex: {}, loading: {}, near: new Set(), q: 'low', ok: false, attribution: [], base: '', files: {} };
+// Photos are de-lit (sun/shade divided out, meta v2 albedo_delit*): used everywhere without the shader de-light. ?atraw=1 = old behaviour (raw photo + shader de-light) for A/B.
+const RAW = new URLSearchParams(location.search).get('atraw') === '1';
+const albedoFile = (hi) => {
+  const f = state.files;
+  const pick = RAW ? (hi ? f.albedo : f.albedo2k) : (hi ? f.albedoDelit : f.albedoDelit2k);
+  return (typeof pick === 'string' ? pick : pick?.file)?.replace(/^.*\//, '') || (RAW ? (hi ? 'albedo.jpg' : 'albedo_2k.jpg') : (hi ? 'albedo_delit.jpg' : 'albedo_delit_2k.jpg'));
+};
 
 function loadTex(url, srgb) {
   return new Promise((res) => {
@@ -30,7 +38,7 @@ const want = (key, file, srgb) => (state.tex[key] ? Promise.resolve(state.tex[ke
 
 function buildMeta(meta) {
   const per = TYPES.map(() => []);
-  for (const c of meta.cells || []) { const i = TYPES.indexOf(c.type); if (i >= 0 && per[i].length < WIDTH) per[i].push(c); }
+  for (const c of meta.cells || []) { if (NO_TEXT.has(c.id)) continue; const i = TYPES.indexOf(c.type); if (i >= 0 && per[i].length < WIDTH) per[i].push(c); }
   const data = new Float32Array(WIDTH * TYPES.length * 3 * 4);
   per.forEach((cells, t) => cells.forEach((c, k) => {
     const g = c.glass_rect;
@@ -60,7 +68,7 @@ export function atlasCredits(meta) {
 function applyQuality() {
   const q = state.q;
   const hi = q !== 'low';
-  want(hi ? 'a4k' : 'a2k', hi ? 'albedo.jpg' : 'albedo_2k.jpg', true).then((t) => {
+  want(hi ? 'a4k' : 'a2k', albedoFile(hi), true).then((t) => {
     if (!t || state.q !== q) return;
     U.uAT.value = t;
     for (const m of state.near) if (m.map !== t) { m.map = t; m.needsUpdate = true; }
@@ -101,7 +109,7 @@ export function useAtlasOnNear(root) {
           .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb *= pow(clamp(0.3 / (dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)) + 0.06), 0.55, 1.9), 0.45);')   // de-light, as in buildingmat
           .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + NEAR_GLASS);
       };
-      m.customProgramCacheKey = () => 'facadeAtlasNear-v2';
+      m.customProgramCacheKey = () => 'facadeAtlasNear-v3' + (RAW ? 'r' : 'd');
       if (state.tex.a2k || state.tex.a4k) { m.map = state.tex.a4k && state.q !== 'low' ? state.tex.a4k : state.tex.a2k; }
       m.needsUpdate = true;
     }
@@ -119,6 +127,7 @@ export async function initFacadeAtlas(stage, baseUrl, manifest) {
   try { const r = await fetch(baseUrl + metaName, { cache: 'no-cache' }); if (r.ok) meta = await r.json(); } catch { /* no atlas: drawn windows stay */ }
   if (!meta?.cells?.length) return null;
   state.base = baseUrl + metaName.replace(/[^/]*$/, '');
+  state.files = (typeof listed === 'object' && listed?.files) || meta.files || {};
   state.attribution = meta.attribution || [];
   const m = buildMeta(meta);
   U.uATM.value = m.tex;
@@ -128,10 +137,10 @@ export async function initFacadeAtlas(stage, baseUrl, manifest) {
   if (!state.ok) return { meta, credits: atlasCredits(meta) };
   state.q = wantedQuality();
   const first = state.q !== 'low' ? 'a4k' : 'a2k';
-  await want(first, first === 'a4k' ? 'albedo.jpg' : 'albedo_2k.jpg', true);
+  await want(first, albedoFile(first === 'a4k'), true);
   if (!state.tex[first]) { state.ok = false; return null; }
   U.uAT.value = state.tex[first];
-  U.uATOn.value = 1;
+  U.uATOn.value = 1; U.uATDelight.value = RAW ? 1 : 0;
   stage.onQuality((q) => { state.q = q || 'low'; applyQuality(); });
   return { meta, credits: atlasCredits(meta) };
 }
