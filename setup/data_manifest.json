@@ -54,8 +54,8 @@
    "sha256": "f314768caff49a936ac56b31eb4283a51bf80ee749bb3b8c34776f8d90829085"
   },
   "buildings/refs/refs.json": {
-   "size": 7644,
-   "sha256": "a6d734b68db5c0e8d93a20ec12de393b07e5a68d26eabb0503fd852e4c3786f8"
+   "size": 7518,
+   "sha256": "e6da37ba5b9a5757d2177e6fe8773cc66c06518c93bdf4132634db96d1c16d43"
   },
   "facade_refs/001.jpg": {
    "size": 2174640,
@@ -282,8 +282,8 @@
    "sha256": "9bb68bbefdce5277e5cffaef52c2a6159ddd3e671289a48950615700285aaefa"
   },
   "facade_refs/refs.json": {
-   "size": 44504,
-   "sha256": "5b6a1904f7cc032c3e8c8a2eec189bdd856f2bdf9ea28a80c983132694a69265"
+   "size": 43733,
+   "sha256": "15c975a749f3c1d881ac6b6a80a9314fcf0152f4ce8421b6d022ea7a887e1df4"
   },
   "hires/DaySkyHDRI063B_4K.exr": {
    "size": 14720660,
@@ -414,8 +414,8 @@
    "sha256": "c5e77415cb15183b53f548ccc0b2835291e3392bd3226afc798d28d114a1831e"
   },
   "landmarks/refs/thaprua/refs.json": {
-   "size": 10585,
-   "sha256": "84bd57793410c78022a43aa0a59e80a523f10a0c11ff1378008c112fea7c0d33"
+   "size": 10259,
+   "sha256": "704d9cfffd325f887785841744d159ebf15f083c404a16b1ea529dad67c0bddf"
   },
   "landmarks/refs/thehuc/C_ng_n_Ng_c_S_n.jpg": {
    "size": 1393150,
@@ -522,8 +522,8 @@
    "sha256": "44a801f9f5965e675395ee330bfe512f7e0daa185704f84cc38ebed45e2eec74"
   },
   "landmarks/refs/thehuc/refs.json": {
-   "size": 11393,
-   "sha256": "c9cb6722542003cd184fbdd2f18b8bc20f982f67fc925dc4d090d69eb611c56e"
+   "size": 11054,
+   "sha256": "18bc352404252c06cb0f7110fe295f40829a3760a295d7e7d684c6967fe23fc7"
   },
   "osm/buildings.json": {
    "size": 5300584,
@@ -1798,8 +1798,8 @@
    "sha256": "07bd6255a58a5076a48ed4a20c6c8c9534aabd0dd0d205b1fbd7379e2a850e98"
   },
   "trees/refs/refs.json": {
-   "size": 18902,
-   "sha256": "d2ea12ee2c2d81f30b49e60d00b78d14586ae1437340a3ea9c5aa1d703245f21"
+   "size": 18640,
+   "sha256": "539cfd30b9cf39bb5d32bca4c64632dd141023c636febdc86e8c31a55e5ca395"
   },
   "trees/refs/sau/1.jpg": {
    "size": 330780,

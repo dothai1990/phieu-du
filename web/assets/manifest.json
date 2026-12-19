@@ -63,7 +63,7 @@
   },
   "facadeAtlas": {
    "file": "facade_atlas/meta.json",
-   "bytes": 21205,
+   "bytes": 20212,
    "files": {
     "albedo": {
      "file": "facade_atlas/albedo.jpg",
@@ -87,7 +87,7 @@
     },
     "meta": {
      "file": "facade_atlas/meta.json",
-     "bytes": 21205
+     "bytes": 20212
     }
    },
    "desc": "ảnh cửa/mặt tiền thật cắt từ Wikimedia Commons: albedo 4096 + 2K (ô cắt SÁT lỗ cửa) + albedo_delit 4096 + 2K (đã khử bóng nắng, dùng cho cửa 3D), normal 2048, meta.json (ô: id, type, u0 v0 u1 v1 gốc trên-trái, aspect, glass_rect; swatches: id, kind paint/louvre/iron/plaster/interior, u0 v0 u1 v1, m = số mét phủ bởi cả mảnh). Vật liệu M_facadeAtlas trong near_detail.glb (cửa 3D thật: khung, nan chớp, song sắt, kính) dùng ảnh này - uv lấy thẳng, gốc trên-trái"
@@ -189,11 +189,11 @@
   },
   "tree_lib.json": {
    "file": "trees/lib.json",
-   "bytes": 7968,
+   "bytes": 7477,
    "desc": "tree library asset"
   }
  },
- "totalBytes": 82210112,
+ "totalBytes": 82208628,
  "attribution": [
   "© OpenStreetMap contributors (ODbL)",
   "Textures + vỏ cây: ambientCG.com (CC0)",
