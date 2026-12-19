@@ -12,7 +12,8 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 def run(cmd, cwd, **kw):
     print("$", " ".join(cmd), flush=True)
-    r = subprocess.run(cmd, cwd=cwd, text=True, capture_output=True, **kw)
+    # utf-8: tool output contains Vietnamese (page title); the Windows default codepage can't decode it
+    r = subprocess.run(cmd, cwd=cwd, text=True, encoding="utf-8", errors="replace", capture_output=True, **kw)
     if r.returncode != 0:
         print(r.stdout[-2000:], r.stderr[-2000:])
         sys.exit(f"FAIL: {' '.join(cmd)} (exit {r.returncode})")
