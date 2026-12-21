@@ -17,7 +17,9 @@ export async function runSelfTest(app) {
     return sec;
   };
   const keys = (...c) => { input.keys.clear(); c.forEach((k) => input.keys.add(k)); };
-  const lift = new THREE.Vector3(0, 0.22, 0);
+  const P = player.P; // D19: per-character numbers; every size/speed threshold below scales with them (pigeon values = the originals)
+  const fk = P.fly.fwd / 14, sk = P.fly.strafe / 6, wk = P.walk.speed / 1.7;
+  const lift = new THREE.Vector3(0, P.headH, 0);
 
   // Drop the bird straight down onto spot s; true when it ends up walking on it.
   const landAt = (s) => {
@@ -33,6 +35,8 @@ export async function runSelfTest(app) {
   const notFound = (name, what) => check(name, false, `no ${what} found`);
 
   try {
+    check('character', !player.pigeon.isPlaceholder && ['Idle', 'Walk', 'Flap', 'Glide', 'Land'].every((k) => player.pigeon.actions[k]) && player.charId === (new URLSearchParams(location.search).get('char') || player.charId),
+      `${player.charId} (${P.name}): model + 5 clips${player.pigeon.isPlaceholder ? ' MISSING (stand-in)' : ''}`);
     check('scene', world.items.length > 0, `${world.items.length} meshes, ${Math.round(world.stats.triangles)} triangles`);
 
     // 1. roof of a real building
@@ -49,7 +53,7 @@ export async function runSelfTest(app) {
       const p0 = player.pos.clone();
       run(2);
       const g = world.groundBelow(player.pos.x, player.pos.y + 1, player.pos.z, 0, 3);
-      check('walks-on-ground', player.mode === 'walk' && player.pos.distanceTo(p0) > 1.5 && g && Math.abs(g.y - player.pos.y) < 0.5,
+      check('walks-on-ground', player.mode === 'walk' && player.pos.distanceTo(p0) > 1.5 * wk && g && Math.abs(g.y - player.pos.y) < 0.5,
         `moved ${player.pos.distanceTo(p0).toFixed(2)} m, y=${player.pos.y.toFixed(2)} ground=${g ? g.y.toFixed(2) : 'none'}`);
       keys('Space');
       run(0.3);
@@ -95,11 +99,11 @@ export async function runSelfTest(app) {
         const dist = stage.camera.position.distanceTo(head);
         check('camera-arm-pulls-in', dist < 3.5, `arm ${dist.toFixed(2)} m of 6 m`);
         check('camera-not-in-wall', !world.segmentBlocked(head, stage.camera.position), '');
-        // back flat against the wall (bird 0.35 m off it), looking level / down / up: camera must stay in free space
+        // back flat against the wall (bird 1.35 radii off it), looking level / down / up: camera must stay in free space
         const probeOut = { normals: [], up: null, upY: 0 };
         const bad = [];
         for (const pitch of [0, -0.6, 0.6, 1.2]) {
-          const s2 = wall.point.clone().addScaledVector(d, -0.35);
+          const s2 = wall.point.clone().addScaledVector(d, -P.radius * 1.35);
           player.spawn({ x: s2.x, y: s2.y, z: s2.z, yaw: yaw + Math.PI }, 'fly');
           player.cooldown = 99; player.camYaw = yaw + Math.PI; player.aimPitch = pitch; player.camDist = 6;
           for (let i = 0; i < 40; i++) player.updateCamera(DT);
@@ -110,7 +114,7 @@ export async function runSelfTest(app) {
         }
         check('camera-back-to-wall-free', bad.length === 0, bad.join('; ') || 'free at 4 pitches');
         player.aimPitch = -0.12;
-        player.camDist = CFG.camDistDefault;
+        player.camDist = P.camDist;
       } else notFound('wall-blocks-bird', 'Bldg_ wall');
     }
 
@@ -196,7 +200,7 @@ export async function runSelfTest(app) {
           if (Math.abs(player.pos.z - CFG.spawn.z) < 5 && Math.abs(player.pos.y - CFG.spawn.y) < 5) reset = true;
         }
         keys();
-        check(`lake-dive-${q}`, minY >= world.waterY + 0.09 && player.mode === 'fly' && !reset && maxVy < -12,
+        check(`lake-dive-${q}`, minY >= world.waterY + 0.09 && player.mode === 'fly' && !reset && maxVy < -12 * fk,
           `min y ${minY.toFixed(2)} (water ${world.waterY.toFixed(2)}), peak descent ${maxVy.toFixed(1)} m/s, mode=${player.mode}, reset=${reset}`);
       }
       stage.setQuality(q0);
@@ -226,7 +230,7 @@ export async function runSelfTest(app) {
       player.spawn({ ...open, yaw: 0.7 }, 'fly'); player.cooldown = 99; keys('KeyS'); run(2);
       const dS = player.pos.clone().sub(new THREE.Vector3(open.x, open.y, open.z)).dot(fw(0.7));
       keys();
-      check('w-forward-s-backward', dW > 5 && dS < -0.5 && -dS < dW, `W ${dW.toFixed(1)} m, S ${dS.toFixed(1)} m in 2 s`);
+      check('w-forward-s-backward', dW > 5 * fk && dS < -0.5 && -dS < dW, `W ${dW.toFixed(1)} m, S ${dS.toFixed(1)} m in 2 s`);
       // 8d. A / D strafe sideways, heading unchanged, bank a little
       const sides = ['KeyD', 'KeyA'].map((k) => {
         player.spawn({ ...open, yaw: 0.7 }, 'fly'); player.cooldown = 99; keys(k);
@@ -237,18 +241,18 @@ export async function runSelfTest(app) {
         return { side: d.dot(rt), fwd: d.dot(fw(0.7)), yaw: player.yaw, roll: maxRoll };
       });
       keys();
-      check('strafe-sideways-no-turn', sides[0].side > 3 && sides[1].side < -3 && sides.every((q) => Math.abs(q.fwd) < 0.3 && Math.abs(q.yaw - 0.7) < 0.01 && q.roll > 0.03),
+      check('strafe-sideways-no-turn', sides[0].side > 3 * sk && sides[1].side < -3 * sk && sides.every((q) => Math.abs(q.fwd) < 0.3 && Math.abs(q.yaw - 0.7) < 0.01 && q.roll > 0.03),
         sides.map((q) => `side ${q.side.toFixed(1)} fwd ${q.fwd.toFixed(2)} yaw ${q.yaw.toFixed(3)} roll ${q.roll.toFixed(2)}`).join(' | '));
       // 8e. diagonal is not faster than straight
       player.spawn({ ...open, yaw: 0 }, 'fly'); player.cooldown = 99; keys('KeyW', 'KeyD'); run(6);
       const sp = Math.hypot(player.speed, player.strafe); keys();
-      check('diagonal-normalised', sp <= CFG.fly.fwd + 0.1 && sp > 5, `speed ${sp.toFixed(1)} (straight max ${CFG.fly.fwd})`);
+      check('diagonal-normalised', sp <= P.fly.fwd + 0.1 && sp > 5 * fk, `speed ${sp.toFixed(1)} (straight max ${P.fly.fwd})`);
       // 8f. walking strafes too
       if (gr) {
         player.spawn({ x: gr.x, y: gr.y, z: gr.z, yaw: 0.7 }, 'walk'); player.cooldown = 0; keys('KeyD'); run(1.5); keys();
         const d = player.pos.clone().sub(new THREE.Vector3(gr.x, player.pos.y, gr.z));
         const side = d.x * Math.cos(0.7) - d.z * Math.sin(0.7);
-        check('walk-strafes', player.mode === 'walk' && side > 0.8 && Math.abs(player.yaw - 0.7) < 0.01, `side ${side.toFixed(2)} m, mode=${player.mode}, yaw ${player.yaw.toFixed(3)}`);
+        check('walk-strafes', player.mode === 'walk' && side > 0.8 * wk && Math.abs(player.yaw - 0.7) < 0.01, `side ${side.toFixed(2)} m, mode=${player.mode}, yaw ${player.yaw.toFixed(3)}`);
       }
       // 8g. mouse without button steers: aim and bird heading follow, no free-look offset
       player.spawn({ ...open, yaw: 0 }, 'fly'); player.cooldown = 99; keys();
@@ -319,7 +323,7 @@ export async function runSelfTest(app) {
           let bad = false; run(0.2);
           for (let i = 0; i < 900; i++) { player.update(DT); if (!inside()) bad = true; }
           keys();
-          check('edge-walk-outward-stops', !bad && inside() && player.mode === 'walk' && player.edgeDistOf(player.pos.x, player.pos.z) < 6, `edge dist ${player.edgeDistOf(player.pos.x, player.pos.z).toFixed(2)} m mode=${player.mode} pressed=${player.edgePress}`);
+          check('edge-walk-outward-stops', !bad && inside() && player.mode === 'walk' && player.edgeDistOf(player.pos.x, player.pos.z) < 6 / wk, `edge dist ${player.edgeDistOf(player.pos.x, player.pos.z).toFixed(2)} m mode=${player.mode} pressed=${player.edgePress}`);
         }
       }
     }

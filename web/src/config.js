@@ -30,8 +30,31 @@ export const CFG = {
   // Bird
   birdRadius: 0.26,
   // D26: no auto-forward. fwd/back/strafe = top speeds for W / S / A,D; levelPitch = aim pitch that flies level; bob = hover bob (visual only)
-  fly: { fwd: 14, back: 4, strafe: 6, levelPitch: -0.12, flapLift: 5.5, dive: 6.5, turnRate: 2.6, bob: 0.05 },
+  fly: { fwd: 14, back: 4, strafe: 6, levelPitch: -0.12, flapLift: 5.5, dive: 6.5, turnRate: 2.6, bob: 0.05, acc: 1.1, dec: 1.4, glideAt: 9, glideSink: 0 },
   walk: { speed: 1.7, back: 1.0, strafe: 1.3, turnRate: 9 },
+  // D19 characters (ids = URL ?char=). Pigeon = the base values above. Per character: radius/off = flight sphere and its height above the feet,
+  // walkR/walkY/step = walking sphere (radius, centre height) and highest step, headH = camera focus above the feet, camDist/camMin/camMax/armMin = chase camera,
+  // fly/walk override CFG.fly/CFG.walk (acc/dec = inertia rates; glideAt = speed where Flap turns to Glide; glideSink = m/s lost while gliding on W),
+  // walkRef = ground speed at which the Walk clip plays 1x, flapRate = Flap clip speed. Sizes: see pipeline/characters/species.py.
+  defaultChar: 'chimlac',
+  charOrder: ['chimlac', 'hac', 'co', 'bocau'],
+  chars: {
+    chimlac: { name: 'Chim Lạc', note: 'Chim trống đồng, bay vừa tầm', file: 'characters/chimlac.glb', size: 2.0,
+      radius: 0.40, off: 0.36, walkR: 0.34, walkY: 0.7, step: 0.45, headH: 0.6, camDist: 4.2, camMin: 1.5, camMax: 20, armMin: 0.8, hide: 0.9,
+      fly: { fwd: 12, back: 3.5, strafe: 5, flapLift: 5, dive: 6, turnRate: 2.2, acc: 0.95, dec: 1.25, glideAt: 8, glideSink: 0.5, bob: 0.08 },
+      walk: { speed: 1.5, back: 0.9, strafe: 1.1, turnRate: 7 }, walkRef: 1.3, flapRate: 1 },
+    hac: { name: 'Hạc', note: 'Lớn, bay chậm và êm', file: 'characters/hac.glb', size: 3.2,
+      radius: 0.62, off: 0.58, walkR: 0.5, walkY: 1.1, step: 0.6, headH: 1.0, camDist: 6.5, camMin: 2.2, camMax: 28, armMin: 1.2, hide: 1.4,
+      fly: { fwd: 10, back: 3, strafe: 4, flapLift: 4, dive: 5, turnRate: 1.7, acc: 0.7, dec: 0.95, glideAt: 6.5, glideSink: 0.35, bob: 0.12 },
+      walk: { speed: 1.3, back: 0.8, strafe: 0.9, turnRate: 5 }, walkRef: 1.2, flapRate: 1 },
+    co: { name: 'Cò trắng', note: 'Nhẹ, lượn êm', file: 'characters/co.glb', size: 2.1,
+      radius: 0.42, off: 0.38, walkR: 0.36, walkY: 0.8, step: 0.45, headH: 0.7, camDist: 4.5, camMin: 1.5, camMax: 20, armMin: 0.85, hide: 0.95,
+      fly: { fwd: 11, back: 3.2, strafe: 4.5, flapLift: 4.5, dive: 5.5, turnRate: 2.0, acc: 0.8, dec: 1.05, glideAt: 7, glideSink: 0.25, bob: 0.1 },
+      walk: { speed: 1.3, back: 0.8, strafe: 1.0, turnRate: 6 }, walkRef: 1.1, flapRate: 1 },
+    bocau: { name: 'Bồ câu', note: 'Nhỏ, nhanh, len được phố hẹp', file: 'pigeon.glb', size: 1.0,
+      radius: 0.26, off: 0.22, walkR: 0.22, walkY: 0.45, step: 0.3, headH: 0.22, camDist: 2.4, camMin: 0.8, camMax: 14, armMin: 0.4, hide: 0.45,
+      fly: { acc: 1.1, dec: 1.4, glideAt: 9, glideSink: 0 }, walk: {}, walkRef: 1.2, flapRate: 1 },
+  },
   // D27 flight boundary: manifest bbox inset by `inset`; inside `band` the bird is pushed back and outward speed shrinks to 0 at the edge;
   // fog thickens within `fogBand` of the edge (camera distance), up to (1 + fogBoost) x density; hint shows when pressing within `press` m.
   bounds: { inset: 60, band: 40, push: 6, fogBand: 130, fogBoost: 5, press: 12, hintHold: 1.5 },

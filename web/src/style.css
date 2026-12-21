@@ -38,3 +38,5 @@ button.link:hover { opacity: 1; }
 #hinthint { position: absolute; left: 20px; bottom: 18px; opacity: .6; font-size: 14px; text-shadow: 0 1px 4px rgba(0,0,0,.7); }
 
 .region { margin: -0.4rem 0 1rem; font-size: 0.95rem; opacity: 0.8; }
+
+.note { margin: -8px 0 0; font-size: 14px; opacity: .75; min-height: 1.4em; text-align: center; }

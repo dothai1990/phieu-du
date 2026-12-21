@@ -1,5 +1,5 @@
-// The pigeon: model from pigeon.glb (animations Idle/Walk/Flap/Glide/Land) or a primitive stand-in.
-// Local frame of `root`: forward = -Z, feet at y = 0.
+// The player's bird (D19: any character glb; class name kept from the pigeon days): model with clips Idle/Walk/Flap/Glide/Land, or a primitive stand-in.
+// init() can be called again to swap the character. Local frame of `root`: forward = -Z, feet at y = 0.
 import * as THREE from 'three';
 
 const CLIPS = ['Idle', 'Walk', 'Flap', 'Glide', 'Land'];
@@ -20,22 +20,38 @@ export class Pigeon {
     this.t = 0;
     this.isPlaceholder = true;
     this.speedHint = 1;
+    this.walkRef = 1.2; // ground speed (m/s) at which the Walk clip plays at 1x
+    this.flapRate = 1; // Flap clip speed
+    this.holder = null;
+  }
+
+  _clear() {
+    if (this.holder) {
+      this.root.remove(this.holder);
+      // no dispose: the gltf is cached by Characters and may be shown again
+    }
+    if (this.mixer) this.mixer.stopAllAction();
+    if (this.body) { this.root.remove(this.body); this.body = null; }
+    this.holder = null; this.mixer = null; this.actions = {}; this.current = null; this.state = 'Idle';
   }
 
   // gltf: result of GLTFLoader (or null for the stand-in). forward: '-z' (contract: bird faces -Z, origin at the feet) or '+z'.
-  init(gltf, forward = '-z') {
-    if (!gltf) { this._buildPlaceholder(); return this; }
+  // opts: { walkRef, flapRate } from CFG.chars[id]
+  init(gltf, forward = '-z', opts = {}) {
+    this._clear();
+    this.walkRef = opts.walkRef ?? 1.2; this.flapRate = opts.flapRate ?? 1;
+    if (!gltf) { this.isPlaceholder = true; this._buildPlaceholder(); return this; }
     this.isPlaceholder = false;
     const model = gltf.scene;
-    const holder = new THREE.Group();
+    const holder = this.holder = new THREE.Group();
     holder.add(model);
     if (forward === '+z') holder.rotation.y = Math.PI;
     model.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(model);
     const size = box.getSize(new THREE.Vector3());
     const longest = Math.max(size.x, size.y, size.z);
-    // Tolerate wrong units (e.g. cm): bring absurd sizes back to ~0.4 m
-    if (longest > 3 || longest < 0.02) model.scale.multiplyScalar(0.4 / longest);
+    // Tolerate wrong units (e.g. cm): bring absurd sizes back to ~0.4 m (the largest character is 2.2 m wide)
+    if (longest > 4 || longest < 0.02) model.scale.multiplyScalar(0.4 / longest);
     model.updateMatrixWorld(true);
     const b2 = new THREE.Box3().setFromObject(model);
     model.position.y -= b2.min.y; // feet on the ground
@@ -112,8 +128,8 @@ export class Pigeon {
   update(dt, speed = 0) {
     this.t += dt;
     if (this.mixer) {
-      if (this.current && this.state === 'Walk') this.current.timeScale = THREE.MathUtils.clamp(speed / 1.2, 0.5, 2);
-      else if (this.current) this.current.timeScale = 1;
+      if (this.current && this.state === 'Walk') this.current.timeScale = THREE.MathUtils.clamp(speed / this.walkRef, 0.5, 2);
+      else if (this.current) this.current.timeScale = this.state === 'Flap' ? this.flapRate : 1;
       this.mixer.update(dt);
       // Land finished -> go back to Idle
       if (this.state === 'Land' && this.current === this.actions.Land && this.current.time >= this.current.getClip().duration - 0.02) this.set('Idle', 0.15);

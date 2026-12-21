@@ -1,10 +1,10 @@
 """Coverage helper: pick an ochre French front + an alley-facing side wall that now have window units -> data/work/cov_targets.json (for preview_cov.py). Pure python: python pipeline/cov_targets.py"""
 import sys, pickle, json, math
 sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.abspath(__file__)))
-import bldg as BG, citygen as C, neardetail as ND, groundgen as G
+import bldg as BG, citygen as C, neardetail as ND, groundgen as G, signage as SG
 C.Soup.tess = staticmethod(lambda ring, holes=(): (list(ring), [(0,i,i+1) for i in range(1,len(ring)-1)]))
 P = pickle.load(open(__import__("os").path.join(__import__("os").path.dirname(__import__("os").path.dirname(__import__("os").path.abspath(__file__))), "data", "work", "prep.pkl"), "rb"))
-rg = BG.road_grid(P["roads"]); lots = BG.make_lots(P["buildings"], rg); grid = BG.LotGrid(lots)
+SG.set_roads(P["roads"]); rg = BG.road_grid(P["roads"]); lots = BG.make_lots(P["buildings"], rg); grid = BG.LotGrid(lots)
 fr, al = [], []
 for l in lots:
     if l["whole"] or l["typ"] not in (0, 1, 2, 4): continue

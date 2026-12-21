@@ -27,3 +27,9 @@ Bóng đổ mạnh của ảnh gốc GIỮ NGUYÊN (chưa gỡ). Một số ô c
 
 ## Còn lại (cho phiên sau)
 Cần thêm ảnh (chờ hết 429, chạy lại `fetch_refs.py`; thêm từ khóa "Hàng Bông", "phố Tạ Hiện", ảnh ban công/cửa kính nhôm/cửa hàng), rồi chọn thêm ô bằng `review.py` và thêm hàng vào `elements_more.py` -> `make_elements.py` -> `rectify.py` -> `pack_atlas.py`. `install.py` play-check chưa biết file atlas mới (chỉ ghi chú, chưa sửa manifest).
+
+## Vòng 2 (Cập nhật: 2026-12-21)
+- 99 ô: window_tube 24, window_french 24, window_modern 8, door 19, shopfront 15 (2 loại vì chữ), balcony 9 (trước: 14/13/0/14/9/1). Atlas 12,3 MB.
+- Ảnh mới 056-075 (Wikimedia, CC BY-SA 4.0 / CC BY 4.0 / CC0): loạt "Immeuble à Hanoi" của Ji-Elle (060-065: cửa nhôm kính, ban công sắt, cửa gỗ kính Pháp; Hà Nội, khu Hoàn Kiếm/Bát Sứ) và Hội An Shophouse (066-072: chớp gỗ, song sắt, cửa hàng; Hội An, chọn làm "Việt Nam thứ hai"). 073-075 tải nhầm (không dùng). Mỗi ô ghi `city` trong meta.
+- Chưa có ảnh Hàng Bông/Tạ Hiện/Hàng Bạc/Hàng Gai riêng: Wikimedia vẫn chặn 429 nhiều, tìm theo thể loại các phố này trả 0 ảnh. Shopfront thiếu 2 so với +8.
+- Cửa nhôm kính chụp từ dưới lên: đã nắn bằng hình thang cho vài ô, còn hơi nghiêng (wm060a/b/d, wm062d). Ô nghiêng nặng/có dây điện đã bỏ. Mặt người: không có; người ngồi trong quán (sf072a/b, wt072a-c) và biển "Bảo tàng" (d067) đã làm mờ; ô sf069a/b có tranh dân gian vẽ (không phải mặt thật); sf068a có ma-nơ-canh.

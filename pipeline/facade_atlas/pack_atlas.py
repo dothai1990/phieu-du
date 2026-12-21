@@ -116,6 +116,10 @@ def pack_items(sizes, scale, fixed):
         x += w; rowh = max(rowh, h)
     return pos
 
+# cells never used on the 3D units / street shader because they carry readable lettering (read by winunit.py and web/src/facadeatlas.js from meta.exclude)
+EXCLUDE = ["sf014", "sf018", "sf068a", "sf069a", "sf069b"]
+
+
 def main():
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import swatches
@@ -157,6 +161,8 @@ def main():
         u0, v0, u1, v1, cw, ch = put(cells[i], lit_cells[i], pos[i])
         cell = {"id": e["id"], "type": e["type"], "u0": round(u0, 6), "v0": round(v0, 6), "u1": round(u1, 6), "v1": round(v1, 6),
                 "aspect": round(cw / ch, 4), "ref": ref_ix[e["ref"]], "lit": bool(e.get("lit", False)), "tight": True}
+        if refs[ref_ix[e["ref"]]].get("city"):
+            cell["city"] = refs[ref_ix[e["ref"]]]["city"]
         if e.get("glass"):
             fx0, fy0, fx1, fy1 = e["glass"]                                  # fractions of the element rect -> fractions of the tight crop
             t0, t1 = t[0], t[2]; s0, s1 = t[1], t[3]
@@ -170,8 +176,8 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     files = {}
     for key, name in (("albedo", "albedo"), ("delit", "albedo_delit")):
-        atl[key].save(os.path.join(OUT, name + ".jpg"), quality=88, optimize=True, subsampling=0)
-        atl[key].resize((2048, 2048), Image.LANCZOS).save(os.path.join(OUT, name + "_2k.jpg"), quality=86, optimize=True)
+        atl[key].save(os.path.join(OUT, name + ".jpg"), quality=82, optimize=True, subsampling=0)
+        atl[key].resize((2048, 2048), Image.LANCZOS).save(os.path.join(OUT, name + "_2k.jpg"), quality=82, optimize=True)
     a2 = atl["delit"].resize((2048, 2048), Image.LANCZOS)
     # cheap height -> normal (2k) from the de-lit atlas: luminance relief, glass opening recessed
     lum = np.asarray(a2.convert("L"), float) / 255
@@ -191,8 +197,8 @@ def main():
     Image.fromarray(((n * .5 + .5) * 255 + .5).astype(np.uint8)).save(os.path.join(OUT, "normal.jpg"), quality=88)
     used = sorted({c["ref"] for c in meta_cells})
     attrib = [{"ref": i, "file": refs[i]["file"], "title": refs[i]["title"], "page": refs[i]["page"], "author": refs[i]["author"],
-               "licence": refs[i]["licence"], "licence_url": refs[i].get("licence_url", "")} for i in used]
-    meta = {"version": 2, "size": A, "origin": "top-left (v grows downward; use flipY=false or v'=1-v)", "normal": {"file": "normal.jpg", "size": 2048, "convention": "OpenGL +Y up"},
+               "licence": refs[i]["licence"], "licence_url": refs[i].get("licence_url", ""), "city": refs[i].get("city", "")} for i in used]
+    meta = {"version": 2, "size": A, "exclude": EXCLUDE, "origin": "top-left (v grows downward; use flipY=false or v'=1-v)", "normal": {"file": "normal.jpg", "size": 2048, "convention": "OpenGL +Y up"},
             "files": {"albedo": "albedo.jpg", "albedo_2k": "albedo_2k.jpg", "albedo_delit": "albedo_delit.jpg", "albedo_delit_2k": "albedo_delit_2k.jpg"},
             "note": "v2: cells are TIGHT crops of the opening (no surrounding wall). glass_rect = [x0,y0,x1,y1] opening area as fractions of the cell. "
                     "albedo_delit* = same layout with baked sun/shadow divided out (use these on the 3D units; no shader de-light needed); albedo* keep the photo light. "

@@ -3,8 +3,7 @@
 import * as THREE from 'three';
 import { CFG } from './config.js';
 
-const OFF = 0.22; // sphere centre above the feet
-const MIN_ARM = 0.4; // below this the camera is lifted instead of pushed into the wall
+// Per-character numbers (sphere size, camera, speeds) come from CFG.chars[id] via setCharacter(); defaults = pigeon.
 const { clamp } = THREE.MathUtils;
 const easeOut = (t) => 1 - (1 - t) ** 3;
 const wrapPI = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
@@ -12,6 +11,7 @@ const wrapPI = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.P
 export class Player {
   constructor({ world, stage, pigeon, input }) {
     this.world = world; this.stage = stage; this.pigeon = pigeon; this.input = input;
+    this.setCharacter('bocau');
     this.pos = new THREE.Vector3();
     this.mode = 'fly';
     this.yaw = 0; this.roll = 0; this.pitchVis = 0;
@@ -19,7 +19,7 @@ export class Player {
     this.strafe = 0; this.bobT = 0; this.hovering = false; this.walkStrafe = 0;
     this.camYaw = 0; this.aimPitch = -0.12; // steering aim: bird heading follows camYaw
     this.camOffYaw = 0; this.camOffPitch = 0; // free-look offset of the camera from the aim
-    this.freeLook = false; this._ret = -1; this._retY = 0; this._retP = 0; this.camDist = CFG.camDistDefault;
+    this.freeLook = false; this._ret = -1; this._retY = 0; this._retP = 0;
     this.armLen = this.camDist;
     this.focus = new THREE.Vector3();
     this.cooldown = 0; this.landTimer = 0; this.flapHold = 0;
@@ -38,6 +38,16 @@ export class Player {
     this._up = new THREE.Vector3(0, 1, 0);
     this._rout = { normal: new THREE.Vector3() };
     stage.scene.add(pigeon.root);
+  }
+
+  // D19: pick the character's parameters (CFG.chars[id]); fly/walk = CFG.fly/CFG.walk overridden per character
+  setCharacter(id) {
+    const c = CFG.chars[id] || CFG.chars.bocau;
+    this.charId = CFG.chars[id] ? id : 'bocau';
+    this.P = { ...c, fly: { ...CFG.fly, ...c.fly }, walk: { ...CFG.walk, ...c.walk } };
+    this.camDist = c.camDist;
+    this.armLen = Math.min(this.armLen ?? c.camDist, c.camDist);
+    this.sizeK = c.size || 1; // size relative to the pigeon (hover bob, camera lift)
   }
 
   spawn({ x, y, z, yaw = 0 }, mode = 'fly') {
@@ -117,7 +127,7 @@ export class Player {
       }
     }
     this.freeLook = look;
-    this.camDist = clamp(this.camDist * Math.exp(wheel * 0.0012), CFG.camDistMin, CFG.camDistMax);
+    this.camDist = clamp(this.camDist * Math.exp(wheel * 0.0012), this.P.camMin, this.P.camMax);
 
     this.cooldown = Math.max(0, this.cooldown - dt);
     this.landTimer = Math.max(0, this.landTimer - dt);
@@ -140,28 +150,30 @@ export class Player {
   }
 
   _fly(dt) {
-    const f = CFG.fly;
+    const f = this.P.fly;
     const yawRate = clamp(wrapPI(this.camYaw - this.yaw) * 4, -f.turnRate, f.turnRate);
     this.yaw += yawRate * dt;
     this.roll += (clamp(yawRate * 0.3 - this.strafe * 0.04, -0.65, 0.65) - this.roll) * Math.min(1, dt * 4);
 
     // inertia: speed builds slowly, bleeds off gently; no input = hover in place
     const tS = this.inF > 0 ? this.inF * f.fwd : this.inF * f.back, tR = this.inR * f.strafe;
-    this.speed += (tS - this.speed) * Math.min(1, dt * (Math.abs(tS) > Math.abs(this.speed) ? 1.1 : 1.4));
-    this.strafe += (tR - this.strafe) * Math.min(1, dt * (Math.abs(tR) > Math.abs(this.strafe) ? 1.6 : 1.8));
+    this.speed += (tS - this.speed) * Math.min(1, dt * (Math.abs(tS) > Math.abs(this.speed) ? f.acc : f.dec));
+    this.strafe += (tR - this.strafe) * Math.min(1, dt * (Math.abs(tR) > Math.abs(this.strafe) ? f.acc * 1.45 : f.dec * 1.3));
 
     const fwdSpeed = Math.max(this.speed, 0);
     const pitchClimb = Math.sin(clamp(this.aimPitch - f.levelPitch, -0.85, 0.85)) * fwdSpeed * 0.75;
     let vyT = pitchClimb; // holds altitude when idle
     if (this.keyUp) vyT += f.flapLift;
     if (this.keyDown) vyT -= f.dive;
+    const hspeed = Math.hypot(this.speed, this.strafe);
+    if (this.keyUp || this.vy > 1.2) this.flapHold = 0.35;
+    const glide = this.flapHold <= 0 && hspeed >= f.glideAt;
+    if (glide && this.inF > 0 && f.glideSink) vyT -= f.glideSink * clamp((hspeed - f.glideAt) / 2, 0, 1); // gliding on W loses a little height (bigger birds float down slowly)
     if (vyT > 0 && this.pos.y > CFG.maxAlt - 12) vyT *= clamp((CFG.maxAlt - this.pos.y) / 12, 0, 1);
     this.vy += (vyT - this.vy) * Math.min(1, dt * 2.2);
 
-    const hspeed = Math.hypot(this.speed, this.strafe);
     this.hovering = hspeed < 2.5 && !this.inF && !this.inR;
-    if (this.keyUp || this.vy > 1.2) this.flapHold = 0.35;
-    this.pigeon.set(this.flapHold > 0 || hspeed < 9 ? 'Flap' : 'Glide');
+    this.pigeon.set(glide ? 'Glide' : 'Flap');
 
     const world = this.world;
     const fwd = this._f.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
@@ -190,10 +202,10 @@ export class Player {
 
   // returns true when the bird landed (stop sub-stepping)
   _collideFly(fwd, right) {
-    const c = this._c.copy(this.pos); c.y += OFF;
-    const hit = this.world.collideSphere(c, CFG.birdRadius, this.contact);
+    const c = this._c.copy(this.pos); c.y += this.P.off;
+    const hit = this.world.collideSphere(c, this.P.radius, this.contact);
     if (!hit.normals.length) return false;
-    this.pos.copy(c); this.pos.y -= OFF;
+    this.pos.copy(c); this.pos.y -= this.P.off;
     if (hit.up && hit.upY > 0.55 && this.vy <= 1.2 && this.cooldown <= 0) { this._land(); return true; }
     const v = this._d.set(fwd.x * this.speed + right.x * this.strafe, this.vy, fwd.z * this.speed + right.z * this.strafe);
     for (const nn of hit.normals) {
@@ -228,7 +240,7 @@ export class Player {
   }
 
   _walk(dt) {
-    const w = CFG.walk;
+    const w = this.P.walk, P = this.P;
     if (this.keyUp && this.cooldown <= 0) { this._takeoff(); return; }
     this.yaw += clamp(wrapPI(this.camYaw - this.yaw) * 10, -w.turnRate, w.turnRate) * dt;
     const tF = this.inF > 0 ? this.inF * w.speed : this.inF * w.back, tR = this.inR * w.strafe;
@@ -248,12 +260,12 @@ export class Player {
     for (let k = 0; k < steps; k++) {
       let nx = this.pos.x + vx * dt / steps;
       let nz = this.pos.z + vz * dt / steps;
-      const c = this._c.set(nx, this.pos.y + 0.45, nz);
-      this.world.collideSphere(c, 0.22, this.contact);
+      const c = this._c.set(nx, this.pos.y + P.walkY, nz);
+      this.world.collideSphere(c, P.walkR, this.contact);
       nx = c.x; nz = c.z;
-      const g = this.world.groundBelow(nx, this.pos.y, nz, 0.45, 1.0, 0.08); // 5 rays: planks have gaps
+      const g = this.world.groundBelow(nx, this.pos.y, nz, P.walkY, 1.0 * this.sizeK, 0.08 * this.sizeK); // 5 rays: planks have gaps
       if (!g) { this._fall(); return; }
-      if (g.water || g.y - this.pos.y > 0.3) { this.walkSpeed = 0; this.walkStrafe = 0; break; } // lake edge or too high a step
+      if (g.water || g.y - this.pos.y > P.step) { this.walkSpeed = 0; this.walkStrafe = 0; break; } // lake edge or too high a step
       this.pos.x = nx; this.pos.z = nz;
       this.pos.y += (g.y - this.pos.y) * Math.min(1, dt * 20);
     }
@@ -272,10 +284,10 @@ export class Player {
   _applyVisual(dt = 0) {
     const r = this.pigeon.root;
     r.position.copy(this.pos);
-    if (this.mode === 'fly' && CFG.fly.bob) { // hover bob: visual only, the position never drifts
+    if (this.mode === 'fly' && this.P.fly.bob) { // hover bob: visual only, the position never drifts
       this.bobT += dt;
       const still = clamp(1 - Math.hypot(this.speed, this.strafe) / 5, 0, 1);
-      r.position.y += Math.sin(this.bobT * 5.2) * CFG.fly.bob * still;
+      r.position.y += Math.sin(this.bobT * 5.2) * this.P.fly.bob * still;
     }
     r.rotation.set(this.pitchVis, this.yaw, this.roll, 'YXZ');
   }
@@ -283,7 +295,7 @@ export class Player {
   // Spring-arm chase camera. Pulls in at once when blocked, eases back out.
   updateCamera(dt) {
     const cam = this.stage.camera;
-    const head = this._head.copy(this.pos); head.y += 0.22;
+    const head = this._head.copy(this.pos); head.y += this.P.headH;
     this.focus.lerp(head, 1 - Math.exp(-dt * 18));
     const vy = this.camYaw + this.camOffYaw, vp = clamp(this.aimPitch + this.camOffPitch, -1.2, 1.35);
     const cp = Math.cos(vp);
@@ -300,8 +312,8 @@ export class Player {
     if (arm < this.armLen) this.armLen = arm; else this.armLen += (arm - this.armLen) * Math.min(1, dt * 5);
     cam.position.copy(head).addScaledVector(dir, this.armLen);
     // Arm nearly gone (back against a wall): lift the camera over the bird so it is not buried in the wall
-    if (this.armLen < MIN_ARM) {
-      const lift = MIN_ARM - this.armLen;
+    if (this.armLen < this.P.armMin) {
+      const lift = this.P.armMin - this.armLen;
       const uh = this.world.raycast(cam.position, this._up, lift + 0.1, this._rout);
       cam.position.y += uh ? Math.max(0, uh.distance - 0.1) : lift;
     }
@@ -313,6 +325,6 @@ export class Player {
     }
     const fov = CFG.camFov + (this.mode === 'fly' ? clamp((this.speed - 9) * 0.6, 0, 5) : 0);
     if (Math.abs(cam.fov - fov) > 0.05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 4); cam.updateProjectionMatrix(); }
-    this.pigeon.root.visible = this.armLen > 0.45;
+    this.pigeon.root.visible = this.armLen > this.P.hide;
   }
 }

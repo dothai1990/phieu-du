@@ -16,3 +16,7 @@ __pycache__/
 # Download leftovers (installer)
 setup/_download/
 # data/raw/**/.done and *.done markers stay tracked: fetch scripts skip finished downloads by them
+
+# Wikimedia source photos of the facade atlas: local only (fresh clone: python -I pipeline/facade_atlas/restore_refs.py re-downloads every file listed in refs.json; fetch_*.py only ADD new photos)
+data/raw/facade_refs/*
+!data/raw/facade_refs/refs.json

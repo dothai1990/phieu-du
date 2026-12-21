@@ -12,6 +12,7 @@ import osmdata as O
 import bldg as BG
 import wlayout as WL
 import winunit as WU
+import signage as SG
 from prim import Fr, wquad, squad, hquad, wbox, obox, strip, shade, col4, cyl
 
 
@@ -82,7 +83,7 @@ def run_ok(runs, u0, u1, vb):
 def awning(N, f, u0, u1, vtop, rng):
     dep = rng.uniform(0.9, 1.4); drop = rng.uniform(0.3, 0.45); val = 0.2
     c1, c2 = AWN[rng.randrange(len(AWN))]
-    n = max(2, int(round((u1 - u0) / 0.38)))
+    n = max(2, int(round((u1 - u0) / 0.7)))      # D28 size trade: wider stripes
     sw = (u1 - u0) / n
     for k in range(n):
         c = shade(c1 if k % 2 == 0 else c2, rng.uniform(0.86, 1.02))
@@ -100,16 +101,13 @@ def slab_balcony(N, f, ua, ub, base, d, wallcol, ironc):
     N_col = shade(wallcol, 0.82)
     wbox(N, f, "paint", ua, ub, 0.0, d, base - 0.06, base + 0.1, N_col, cside=shade(wallcol, 0.7))
     hv = base + 0.1; top = hv + 0.88
-    wbox(N, f, "iron", ua, ub, d - 0.07, d - 0.02, top - 0.05, top, ironc, bottom=False)
-    wquad(N, f, "iron", ua, hv + 0.08, ub, hv + 0.12, d - 0.04, ironc)
-    n = max(2, int((ub - ua) / 0.24))
+    wquad(N, f, "iron", ua, top - 0.05, ub, top, d - 0.02, ironc); hquad(N, f, "iron", ua, ub, d - 0.07, d - 0.02, top, ironc, True)       # top rail: front + top
+    n = max(2, int((ub - ua) / 0.5))           # D28 size trade: balusters 0.34 m apart, no lower rail quad
     for k in range(n + 1):
         u = ua + 0.03 + (ub - ua - 0.06) * k / n
         wquad(N, f, "iron", u - 0.014, hv + 0.1, u + 0.014, top - 0.05, d - 0.045, ironc)
     for u, sg in ((ua + 0.02, -1), (ub - 0.02, 1)):
         squad(N, f, "iron", 0.0, d - 0.04, top - 0.05, top, u, ironc, sg)
-        for w in (d * 0.35, d * 0.7):
-            squad(N, f, "iron", w - 0.014, w + 0.014, hv + 0.1, top - 0.05, u, ironc, sg)
 
 
 def cage(N, f, uc, vc, w, h, dep, ironc, roof_col):
@@ -118,17 +116,15 @@ def cage(N, f, uc, vc, w, h, dep, ironc, roof_col):
     t = 0.032
     wquad(N, f, "iron", u0, v0, u1, v0 + t, dep, ironc); wquad(N, f, "iron", u0, v1 - t, u1, v1, dep, ironc)
     wquad(N, f, "iron", u0, v0, u0 + t, v1, dep, ironc); wquad(N, f, "iron", u1 - t, v0, u1, v1, dep, ironc)
-    nv = max(2, int(w / 0.3))
+    nv = max(2, int(w / 0.42))
     for k in range(1, nv):
         u = u0 + w * k / nv
         wquad(N, f, "iron", u - t / 2, v0, u + t / 2, v1, dep, ironc)
-    for k in range(1, 3 if h > 1.1 else 2):
-        v = v0 + h * k / (3 if h > 1.1 else 2)
+    for k in range(1, 2):
+        v = v0 + h * k / 2
         wquad(N, f, "iron", u0, v - t / 2, u1, v + t / 2, dep, ironc)
     for u, sg in ((u0, -1), (u1, 1)):                           # side bars (slimmed: near_detail size budget)
-        squad(N, f, "iron", 0.0, dep, v0, v0 + t, u, ironc, sg); squad(N, f, "iron", 0.0, dep, v1 - t, v1, u, ironc, sg)
         squad(N, f, "iron", dep - t, dep, v0, v1, u, ironc, sg)
-    hquad(N, f, "iron", u0, u1, 0.0, dep, v0, shade(ironc, 0.8), False)
     N.quad("iron", f.P(u0, 0, v1 + 0.02), f.P(u1, 0, v1 + 0.02), f.P(u1, dep, v1 - 0.06), f.P(u0, dep, v1 - 0.06), (0, 0, 1), None, col4(roof_col))
 
 
@@ -153,17 +149,14 @@ def fr_balcony(N, f, uc, base, wwid, d, ironc):
     hv = base
     wbox(N, f, "iron", u0, u1, 0.0, d, hv - 0.07, hv, shade(ironc, 1.1), cside=ironc)
     top = hv + 0.92
-    wbox(N, f, "iron", u0, u1, d - 0.05, d, top - 0.04, top, ironc, bottom=False)
-    n = max(3, int((u1 - u0) / 0.16))
+    wquad(N, f, "iron", u0, top - 0.04, u1, top, d, ironc); hquad(N, f, "iron", u0, u1, d - 0.05, d, top, ironc, True)
+    n = max(3, int((u1 - u0) / 0.3))
     for k in range(n + 1):
         u = u0 + 0.02 + (u1 - u0 - 0.04) * k / n
         wquad(N, f, "iron", u - 0.011, hv, u + 0.011, top - 0.04, d - 0.025, ironc)
     for u, sg in ((u0 + 0.01, -1), (u1 - 0.01, 1)):
         squad(N, f, "iron", 0.0, d - 0.02, top - 0.04, top, u, ironc, sg)
-        for w in (d * 0.33, d * 0.66):
-            squad(N, f, "iron", w - 0.011, w + 0.011, hv, top - 0.04, u, ironc, sg)
-    for u in (u0 + 0.12, u1 - 0.12):
-        strip(N, "iron", f.P(u, 0.0, hv - 0.45), f.P(u, d * 0.9, hv - 0.07), 0.03, ironc, f.dir(1, 0))
+    strip(N, "iron", f.P((u0 + u1) / 2, 0.0, hv - 0.45), f.P((u0 + u1) / 2, d * 0.9, hv - 0.07), 0.03, ironc, f.dir(1, 0))
 
 
 def tt_ledge(N, f, ua, ub, base, wallcol, ironc):
@@ -175,20 +168,19 @@ def ac_unit(N, f, uc, v0):
     """Split-system outdoor unit on a wall bracket: box + dark fan grille + short pipe."""
     wbox(N, f, "paint", uc - 0.4, uc + 0.4, 0.0, 0.32, v0, v0 + 0.55, (206, 205, 198), bottom=True, cside=(186, 185, 178))
     wquad(N, f, "iron", uc - 0.32, v0 + 0.08, uc - 0.02, v0 + 0.48, 0.325, (52, 54, 56))
-    strip(N, "iron", f.P(uc + 0.3, 0.0, v0 + 0.1), f.P(uc + 0.45, 0.0, v0 - 0.5), 0.03, (190, 190, 186), f.dir(0, 1))
 
 
 def garment(N, f, c0, kind, col, rng):
     """One hanging garment: a few cloth columns whose top follows the line and whose hem is uneven; folds push neighbours in/out a little."""
     wd = {"shirt": 0.42, "towel": 0.5, "sheet": 0.85, "trouser": 0.34}[kind]
     hh = {"shirt": rng.uniform(0.55, 0.7), "towel": rng.uniform(0.5, 0.8), "sheet": rng.uniform(0.9, 1.3), "trouser": rng.uniform(0.7, 0.95)}[kind]
-    nc = 4 if kind != "trouser" else 3
+    nc = 3
     tx, ty = f.t; nx, ny = f.n
     xs = [(-wd / 2 + wd * k / nc) for k in range(nc + 1)]
     fold = [0.0] + [rng.uniform(-0.035, 0.035) for _ in range(nc - 1)] + [0.0]
     sag = [hh * (1.0 + rng.uniform(-0.1, 0.12)) for _ in range(nc + 1)]
     if kind == "trouser":
-        sag = [hh, hh * 0.85, hh * 0.92, hh]
+        sag = [hh, hh * 0.85, hh * 0.92, hh][:nc + 1]
     for k in range(nc):
         def Pt(i, down):
             return (c0[0] + tx * xs[i] + nx * fold[i], c0[1] + ty * xs[i] + ny * fold[i], c0[2] - down)
@@ -201,7 +193,7 @@ def laundry_pole(N, f, uc, v, rng):
     p0, p1 = f.P(uc, 0.05, v), f.P(uc + 0.25, 1.7, v + 0.3)
     pm = ((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, (p0[2] + p1[2]) / 2 - 0.05)
     strip(N, "iron", p0, pm, 0.045, (130, 110, 78), (0, 0, 1)); strip(N, "iron", pm, p1, 0.045, (130, 110, 78), (0, 0, 1))
-    for k in range(rng.randint(2, 4)):
+    for k in range(rng.randint(2, 3)):
         s = 0.28 + 0.2 * k
         a, b = (p0, pm) if s < 0.5 else (pm, p1)
         t = s * 2 if s < 0.5 else (s - 0.5) * 2
@@ -235,12 +227,12 @@ def corner_extras(N, lot, rng):
             for e, u0, u1 in ((e0, e0["L"] - 0.42, e0["L"]), (e1, 0.0, 0.42)):
                 if e["L"] > 1.2:
                     f = Fr(e["a"], e["b"])
-                    wbox(N, f, "paint", u0, u1, 0.0, 0.035, 0.0, H - 0.5, shade(lot["col"], 1.1), bottom=False, top=True, cside=shade(lot["col"], 0.9))
+                    wquad(N, f, "paint", u0, 0.0, u1, H - 0.5, 0.035, shade(lot["col"], 1.1))      # D28 size trade: 3.5 cm quoin relief = front quad only
         elif not piped and typ in (BG.T_TUBE, BG.T_OLD, BG.T_TT):
             piped = True
             bx, by = e0["nrm"][0] + e1["nrm"][0], e0["nrm"][1] + e1["nrm"][1]; bl = math.hypot(bx, by) or 1.0
             cx, cy = ring[j][0] + bx / bl * 0.075, ring[j][1] + by / bl * 0.075
-            cyl(N, "paint", cx, cy, 0.0, 0.04, H - 0.3, 6, (96, 98, 96), cap=True)
+            cyl(N, "paint", cx, cy, 0.0, 0.04, H - 0.3, 4, (96, 98, 96), cap=False)
             cyl(N, "paint", cx, cy, H - 0.3, 0.07, 0.12, 6, (110, 112, 110), cap=True)
 
 
@@ -253,7 +245,7 @@ def pier_strips(N, f, L, nb, bw, ww, gh, H, wallcol, rng, runs):
         w = 0.25 if k in (0, len(xs) - 1) else min(0.5, (bw - ww) * 0.7)
         v0 = gh + rng.uniform(0.1, 1.5); v1 = min(H - 0.3, v0 + rng.uniform(2.0, 7.0))
         if v1 - v0 > 1.0 and run_ok(runs, u0, u0 + w, v0):
-            wbox(N, f, "paint", u0, u0 + w, 0.0, 0.015, v0, v1, shade(wallcol, rng.uniform(0.92, 1.08)), bottom=False, top=False)
+            wquad(N, f, "paint", u0, v0, u0 + w, v1, 0.015, shade(wallcol, rng.uniform(0.92, 1.08)))      # D28 size trade: 1.5 cm relief = front quad only
 
 
 # ------------------------------------------------------------------ roof extras
@@ -373,6 +365,7 @@ def window_units(N, lot, e, wins, runs, rng, fvar, frames, caged=False, side=Fal
     wc = lot["col"]
     wallcol = tuple(int(0.85 * c + 0.15 * 235) for c in wc)
     fr = typ == BG.T_FR
+    sty = "french" if fr else "modern" if typ == BG.T_MOD else "tube"      # D25 round 3: modern side walls use the window_modern atlas cells
     lotr = random.Random(int(seed * 1000) + 77)
     lot_pal = wpick(PAL_FR if fr else PAL_TU, lotr.random())
     n = 0
@@ -403,8 +396,8 @@ def window_units(N, lot, e, wins, runs, rng, fvar, frames, caged=False, side=Fal
                 _skip("closed"); continue
             f = frames.setdefault(0.0, Fr(e["a"], e["b"]))
             pal = lot_pal if rng.random() < 0.8 else wpick(PAL_FR if fr else PAL_TU, rng.random())
-            shut_on = rng.random() < 0.45
-            nt = WU.unit(N, f, u, v0, w, h, "french" if fr else "tube", rng.uniform(0.12, 0.18), rng, wallcol, pal, "closed", 2, bay=bay, lit=wn["lit"], curtain=wn["curtain"], grill=None, shut_on=shut_on)
+            shut_on = rng.random() < 0.45 or sty == "modern"
+            nt = WU.unit(N, f, u, v0, w, h, sty, rng.uniform(0.12, 0.18), rng, wallcol, pal, "closed", 2, bay=bay, lit=wn["lit"], curtain=wn["curtain"], grill=None, shut_on=shut_on)
             wn["_built"] = True; n += 1
             SKIP["_side_units"] = SKIP.get("_side_units", 0) + 1; SKIP["_side_tris"] = SKIP.get("_side_tris", 0) + nt
             continue
@@ -455,7 +448,7 @@ def window_units(N, lot, e, wins, runs, rng, fvar, frames, caged=False, side=Fal
             grill = None
             if not caged and not shut_on and lod == 0 and rng.random() < 0.6:
                 grill = (rng.randrange(3), rng.random() < 0.4)
-        WU.unit(N, f, u, v0, w, h, "french" if fr else "tube", dep, rng, wallcol, pal, state, lod, bay=bay, lit=wn["lit"], curtain=wn["curtain"], grill=grill, shut_on=shut_on)
+        WU.unit(N, f, u, v0, w, h, sty, dep, rng, wallcol, pal, state, lod, bay=bay, lit=wn["lit"], curtain=wn["curtain"], grill=grill, shut_on=shut_on)
         wn["_built"] = True
         n += 1
     return n
@@ -511,6 +504,7 @@ def lot_detail(N, lot, grid, rg):
     fronts.sort(key=lambda e: -e["L"])
     for e in fronts:
         f = Fr(e["a"], e["b"]); L = e["L"]; runs = runs_of(e)
+        rs = random.Random(int(seed * 1000) + 7001 + 17 * e["i"])      # D28 street-life stream: separate from rng / rw
         nb, bw, ww, wh, sill = layout(typ, min(L, 63.0), fh)
         wins = [wn for wn in e.get("_w", []) if wn["t"] == "win" and wn["fi"] >= 0 and not wn["hole"] and mod_offset(lot, e, wn) == 0.0]
         if typ in (BG.T_TUBE, BG.T_TT) and do_awn and L >= 2.6:
@@ -527,6 +521,8 @@ def lot_detail(N, lot, grid, rg):
                         u0, u1 = max(ua, 0.15), min(ub, L - 0.15)
                         if u1 - u0 > 1.0 and v0 <= base - 0.1:
                             slab_balcony(N, f, u0, u1, base, bal_d, wallcol, ironc)
+                            if rs.random() < 0.14:
+                                SG.balcony_plants(N, f, u0, u1, base, bal_d, rs)
         if typ in (BG.T_TUBE, BG.T_OLD, BG.T_TT) and (0.45 < fv < 0.7 or typ == BG.T_TT):
             for wn in wins:
                 if typ == BG.T_OLD and wn["fi"] > 0:
@@ -549,7 +545,10 @@ def lot_detail(N, lot, grid, rg):
                 if fr_mode == 3:
                     continue
                 if run_ok(runs, wn["u"] - wn["w"] / 2 - 0.3, wn["u"] + wn["w"] / 2 + 0.3, wn["v0"] - 0.1):
-                    fr_balcony(N, f, wn["u"], wn["v0"] - 0.1, wn["w"] + 0.5, 0.55 + 0.25 * rng.random(), ironc)
+                    frd = 0.55 + 0.25 * rng.random()
+                    fr_balcony(N, f, wn["u"], wn["v0"] - 0.1, wn["w"] + 0.5, frd, ironc)
+                    if rs.random() < 0.2:
+                        SG.balcony_plants(N, f, wn["u"] - wn["w"] / 2, wn["u"] + wn["w"] / 2, wn["v0"] - 0.2, frd, rs)
             if fr_mode == 3:
                 for base in fl[:1]:
                     for ua, ub, v0 in runs:
@@ -571,9 +570,10 @@ def lot_detail(N, lot, grid, rg):
                     laundry_pole(N, f, wn["u"], wn["v0"] + wn["h"] * 0.8, rng)
         if blade and typ in (BG.T_TUBE, BG.T_TT) and not do_awn_done and L >= 3.0:
             u = rng.choice((0.35, L - 0.35))
-            if run_ok(runs, u - 0.1, u + 0.1, 2.2):
-                blade_sign(N, f, u, gh - 1.7, rng)
-            blade = False
+            blade = False                                # D28: signage.py draws the stacked boards + blade signs; the old single blade is gone (draw kept for the rng)
+        mo = lot.get("_mod")
+        clamp = (BG.GHT[typ] - 0.1) if mo and mo["i"] == e["i"] and mo["k"] in ("cant", "encl") else None
+        SG.edge_life(N, lot, e, f, runs, 1.0 if lot["c"][1] > 250 else 0.55, clamp, rg, rs, do_awn_done)
     corner_extras(N, lot, rng)
     if lot["rtype"] in (BG.RT_FLAT, BG.RT_GARDEN) and typ != BG.T_OLD and not structural:
         if lot.get("room"):

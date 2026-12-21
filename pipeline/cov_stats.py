@@ -2,10 +2,10 @@
 import sys, os, pickle, math, collections, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import osmdata as O, bldg as BG, citygen as C, neardetail as ND, wlayout as WL, groundgen as G
+import osmdata as O, bldg as BG, citygen as C, neardetail as ND, wlayout as WL, groundgen as G, signage as SG
 C.Soup.tess = staticmethod(lambda ring, holes=(): (list(ring), [(0,i,i+1) for i in range(1,len(ring)-1)]))
 P = pickle.load(open(os.path.join(os.path.dirname(HERE), "data", "work", "prep.pkl"), "rb"))
-rg = BG.road_grid(P["roads"]); lots = BG.make_lots(P["buildings"], rg); grid = BG.LotGrid(lots)
+SG.set_roads(P["roads"]); rg = BG.road_grid(P["roads"]); lots = BG.make_lots(P["buildings"], rg); grid = BG.LotGrid(lots)
 print("lots", len(lots), "whole", sum(1 for l in lots if l["whole"]))
 fih = collections.Counter(); paint = collections.Counter(); built = collections.Counter(); walls = collections.Counter(); wlen = collections.Counter()
 t0 = time.time()

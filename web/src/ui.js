@@ -8,6 +8,8 @@ export class UI {
     this.alt = $('alt'); this.edge = $('edgehint'); this._edgeT = -1e9;
     this.qBtns = [...document.querySelectorAll('[data-quality] button')];
     this.onQuality = null;
+    this.onChar = null; // D19: called with the character id when the player picks one on the start screen
+    this.chBtns = []; this.chNotes = {};
     for (const b of this.qBtns) b.addEventListener('click', () => this.onQuality?.(b.dataset.q));
     for (const b of document.querySelectorAll('[data-open]')) b.addEventListener('click', () => this.panel(b.dataset.open, true));
     for (const b of document.querySelectorAll('[data-close]')) b.addEventListener('click', () => this.panel(b.dataset.close, false));
@@ -35,6 +37,28 @@ export class UI {
   setRegion(r) {
     const t = typeof r === 'string' ? r : r?.name ?? r?.title;
     if (t) $('region').textContent = t;
+  }
+
+  // D19: character selector on the start screen. chars = [{id, name, note}], one button each; the note of the chosen one shows underneath.
+  setChars(chars, current) {
+    const box = document.querySelector('[data-chars]');
+    box.textContent = '';
+    this.chNotes = {};
+    for (const c of chars) {
+      const b = document.createElement('button');
+      b.dataset.c = c.id; b.textContent = c.name;
+      b.addEventListener('click', () => this.onChar?.(c.id));
+      box.appendChild(b);
+      this.chNotes[c.id] = c.note;
+    }
+    this.chBtns = [...box.querySelectorAll('button')];
+    this.setChar(current);
+  }
+
+  setChar(id) {
+    for (const b of this.chBtns) b.classList.toggle('on', b.dataset.c === id);
+    const n = $('charnote');
+    if (n) n.textContent = this.chNotes?.[id] || '';
   }
 
   setQuality(q) { for (const b of this.qBtns) b.classList.toggle('on', b.dataset.q === q); }

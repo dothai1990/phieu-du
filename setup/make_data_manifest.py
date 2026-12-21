@@ -5,6 +5,10 @@ import hashlib, json, os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, "data", "raw")
 SKIP_EXT = (".blend", ".blend1", ".part", ".log", ".done", ".tmp")  # local junk / markers
+# Wikimedia source photos for the facade atlas stay local (user 2026-12-21: not in git, ~215 MB);
+# refs.json + pipeline/facade_atlas/restore_refs.py re-download them when the atlas must be re-cut (fetch_*.py skip titles already in refs.json).
+LOCAL_ONLY_DIRS = ("facade_refs/",)
+LOCAL_ONLY_KEEP = ("refs.json",)
 
 
 def sha256(p):
@@ -22,6 +26,8 @@ for dp, _, fs in os.walk(RAW):
             continue
         p = os.path.join(dp, n)
         rel = os.path.relpath(p, RAW).replace("\\", "/")
+        if rel.startswith(LOCAL_ONLY_DIRS) and not rel.endswith(LOCAL_ONLY_KEEP):
+            continue
         files[rel] = {"size": os.path.getsize(p), "sha256": sha256(p)}
 out = {"version": 1, "files": dict(sorted(files.items()))}
 dest = os.path.join(ROOT, "setup", "data_manifest.json")

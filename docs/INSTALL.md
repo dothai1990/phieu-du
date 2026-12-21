@@ -33,6 +33,7 @@ python setup/install.py all        # play + pipeline + data
 - `data`: `data/raw` đã nằm trong repo (LFS) nên dựng lại không cần mạng. Nếu thiếu file, lệnh báo script tải tương ứng; thêm `--fetch` để chạy luôn (`pipeline/fetch_osm.py`, `pipeline/fetch_textures.py`, `pipeline/landmarks/fetch_*.py`).
 - Dựng: xem [BUILD.md](BUILD.md) (thay đường dẫn Blender bằng giá trị trong `setup/local_paths.json`, in ra bằng `python setup/blender_path.py`).
 - Cập nhật manifest dữ liệu sau khi cố ý đổi `data/raw`: `python setup/make_data_manifest.py`.
+- Ảnh gốc Wikimedia của atlas cửa (`data/raw/facade_refs/`) KHÔNG nằm trong git (chỉ `refs.json`). Chỉ cần khi cắt lại atlas: `python -I pipeline/facade_atlas/restore_refs.py` tải lại (chậm, lịch sự, chạy lại được) trước `rectify.py`/`pack_atlas.py`. Chạy web và dựng near không cần (Cập nhật: 2026-12-21).
 
 ## Xử lý lỗi
 - **Proxy công ty cắt tải lớn**: script đã tải theo từng đoạn Range 32 MB và tự thử lại 5 lần; đứt thì chạy lại lệnh cũ, nó tiếp tục từ file `.part`. Kiểm tra TLS dùng kho chứng chỉ Windows, không bao giờ tắt kiểm tra.

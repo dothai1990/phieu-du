@@ -22,17 +22,23 @@ SLATS_PER_M = 6.0               # louvre pitch at full detail (~6-10 per metre a
 G = 0.035                       # glass plane: just outside the solid wall mesh
 PAL = {"green": ("paint_green", "louvre_teal"), "teal": ("paint_teal", "louvre_teal"), "brown": ("paint_brown", "louvre_wood"),
        "red": ("paint_red", "louvre_red"), "dark": ("louvre_dark", "louvre_dark")}
-SLAB_TUBE = ("wt014b", "wt018v", "wt028a", "wt028b", "wt021a", "wt035")        # closed-shutter photos used as single slabs on tube windows
+SLAB_TUBE = ("wt014b", "wt018v", "wt028a", "wt028b", "wt021a", "wt035")        # (old D24 list, kept for tools; slabs now use slab_cell())
+EXCL_FALLBACK = ("sf014", "sf018", "sf068a", "sf069a", "sf069b")   # used only if meta.json has no "exclude" (single source: meta.exclude, written by pack_atlas)
+SLAB_TYPE = {"tube": "window_tube", "french": "window_french", "modern": "window_modern"}
 
 
 def _load():
     if not _CELLS and os.path.exists(META):
         m = json.load(open(META, encoding="utf8"))
+        excl = set(m.get("exclude", EXCL_FALLBACK))     # lettering cells: never picked
         for c in m["cells"]:
+            if c["id"] in excl:
+                continue
             u0, v0, u1, v1 = c["u0"], c["v0"], c["u1"], c["v1"]
             gr = c.get("glass_rect") or [0.0, 0.0, 1.0, 1.0]
             g = dict(id=c["id"], type=c["type"], lit=bool(c.get("lit")), whole=(u0, v0, u1, v1),
                      rect=(u0 + (u1 - u0) * gr[0], v0 + (v1 - v0) * gr[1], u0 + (u1 - u0) * gr[2], v0 + (v1 - v0) * gr[3]))
+            g["aspect"] = c["aspect"]
             g["g"] = c["aspect"] * (gr[2] - gr[0]) / max(gr[3] - gr[1], 1e-3)
             _CELLS.setdefault(c["type"], []).append(g)
         for s in m.get("swatches", []):
@@ -68,6 +74,20 @@ def pick(typ, w, h, rng, lit=False):
         return None
     lst = sorted(lst, key=lambda c: abs(math.log(c["g"] * h / w)))[:4]
     return lst[rng.randrange(len(lst))]
+
+
+def slab_cell(style, w, h, rng):
+    """D25 round 3: atlas cell for a single-slab window (any cell of the style's own type: window_tube 24 / window_french 24 / window_modern 8): one of
+    the 4 whose photo shape is closest to the opening w x h (random among them), so nothing is stretched much."""
+    lst = cells().get(SLAB_TYPE.get(style, "window_tube")) or cells().get("window_tube") or []
+    lst = sorted(lst, key=lambda c: abs(math.log(max(c["aspect"], 0.05) * h / w)))[:4]
+    return lst[rng.randrange(len(lst))] if lst else None
+
+
+def balcony_cell(w, rng):
+    """balcony photo (cells of type balcony, aspect <= 2.7) used as a Juliet-railing panel on a French window, or None."""
+    lst = [c for c in cells().get("balcony", []) if 1.3 <= c["aspect"] <= 2.7]
+    return lst[rng.randrange(len(lst))] if lst else None
 
 
 # ---------------------------------------------------------------- primitives
@@ -235,14 +255,14 @@ def unit(N, f, uc, v0, w, h, style, dep, rng, wallcol, palette, state, lod, bay=
         b.Q(isw, [(u0, g + 0.012, v0), (u1, g + 0.012, v0), (u1, g + 0.012, v1), (u0, g + 0.012, v1)], (0, 1, 0), tint(rng.uniform(0.9, 1.05)))
     # ---- sash frame
     fcol = tint(k, (236, 232, 222)) if rng.random() < 0.55 else tint(k)
-    fs = plaster if fcol[0] > 200 or style == "tube" and rng.random() < 0.5 else paint
+    fs = plaster if fcol[0] > 200 or style != "french" and rng.random() < 0.5 else paint
     fw, fd = rng.uniform(0.05, 0.07), 0.065
     if lod == 0:
         b.box(fs, u0, u0 + fw, g, g + fd, v0, v1, fcol, "fR")
         b.box(fs, u1 - fw, u1, g, g + fd, v0, v1, fcol, "fL")
         b.box(fs, u0 + fw, u1 - fw, g, g + fd, v1 - fw, v1, fcol, "f")
         b.box(fs, u0 + fw, u1 - fw, g, g + fd, v0, v0 + fw, fcol, "f")
-        if style == "tube":
+        if style != "french":
             um = uc + rng.uniform(-0.03, 0.03)
             b.box(fs, um - 0.02, um + 0.02, g + 0.01, g + fd - 0.01, v0 + fw, v1 - fw, fcol, "fLR")
 
@@ -254,7 +274,7 @@ def unit(N, f, uc, v0, w, h, style, dep, rng, wallcol, palette, state, lod, bay=
     if lod >= 1 and state == "ajar":
         state = "closed"
     if shut_on and lod >= 1 and state == "open":                # mid detail, open: two slabs flat on the wall, each half of a closed-shutter photo
-        c = (rng.choice(cells().get("window_french") or [None]) if style == "french" else cell_by_id(rng.choice(SLAB_TUBE))) or cells()["window_tube"][0]
+        c = slab_cell(style, w, h, rng) or cells()["window_tube"][0]
         cu0, cv0, cu1, cv1 = c["whole"]; cm = (cu0 + cu1) / 2
         lw = min((w - 0.02) / 2, max(0.35, (bay - w) / 2 - cw - 0.08))
         for a0, a1, wh in ((u0 - cw - 0.02 - lw, u0 - cw - 0.02, (cu0, cv0, cm, cv1)), (u1 + cw + 0.02, u1 + cw + 0.02 + lw, (cm, cv0, cu1, cv1))):
@@ -265,14 +285,11 @@ def unit(N, f, uc, v0, w, h, style, dep, rng, wallcol, palette, state, lod, bay=
         col = tint(k)
         ang = math.radians(rng.uniform(20, 45))
         gap = max(0.0, (bay - w) / 2 - cw - 0.08)
-        if state == "closed" and lod >= 1 and style == "french":
-            c = rng.choice(cells().get("window_french") or [None]) if cells().get("window_french") else None
-            if c:
-                b.Q(None, [(u0, g + fd + 0.012, v0), (u1, g + fd + 0.012, v0), (u1, g + fd + 0.012, v1), (u0, g + fd + 0.012, v1)], (0, 1, 0), tint(rng.uniform(0.92, 1.0)), whole=c["whole"])
-                b.Q(paint, [(u1, g, v0), (u1, g + fd + 0.012, v0), (u1, g + fd + 0.012, v1), (u1, g, v1)], (1, 0, 0), shade(col, 0.6))
-        elif state == "closed" and lod >= 1:
-            c = cell_by_id(rng.choice(SLAB_TUBE)) or cells()["window_tube"][0]
+        if state == "closed" and lod >= 1:
+            c = slab_cell(style, w, h, rng) or cells()["window_tube"][0]
             b.Q(None, [(u0, g + fd + 0.012, v0), (u1, g + fd + 0.012, v0), (u1, g + fd + 0.012, v1), (u0, g + fd + 0.012, v1)], (0, 1, 0), tint(rng.uniform(0.92, 1.0)), whole=c["whole"])
+            if style == "french":
+                b.Q(paint, [(u1, g, v0), (u1, g + fd + 0.012, v0), (u1, g + fd + 0.012, v1), (u1, g, v1)], (1, 0, 0), shade(col, 0.6))
         elif state == "closed":
             wz = g + fd + 0.005
             leaf(b, u0 + 0.005, wz, (1, 0), (0, 1), lw, v0, v1, th, paint, louv, col, lod, "closed", rng)
@@ -295,6 +312,13 @@ def unit(N, f, uc, v0, w, h, style, dep, rng, wallcol, palette, state, lod, bay=
                 dl = (sgn * math.cos(ang), math.sin(ang))
                 nl = (-dl[1], dl[0]) if sgn > 0 else (dl[1], -dl[0])
                 cas(b, hu, g + fd + 0.01, dl, nl, lw, v0 + fw, v1 - fw, fs, fcol, isw)
+    if style == "french" and lod >= 1 and rng.random() < 0.3:                     # Juliet-railing panel (balcony photo) across the lower part of the opening
+        bc = balcony_cell(w, rng)
+        if bc:
+            bw = w + 0.1
+            bh = min(bw / bc["aspect"], 0.95, h * 0.45)
+            b.Q(None, [(uc - bw / 2, dep + 0.01, v0), (uc + bw / 2, dep + 0.01, v0), (uc + bw / 2, dep + 0.01, v0 + bh), (uc - bw / 2, dep + 0.01, v0 + bh)], (0, 1, 0),
+                tint(rng.uniform(0.9, 1.0)), whole=bc["whole"])
     n = N.n_tris() - t0
     s = STATS.setdefault((style, lod), [0, 0]); s[0] += 1; s[1] += n
     return n

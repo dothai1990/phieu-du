@@ -7,6 +7,7 @@ import { Lake, footprintToXY } from './water.js';
 import { World } from './world.js';
 import { Input } from './input.js';
 import { Pigeon } from './pigeon.js';
+import { Characters, wantedChar, saveChar } from './characters.js';
 import { Player } from './player.js';
 import { UI } from './ui.js';
 import { buildPlaceholder } from './placeholder.js';
@@ -55,6 +56,7 @@ ui.onQuality = (q) => { quality = q; localStorage.setItem('hoguom.quality', q); 
 const world = new World();
 const input = new Input(canvas);
 const pigeon = new Pigeon();
+let characters = null, charId = null, charBusy = false;
 let player = null, lake = null, grass = null, near = null, roofProps = null, atlas = null;
 let state = 'loading'; // loading | menu | play | pause
 let frozenCam = false;
@@ -182,8 +184,28 @@ async function init() {
   app.near = near; app.roofProps = roofProps;
 
   // --- bird
-  pigeon.init(assets.pigeon, assets.manifest?.pigeon_forward || params.get('pigeonFwd') || '-z');
+  // D19: character (URL ?char=, else saved, else Chim Lạc); the others load on demand when picked on the start screen
+  characters = new Characters(assets);
+  charId = wantedChar();
+  const fwd = assets.manifest?.pigeon_forward || params.get('pigeonFwd') || '-z';
+  pigeon.init(await characters.get(charId), fwd, CFG.chars[charId]);
   player = new Player({ world, stage, pigeon, input });
+  player.setCharacter(charId);
+  ui.setChars(CFG.charOrder.map((id) => ({ id, name: CFG.chars[id].name, note: CFG.chars[id].note })), charId);
+  ui.onChar = async (id) => {
+    if (id === charId || charBusy || state !== 'menu') return;
+    charBusy = true;
+    try {
+      const g = await characters.get(id);
+      if (state !== 'menu') return; // game started while loading: keep the current bird
+      charId = id; saveChar(id);
+      pigeon.init(g, fwd, CFG.chars[id]);
+      player.setCharacter(id);
+      ui.setChar(id);
+      placePlayer();
+      for (let i = 0; i < 3; i++) player.updateCamera(1 / 60);
+    } finally { charBusy = false; }
+  };
   { // D27 flight boundary: manifest bbox inset, else the loaded city bounds
     let b = boundsFromManifest(assets.manifest);
     if (!b) { const bb = new THREE.Box3().setFromObject(scenery), i = CFG.bounds.inset; if (!bb.isEmpty()) b = { x0: bb.min.x + i, x1: bb.max.x - i, z0: bb.min.z + i, z1: bb.max.z - i }; }

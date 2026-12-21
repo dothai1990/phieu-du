@@ -27,7 +27,7 @@
   },
   "trees": {
    "file": "trees.json",
-   "bytes": 71156,
+   "bytes": 79676,
    "desc": "vị trí cây"
   },
   "treeModels": {
@@ -48,7 +48,7 @@
   "colliders": null,
   "nearDetail": {
    "file": "near_detail.glb",
-   "bytes": 29683328,
+   "bytes": 30069152,
    "desc": "chi tiết 3D gần camera: Near_<ix>_<iz>_NoCol (ban công, chuồng cọp, mái che, tầng lấn, tầng tum)"
   },
   "props": {
@@ -63,34 +63,62 @@
   },
   "facadeAtlas": {
    "file": "facade_atlas/meta.json",
-   "bytes": 20212,
+   "bytes": 39122,
    "files": {
     "albedo": {
      "file": "facade_atlas/albedo.jpg",
-     "bytes": 4406099
+     "bytes": 4536561
     },
     "albedo2k": {
      "file": "facade_atlas/albedo_2k.jpg",
-     "bytes": 1032780
+     "bytes": 1055887
     },
     "albedoDelit": {
      "file": "facade_atlas/albedo_delit.jpg",
-     "bytes": 4832539
+     "bytes": 5026868
     },
     "albedoDelit2k": {
      "file": "facade_atlas/albedo_delit_2k.jpg",
-     "bytes": 1140802
+     "bytes": 1148377
     },
     "normal": {
      "file": "facade_atlas/normal.jpg",
-     "bytes": 421123
+     "bytes": 467595
     },
     "meta": {
      "file": "facade_atlas/meta.json",
-     "bytes": 20212
+     "bytes": 39122
     }
    },
    "desc": "ảnh cửa/mặt tiền thật cắt từ Wikimedia Commons: albedo 4096 + 2K (ô cắt SÁT lỗ cửa) + albedo_delit 4096 + 2K (đã khử bóng nắng, dùng cho cửa 3D), normal 2048, meta.json (ô: id, type, u0 v0 u1 v1 gốc trên-trái, aspect, glass_rect; swatches: id, kind paint/louvre/iron/plaster/interior, u0 v0 u1 v1, m = số mét phủ bởi cả mảnh). Vật liệu M_facadeAtlas trong near_detail.glb (cửa 3D thật: khung, nan chớp, song sắt, kính) dùng ảnh này - uv lấy thẳng, gốc trên-trái"
+  },
+  "characters": {
+   "file": "characters/chimlac.glb",
+   "bytes": 425260,
+   "total": 1144132,
+   "list": {
+    "chimlac": {
+     "file": "characters/chimlac.glb",
+     "bytes": 425260,
+     "name": "Chim Lạc"
+    },
+    "hac": {
+     "file": "characters/hac.glb",
+     "bytes": 355360,
+     "name": "Hạc"
+    },
+    "co": {
+     "file": "characters/co.glb",
+     "bytes": 363512,
+     "name": "Cò trắng"
+    },
+    "bocau": {
+     "file": "pigeon.glb",
+     "bytes": 982780,
+     "name": "Bồ câu"
+    }
+   },
+   "desc": "nhân vật chọn được (D19): id -> glb có skin + 5 hoạt ảnh Idle/Walk/Flap/Glide/Land, gốc ở chân, mặt -Z, mét; bocau dùng pigeon.glb"
   },
   "tree_bark_bang.jpg": {
    "file": "trees/bark_bang.jpg",
@@ -193,12 +221,12 @@
    "desc": "tree library asset"
   }
  },
- "totalBytes": 82208628,
+ "totalBytes": 84167959,
  "attribution": [
   "© OpenStreetMap contributors (ODbL)",
   "Textures + vỏ cây: ambientCG.com (CC0)",
   "Ảnh tham chiếu cây: Wikimedia Commons (xem data/raw/trees/refs/refs.json)",
   "Chữ trên biển hiệu: font Inter (SIL OFL 1.1), đã vẽ sẵn vào texture",
-  "Ảnh cửa và mặt tiền (Wikimedia Commons, bản phái sinh CC BY-SA 4.0): Richard Mortel from Riyadh, Saudi Arabia (CC BY 2.0); The Hanoian (CC BY-SA 4.0); I Love Triệu Đà (CC BY-SA 4.0); Phương Huy (CC BY-SA 4.0). Chi tiết từng ảnh: web/assets/facade_atlas/meta.json"
+  "Ảnh cửa và mặt tiền (Wikimedia Commons, bản phái sinh CC BY-SA 4.0): Richard Mortel from Riyadh, Saudi Arabia (CC BY 2.0); The Hanoian (CC BY-SA 4.0); I Love Triệu Đà (CC BY-SA 4.0); Phương Huy (CC BY-SA 4.0); Ji-Elle (CC BY-SA 4.0);  This Photo was taken by Supanut Arunoprayote. Feel free to use any of my images, but please mention me as the author and may send me a message. (สามารถใช้ภาพได (CC BY 4.0). Chi tiết từng ảnh: web/assets/facade_atlas/meta.json"
  ]
 }

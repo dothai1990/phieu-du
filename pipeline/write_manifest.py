@@ -34,6 +34,14 @@ def main():
             atlas_files[key] = {"file": "facade_atlas/" + name, "bytes": sz}
     files["facadeAtlas"] = ({"file": "facade_atlas/meta.json", "bytes": atlas_files["meta"]["bytes"] if "meta" in atlas_files else 0, "files": atlas_files, "desc": "ảnh cửa/mặt tiền thật cắt từ Wikimedia Commons: albedo 4096 + 2K (ô cắt SÁT lỗ cửa) + albedo_delit 4096 + 2K (đã khử bóng nắng, dùng cho cửa 3D), normal 2048, meta.json (ô: id, type, u0 v0 u1 v1 gốc trên-trái, aspect, glass_rect; swatches: id, kind paint/louvre/iron/plaster/interior, u0 v0 u1 v1, m = số mét phủ bởi cả mảnh). Vật liệu M_facadeAtlas trong near_detail.glb (cửa 3D thật: khung, nan chớp, song sắt, kính) dùng ảnh này - uv lấy thẳng, gốc trên-trái"}
                             if atlas_files else None)
+    cl, cbytes = {}, 0       # D19 characters: web/assets/characters/<id>.glb (built by pipeline/characters/) + the pigeon (bocau)
+    for cid, cname, cfile in (("chimlac", "Chim Lạc", "characters/chimlac.glb"), ("hac", "Hạc", "characters/hac.glb"), ("co", "Cò trắng", "characters/co.glb"), ("bocau", "Bồ câu", "pigeon.glb")):
+        p = os.path.join(ASSETS, cfile)
+        if os.path.exists(p):
+            sz = os.path.getsize(p); cl[cid] = {"file": cfile, "bytes": sz, "name": cname}
+            if cid != "bocau":
+                cbytes += sz; total += sz
+    files["characters"] = ({"file": cl["chimlac"]["file"] if "chimlac" in cl else "characters/", "bytes": cl["chimlac"]["bytes"] if "chimlac" in cl else 0, "total": cbytes, "list": cl, "desc": "nhân vật chọn được (D19): id -> glb có skin + 5 hoạt ảnh Idle/Walk/Flap/Glide/Land, gốc ở chân, mặt -Z, mét; bocau dùng pigeon.glb"} if cl else None)
     td = os.path.join(ASSETS, "trees")
     for f in (sorted(os.listdir(td)) if os.path.isdir(td) else []):
         sz = os.path.getsize(os.path.join(td, f)); total += sz

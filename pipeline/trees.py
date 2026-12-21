@@ -114,8 +114,9 @@ def place_trees(lake, roads, buildings, green, bounds):
 
     def free(x, y, d):
         cx, cy = int(x // cs), int(y // cs)
-        for i in range(cx - 2, cx + 3):
-            for j in range(cy - 2, cy + 3):
+        k = int(d // cs) + 1                  # cells to scan so any spacing d is honoured
+        for i in range(cx - k, cx + k + 1):
+            for j in range(cy - k, cy + k + 1):
                 for (px, py) in hashg.get((i, j), ()):
                     if (px - x) ** 2 + (py - y) ** 2 < d * d:
                         return False
@@ -136,20 +137,30 @@ def place_trees(lake, roads, buildings, green, bounds):
                 bg.setdefault((i, j), []).append(b["ring"])
     parks = [g for g in green if g["kind"] == "park" and abs(O.area(g["ring"])) > 150]
 
+    def near_rings(x, y):                 # buildings in the 3x3 cells of 20 m around the point
+        cx, cy = int(x // 20), int(y // 20)
+        seen = []
+        for i in (cx - 1, cx, cx + 1):
+            for j in (cy - 1, cy, cy + 1):
+                for ring in bg.get((i, j), ()):
+                    if not any(ring is r for r in seen):
+                        seen.append(ring)
+        return seen
+
     def blocked(x, y, pad=1.2):
         if on_water((x, y), lake):
             return True
         d, q, hw = rg.nearest((x, y), 14.0)
         if q is not None and d < hw + pad:
             return True
-        for ring in bg.get((int(x // 20), int(y // 20)), ()):
+        for ring in near_rings(x, y):
             if O.pip((x, y), ring) or O.ring_dist((x, y), ring) < 1.5:
                 return True
         return False
 
     def building_dist(x, y):
         best = 99.0
-        for ring in bg.get((int(x // 20), int(y // 20)), ()):
+        for ring in near_rings(x, y):
             best = min(best, O.ring_dist((x, y), ring))
         return best
 
@@ -186,7 +197,7 @@ def place_trees(lake, roads, buildings, green, bounds):
                 yaw = math.atan2(-wz, wx)               # model leans along +X; rotate +X toward the water
         return sp, yaw, rule, dl
 
-    def add(x, y, src, jit_seed, hint=None):
+    def add(x, y, src, jit_seed, hint=None, hscale=1.0, hcap=None):
         blocked_z, hmax, small = clearance(ZONES, x, y)
         if blocked_z:
             return
@@ -198,7 +209,9 @@ def place_trees(lake, roads, buildings, green, bounds):
             sp = "locvung" if rs.random() < 0.5 else "lieu"
             yaw = None
         lo, hi = HRANGE[sp]
-        h = rs.uniform(lo, hi)
+        h = rs.uniform(lo, hi) * hscale
+        if hcap:
+            h = min(h, hcap * rs.uniform(0.85, 1.0))
         if hmax:
             h = min(h, hmax * rs.uniform(0.85, 1.0))
         bd = building_dist(x, y)
@@ -255,4 +268,46 @@ def place_trees(lake, roads, buildings, green, bounds):
                     add(px, py, "park", 2)
                 y += step
             x += step
+    # 4) D28 street infill: a few SMALL street trees in gaps along named streets: kerb side, >= 2.6 m clear of every facade (never at doors / shopfronts),
+    #    >= 12 m from any existing tree, outside lake / park zones, landmark clearance applied by add(). Species by the street rule, small crowns only.
+    def small_pick(x, y, rs):
+        name, ds = street_of(x, y)
+        w = DEFAULT_STREET
+        for key, ww in STREETS:
+            if name and key in name:
+                w = ww
+                break
+        w2 = {k: v for k, v in w.items() if CROWN_R.get(k, 9.0) <= 5.0 and k != "lieu"}
+        return _pick(rs, w2 or {"banglang": 2, "sua": 2, "locvung": 1})
+
+    n_inf, per = 0, {}
+    for ri, r in enumerate(roads):
+        if not r["name"] or r["hw"] not in ("primary", "secondary", "tertiary", "residential", "living_street", "unclassified"):
+            continue
+        hw = ROADS[r["hw"]][0] / 2
+        rr = random.Random(r["id"] * 17 + 4)
+        pts = r["pts"]; acc = rr.uniform(0, 14.0); side = rr.choice((-1, 1))
+        for i in range(len(pts) - 1):
+            ax, ay = pts[i]; bx, by = pts[i + 1]
+            L = math.hypot(bx - ax, by - ay)
+            if L < 1e-6:
+                continue
+            tx, ty = (bx - ax) / L, (by - ay) / L
+            t = acc
+            while t < L:
+                x, y = ax + tx * t, ay + ty * t
+                px, py = x - ty * side * (hw + rr.uniform(0.9, 1.4)), y + tx * side * (hw + rr.uniform(0.9, 1.4))
+                t += rr.uniform(22.0, 32.0); side = -side
+                if not (xmin < px < xmax and ymin < py < ymax) or per.get(r["name"], 0) >= 6 or n_inf >= 110:
+                    continue
+                if blocked(px, py, 0.5) or building_dist(px, py) < 2.6 or not free(px, py, 12.0) or in_park(px, py):
+                    continue
+                if _nearest_on_ring((px, py), outer)[0] < 16.0:
+                    continue
+                n0 = len(out)
+                rs0 = random.Random(int(px * 41.3 + py * 97.1) & 0xFFFFFF)
+                add(px, py, "infill", 3, hint=small_pick(px, py, rs0), hscale=0.75, hcap=10.5)
+                if len(out) > n0:
+                    n_inf += 1; per[r["name"]] = per.get(r["name"], 0) + 1
+            acc = t - L
     return out, n_osm

@@ -4,8 +4,8 @@
 import * as THREE from 'three';
 import { prepareStatic } from './assets.js';
 
-const RANGE = { low: [90, 112], high: [150, 175], max: [200, 230] }; // show / hide distance (m) of the cell centre, by quality
-const SHADOW = { low: 55, high: 75, max: 110 };                       // cells nearer than this (to the cell square) cast shadows
+const RANGE = { low: [90, 112], high: [130, 155], max: [200, 230] }; // show / hide distance (m) of the cell centre, by quality
+const SHADOW = { low: 55, high: 60, max: 110 };                       // cells nearer than this (to the cell square) cast shadows
 
 export class NearDetail {
   constructor(gltf) {

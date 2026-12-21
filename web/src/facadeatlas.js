@@ -8,7 +8,9 @@ import { wantedQuality } from './config.js';
 
 const TYPES = ['window_tube', 'window_french', 'door', 'shopfront', 'balcony', 'window_modern']; // row order in the shader (uATM)
 const WIDTH = 64;
-const NO_TEXT = new Set(['sf014', 'sf018']); // D25: shop-front crops with a sticker / sign that could read as text or a brand colour
+// D25: shop-front crops that read as text/brand (sf014, sf018) or reveal a trade (sf068a mannequins, sf069a/b painted figures)
+// Source of truth = meta.json "exclude" (pack_atlas writes it, winunit reads it); this list is only the fallback for older meta files.
+const NO_TEXT_FALLBACK = ['sf014', 'sf018', 'sf068a', 'sf069a', 'sf069b'];
 
 const state = { tex: {}, loading: {}, near: new Set(), q: 'low', ok: false, attribution: [], base: '', files: {} };
 // Photos are de-lit (sun/shade divided out, meta v2 albedo_delit*): used everywhere without the shader de-light. ?atraw=1 = old behaviour (raw photo + shader de-light) for A/B.
@@ -39,6 +41,7 @@ const want = (key, file, srgb) => (state.tex[key] ? Promise.resolve(state.tex[ke
 
 function buildMeta(meta) {
   const per = TYPES.map(() => []);
+  const NO_TEXT = new Set(Array.isArray(meta.exclude) ? meta.exclude : NO_TEXT_FALLBACK);
   for (const c of meta.cells || []) { if (NO_TEXT.has(c.id)) continue; const i = TYPES.indexOf(c.type); if (i >= 0 && per[i].length < WIDTH) per[i].push(c); }
   const data = new Float32Array(WIDTH * TYPES.length * 3 * 4);
   per.forEach((cells, t) => cells.forEach((c, k) => {

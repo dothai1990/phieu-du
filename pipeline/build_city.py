@@ -11,7 +11,7 @@ sys.path.insert(0, HERE)
 import bpy, mathutils, numpy as np  # noqa: E402
 from mathutils import Vector  # noqa: E402
 import geo, osmdata as O, zone as Z, citygen as C, groundgen as G, trees as T, wires as W, bldg as BG  # noqa: E402
-import ao as AO, neardetail as ND, rooftop as RP  # noqa: E402
+import ao as AO, neardetail as ND, rooftop as RP, signage as SG  # noqa: E402
 
 ROOT = os.path.dirname(HERE)
 WORK = os.path.join(ROOT, "data", "work")
@@ -147,6 +147,7 @@ def step_base():
 
 def step_cells():
     P = load_prep()
+    SG.set_roads(P["roads"])                   # D28: street half-widths for pavement plants
     rg = BG.road_grid(P["roads"])
     lots = BG.make_lots(P["buildings"], rg)    # all lots first: party-wall visibility needs the neighbours
     grid = BG.LotGrid(lots)
@@ -192,6 +193,7 @@ def step_nearcells():
     """NEAR_ONLY=1 (all cells) or "ix_iz,ix_iz" (subset): regenerate only Near_<cell>_NoCol.npz (the 3D window units etc.); Bldg/Ground/markers untouched.
     NEAR_EXPORT=1 afterwards also runs the `near` export (near_detail.glb + manifest)."""
     P = load_prep()
+    SG.set_roads(P["roads"])                   # D28: street half-widths for pavement plants
     rg = BG.road_grid(P["roads"])
     lots = BG.make_lots(P["buildings"], rg)
     grid = BG.LotGrid(lots)
