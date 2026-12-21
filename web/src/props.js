@@ -58,14 +58,17 @@ export class RoofProps {
 
   _add(key, list) {
     const parts = this.parts;
-    // group placements by type + chunk
+    // group placements by type + chunk. A streamed tile is ONE chunk column (all its props, also the ~3 % lying just over its edge: they would make up to 4 extra
+    // chunks per type, +40 % instanced draws); the chunk centre is the tile centre.
     const groups = new Map();
+    const tk = /^(-?\d+)_(-?\d+)$/.exec(key);
     for (const it of list?.props ?? list ?? []) {
       const t = String(it.t).replace(/^Prop_/, '');
       if (!parts.has(t)) continue;
-      const k = `${t}|${Math.floor(it.x / CHUNK)}|${Math.floor(it.z / CHUNK)}`;
+      const ci = tk ? +tk[1] : Math.floor(it.x / CHUNK), cj = tk ? +tk[2] : Math.floor(it.z / CHUNK);
+      const k = `${t}|${ci}|${cj}`;
       let g = groups.get(k);
-      if (!g) groups.set(k, g = { t, cx: (Math.floor(it.x / CHUNK) + 0.5) * CHUNK, cz: (Math.floor(it.z / CHUNK) + 0.5) * CHUNK, items: [] });
+      if (!g) groups.set(k, g = { t, cx: (ci + 0.5) * CHUNK, cz: (cj + 0.5) * CHUNK, items: [] });
       g.items.push(it);
     }
     const mine = [];

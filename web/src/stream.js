@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { CFG } from './config.js';
 import { createGltfLoader, mergeTileSteps, disposeTree, prepareStatic } from './assets.js';
+import { TileBatcher } from './batch.js';
 
 const now = () => performance.now();
 const _fwd = new THREE.Vector3();
@@ -25,6 +26,7 @@ export class TileStream {
     this.world = world; this.store = store; this.parent = parent;
     this.region = regionInfo.region; this.id = regionInfo.id; this.base = regionInfo.base;
     this.cfg = CFG.stream;
+    this.batcher = new TileBatcher(parent, { span: this.cfg.batch ?? 2 });  // tiles of a 2x2 group share one merged mesh per material (batch.js)
     this.loaders = createGltfLoader(renderer);
     this.loader = this.loaders.loader;
     this.tiles = new Map();
@@ -175,15 +177,15 @@ export class TileStream {
     root.name = 'Tile_' + tl.key;
     prepareStatic(root);                                              // shadow flags + frozen matrices (before merging: the merge sets its own flags)
     yield;
-    const out = yield* mergeTileSteps(root, tl.key, (m, off, smp) => this.store.shared(m, off, smp));
-    for (const o of out.draw) { o.geometry.computeBoundingSphere(); o.geometry.computeBoundingBox(); }
+    const batched = [];
+    const out = yield* mergeTileSteps(root, tl.key, (m, off, smp) => this.store.shared(m, off, smp), (cls, mat, geo, name) => { batched.push(this.batcher.add(tl, mat, geo, { cls, name })); });
     yield;
     for (const o of out.other) {                                       // Detail_* and the rest: shared materials, bounds ready
       o.material = Array.isArray(o.material) ? o.material.map((m) => this.store.shared(m, false, o)) : this.store.shared(o.material, false, o);
       o.geometry.computeBoundingSphere();
     }
     this.store.finishTile(root);
-    tl.root = root; tl.draw = out.draw; tl.cols = out.cols; tl.other = out.other;
+    tl.root = root; tl.draw = batched; tl.cols = out.cols; tl.other = out.other;
     tl.gltf = null;                                                    // parser caches/animations are not needed any more
     this.parent.add(root);
     root.updateMatrixWorld(true);
@@ -250,6 +252,7 @@ export class TileStream {
   unload(tl) {
     if (tl.state === 'decoded') { this._dropDecoded(tl); tl.evict = false; return; }
     if (tl.state !== 'attached') return;
+    tl.gone = this.batcher.removeTile(tl.key);                         // { dead, alive }: group meshes that vanished / were rebuilt without this tile (onDetach reads it)
     this.onDetach?.(tl);
     this.world.removeTile(tl.key);
     tl.root.removeFromParent();
@@ -290,5 +293,5 @@ export class TileStream {
     }
   }
 
-  dispose() { this.unloadAll(); this.loaders.dispose(); }
+  dispose() { this.unloadAll(); this.batcher.dispose(); this.loaders.dispose(); }
 }

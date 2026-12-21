@@ -250,10 +250,10 @@ export function isNoCol(m) {
 }
 
 // D18: mergeTiles for ONE tile file, as a generator (stream.js runs it a few ms per frame). `root` = the tile's gltf scene (identity transform);
-// `getMat(material, offset, sample)` returns the shared material (materials.js). Drawn tile meshes (`BldgTile_<key>_<mat>`, `GroundTile_...`) are added to root;
+// `getMat(material, offset, sample)` returns the shared material (materials.js). `sink(cls, material, geometry, name)` (optional) receives each merged group instead of a mesh being added to root (then `draw` stays empty). Drawn tile meshes (`BldgTile_<key>_<mat>`, `GroundTile_...`) are added to root;
 // cell meshes stay as invisible collision-only copies (position + index; `_NoCol` ones are dropped). Returns { draw, cols, other } when done:
 //   draw = merged meshes, cols = meshes that must collide (cell copies + any other non-NoCol mesh), other = remaining drawn meshes (Detail_*, ...).
-export function* mergeTileSteps(root, key, getMat) {
+export function* mergeTileSteps(root, key, getMat, sink = null) {
   root.updateMatrixWorld(true);
   const rootInv = root.matrixWorld.clone().invert();
   const groups = new Map(), singles = [];
@@ -274,14 +274,18 @@ export function* mergeTileSteps(root, key, getMat) {
     const merged = geos.length === 1 ? geos[0] : mergeGeometries(geos, false);
     if (geos.length > 1) geos.forEach((x) => x.dispose());
     if (!merged) { singles.push(...g.meshes); continue; } // incompatible attributes: leave these cells visible
-    const mesh = new THREE.Mesh(merged, getMat(g.material, g.cls === 'Ground' && !!GROUND_OFFSET[g.material.name], { geometry: merged, castShadow: g.cls === 'Bldg' }));
-    mesh.name = `${g.cls}Tile_${key}_${g.material.name || 'm'}_${n++}`;
-    mesh.userData.renderOnly = true;
-    mesh.matrixAutoUpdate = false;
-    mesh.castShadow = g.cls === 'Bldg';
-    mesh.receiveShadow = true;
-    root.add(mesh);
-    draw.push(mesh);
+    const mat = getMat(g.material, g.cls === 'Ground' && !!GROUND_OFFSET[g.material.name], { geometry: merged, castShadow: g.cls === 'Bldg' });
+    if (sink) sink(g.cls, mat, merged, g.material.name || 'm'); // the batcher (batch.js) takes the geometry into a shared group mesh
+    else {
+      const mesh = new THREE.Mesh(merged, mat);
+      mesh.name = `${g.cls}Tile_${key}_${g.material.name || 'm'}_${n++}`;
+      mesh.userData.renderOnly = true;
+      mesh.matrixAutoUpdate = false;
+      mesh.castShadow = g.cls === 'Bldg';
+      mesh.receiveShadow = true;
+      root.add(mesh);
+      draw.push(mesh);
+    }
     for (const o of g.meshes) {
       if (isNoCol(o)) { drop.push(o); continue; } // only ever drawn: the merged copy replaces it
       o.visible = false; o.castShadow = false; o.userData.collisionOnly = true;

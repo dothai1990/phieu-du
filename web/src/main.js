@@ -162,6 +162,7 @@ async function init() {
       L.dispose();
     }
     if (feats?.water) store.adopt(feats.water.scene); // Embankment / Ground_Base: shared (textured, patched) materials
+    if (params.has('batch')) CFG.stream.batch = Math.max(1, parseInt(params.get('batch'), 10) || 1); // A/B: ?batch=1 = one merged mesh per tile, ?batch=2 = 400 m groups
     stream = new TileStream({ renderer: stage.renderer, parent: tileRoot, world, store, regionInfo, quality,
       layers: { near: params.get('near') !== '0', props: params.get('props') !== '0' && !!assets.props, trees: !!treeLayer } });
     app.stream = stream; app.store = store; app.region = regionInfo.region; app.treeLayer = treeLayer;
@@ -234,20 +235,24 @@ async function init() {
       grassTile(tl);
     };
     // lake mirror: skip ground tiles, tiles far from the water (aabb distance) and fine detail (same rules as the v1 city)
+    // tile draw meshes are shared by the tiles of a 2x2 group (batch.js) and grow / shrink as tiles come and go: the rule is re-run for the group meshes a tile touched
+    const mirrorRule = (m) => {
+      const s = m.geometry.boundingSphere, r = lake.reflectionHide, i = r.indexOf(m);
+      const hide = m.name.startsWith('GroundTile') || (s && lake.distToWater(s.center.x, s.center.z) - s.radius > MIRROR_TILE_R);
+      if (hide && i < 0) r.push(m); else if (!hide && i >= 0) r.splice(i, 1);
+    };
     stream.onAttach = (tl) => {
       if (!lake) return;
-      for (const m of tl.draw) {
-        const s = m.geometry.boundingSphere;
-        if (m.name.startsWith('GroundTile') || (s && lake.distToWater(s.center.x, s.center.z) - s.radius > MIRROR_TILE_R)) lake.reflectionHide.push(m);
-      }
+      for (const m of tl.draw) mirrorRule(m);
       // base ground of a tile (staged pipeline: node Ground_Base_<tx>_<tz> in the tile city.glb; today it is Ground_Base in features/water.glb) is a single mesh, not merged into GroundTile_*: hide it in the mirror like them
       for (const o of tl.other) if (isNoCol(o) || small(o) || /^Ground_Base/.test(o.name)) lake.reflectionHide.push(o);
     };
     stream.onDetach = (tl) => {
       near?.removeTile(tl.key); roofProps?.removeTile(tl.key); treeLayer?.userData.removeTrees?.(tl.key); grass?.removeTile(tl.key);
       if (!lake) return;
-      const dead = new Set([...tl.draw, ...tl.other]), r = lake.reflectionHide;
+      const dead = new Set([...(tl.gone?.dead || []), ...tl.other]), r = lake.reflectionHide;
       for (let i = r.length - 1; i >= 0; i--) if (dead.has(r[i])) r.splice(i, 1);
+      for (const m of tl.gone?.alive || []) mirrorRule(m);
     };
     const sp = spawnXZ();
     ui.setProgress(0.8, 'Đang tải khu phố');
@@ -429,7 +434,7 @@ function spawnXZ() {
     const c = nodePos(stage.scene, cam === 'thaprua' ? 'ThapRua' : 'CauTheHuc');
     if (c) return { x: c.x, z: c.z };
   }
-  if (cam === 'street') return { x: -122, z: 40 };
+  if (cam === 'street') return { x: 94, z: -294 };            // = the spot pickStreet finds with the whole city collidable (v1); stream only collides near the spawn, so it must load there
   return { x: p('x', sp.x), z: p('z', sp.z) };
 }
 
