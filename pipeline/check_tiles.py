@@ -1,0 +1,202 @@
+"""Validate the D18 tile export (S1): python pipeline/check_tiles.py [--region ha-noi] [--fast] [--no-v1]
+Pure Python (reads GLB JSON chunks only). Checks: region.json/tile.json/manifest v2 schema, files + bytes + sha256 (skip sha with --fast),
+every cell exactly once and in its own tile, tile glb carry no images and only materials present in materials.glb, per-node triangle counts and
+attribute sets equal the v1 single files (city.glb, near_detail.glb), props/trees union == v1 roofprops.json/trees.json. Exit 1 on any error."""
+import json, os, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import tiles as TL  # noqa: E402
+
+ERR, WARN = [], []
+
+
+def err(m):
+    ERR.append(m)
+
+
+def load(p):
+    return json.load(open(p, encoding="utf8"))
+
+
+def node_attrs(path):
+    """{node name: sorted attribute names of its first primitive} + per-node tris."""
+    j = TL.glb_json(path)
+    out = {}
+    for nd in j["nodes"]:
+        if "mesh" in nd:
+            out[nd["name"]] = sorted(j["meshes"][nd["mesh"]]["primitives"][0]["attributes"])
+    return out, j
+
+
+def main():
+    a = sys.argv[1:]
+    rid = a[a.index("--region") + 1] if "--region" in a else TL.REGION_ID
+    fast, nov1 = "--fast" in a, "--no-v1" in a
+    A = TL.ASSETS
+    rp = os.path.join(A, "regions", rid, "region.json")
+    if not os.path.exists(rp):
+        print("FAIL: missing", rp); sys.exit(1)
+    reg = load(rp)
+    for k in ("version", "id", "origin", "projection", "axes", "waterY", "cell", "tile", "block", "cellRange", "bbox", "tiles", "far", "features", "spawns", "attribution"):
+        if k not in reg:
+            err("region.json lacks key " + k)
+    if reg.get("cell") != TL.CELL or reg.get("tile") != TL.TILE:
+        err("cell/tile size differs from tiles.py")
+    # materials carrier
+    mpath = os.path.join(A, "materials.glb")
+    carrier = set(TL.glb_stats(mpath)["materials"]) if os.path.exists(mpath) else set()
+    if not carrier:
+        err("web/assets/materials.glb missing/empty")
+    seen = {"Bldg": {}, "Ground": {}, "Detail": {}, "Near": {}}      # kind -> {cell: tile key}
+    tot = {"city": [0, 0], "near": [0, 0]}                          # [tris, bytes]
+    v2nodes = {"city": {}, "near": {}}                              # node -> (tris, attrs) across tiles
+    n_files = 0
+    keys = set()
+    for r in reg["tiles"]:
+        t = tuple(r["t"]); tk = TL.tkey(t)
+        if tk in keys:
+            err("duplicate tile " + tk)
+        keys.add(tk)
+        if r["rect"] != TL.rect_of(t):
+            err("rect mismatch " + tk)
+        tj = os.path.join(A, "regions", rid, "tiles", tk, "tile.json")
+        if not os.path.exists(tj):
+            err("missing tile.json " + tk)
+        else:
+            t2 = load(tj)
+            if {k: t2[k] for k in ("t", "rect", "aabb", "gen", "osm", "files")} != {k: r[k] for k in ("t", "rect", "aabb", "gen", "osm", "files")}:
+                err("tile.json differs from region.json row " + tk)
+        for d in os.listdir(os.path.join(A, "regions", rid, "tiles", tk)):
+            if ".tmp" in d:
+                err("leftover temp file %s/%s" % (tk, d))
+        if not r["aabb"] or r["aabb"][0] > r["aabb"][3] or r["aabb"][1] > r["aabb"][4] or r["aabb"][2] > r["aabb"][5]:
+            err("bad aabb " + tk)
+        for kind, f in r["files"].items():
+            p = os.path.join(A, "regions", rid, f["file"]); n_files += 1
+            if not os.path.exists(p):
+                err("missing file " + f["file"]); continue
+            if os.path.getsize(p) != f["bytes"]:
+                err("size differs " + f["file"])
+            elif not fast and TL.sha256_file(p) != f["sha256"]:
+                err("sha256 differs " + f["file"])
+            if kind in ("city", "near"):
+                st = TL.glb_stats(p)
+                at, j = node_attrs(p)
+                if st["tris"] != f["tris"] or st["gpu"] != f["gpu"]:
+                    err("tris/gpu differ from file " + f["file"])
+                if st["images"]:
+                    err("tile glb must carry no images: " + f["file"])
+                if "KHR_draco_mesh_compression" not in j.get("extensionsUsed", []):
+                    err("not Draco: " + f["file"])
+                bad = set(st["materials"]) - carrier
+                if bad:
+                    err("%s uses materials absent from materials.glb: %s" % (f["file"], sorted(bad)))
+                tot[kind][0] += st["tris"]; tot[kind][1] += f["bytes"]
+                if st["aabb"]:       # building overhang tolerance 30 m beyond the rect; box must cover the geometry (0.011 m slack)
+                    b, bb = r["aabb"], st["aabb"]
+                    if any(bb[i] < b[i] - 0.011 or bb[i + 3] > b[i + 3] + 0.011 for i in range(3)):
+                        err("aabb does not cover geometry " + f["file"])
+                    rc = r["rect"]
+                    if bb[0] < rc[0] - 30 or bb[3] > rc[2] + 30 or bb[2] < rc[1] - 30 or bb[5] > rc[3] + 30:
+                        WARN.append("geometry >30 m outside rect " + f["file"])
+                for nm, nt in st["nodes"].items():
+                    m = TL.CITY_RE.match(nm) or TL.NEAR_RE.match(nm)
+                    if not m:
+                        err("unexpected node %s in %s" % (nm, f["file"])); continue
+                    g = m.groups()
+                    pre = nm.split("_")[0]
+                    cell = (int(g[1]), int(g[2])) if pre != "Near" else (int(g[0]), int(g[1]))
+                    if TL.tile_of_cell(*cell) != t:
+                        err("node %s is in the wrong tile %s" % (nm, tk))
+                    if cell in seen[pre]:
+                        err("cell %s of %s appears twice (%s, %s)" % (cell, pre, seen[pre][cell], tk))
+                    seen[pre][cell] = tk
+                    v2nodes[kind][nm] = (nt, at[nm])
+                if kind == "near" and any("NORMAL" in x for x in at.values()):
+                    err("near glb must have no NORMAL " + f["file"])
+    # features
+    fe = reg["features"]
+    for k, f in fe.items():
+        p = os.path.join(A, "regions", rid, f["file"])
+        if not os.path.exists(p) or os.path.getsize(p) != f["bytes"]:
+            err("feature file missing/size " + k)
+        elif not fast and TL.sha256_file(p) != f["sha256"]:
+            err("feature sha256 differs " + k)
+    if "water" in fe:
+        for nm in TL.glb_stats(os.path.join(A, "regions", rid, fe["water"]["file"]))["nodes"]:
+            v2nodes["city"][nm] = (TL.glb_stats(os.path.join(A, "regions", rid, fe["water"]["file"]))["nodes"][nm],
+                                   node_attrs(os.path.join(A, "regions", rid, fe["water"]["file"]))[0][nm])
+    # props / trees union vs v1
+    pn = tn = 0
+    props_all, trees_all = [], []
+    for r in reg["tiles"]:
+        d = os.path.join(A, "regions", rid, "tiles", TL.tkey(r["t"]))
+        if "props" in r["files"]:
+            L = load(os.path.join(d, "props.json"))["props"]; pn += len(L); props_all += L
+            if len(L) != r["files"]["props"]["n"]:
+                err("props n differs " + TL.tkey(r["t"]))
+        if "trees" in r["files"]:
+            L = load(os.path.join(d, "trees.json"))["trees"]; tn += len(L); trees_all += L
+            if len(L) != r["files"]["trees"]["n"]:
+                err("trees n differs " + TL.tkey(r["t"]))
+            for tr in L:
+                if TL.tile_of_xz(tr["x"], tr["z"]) != tuple(r["t"]):
+                    err("tree outside its tile " + TL.tkey(r["t"])); break
+    v1 = {}
+    if not nov1:
+        k = lambda o: json.dumps(o, sort_keys=True)  # noqa: E731
+        if os.path.exists(os.path.join(A, "roofprops.json")):
+            v = load(os.path.join(A, "roofprops.json"))["props"]
+            if sorted(map(k, v)) != sorted(map(k, props_all)):
+                err("props union != roofprops.json (%d vs %d)" % (len(props_all), len(v)))
+            v1["props"] = len(v)
+        if os.path.exists(os.path.join(A, "trees.json")):
+            v = load(os.path.join(A, "trees.json"))["trees"]
+            if sorted(map(k, v)) != sorted(map(k, trees_all)):
+                err("trees union != trees.json (%d vs %d)" % (len(trees_all), len(v)))
+            v1["trees"] = len(v)
+        for kind, fn in (("city", "city.glb"), ("near", "near_detail.glb")):
+            p = os.path.join(A, fn)
+            if not os.path.exists(p):
+                continue
+            st = TL.glb_stats(p); at, _ = node_attrs(p)
+            mine = v2nodes[kind]
+            if set(mine) != set(st["nodes"]):
+                err("%s node set differs from v1: only-v1 %s only-tiles %s" % (kind, sorted(set(st["nodes"]) - set(mine))[:5], sorted(set(mine) - set(st["nodes"]))[:5]))
+            for nm, nt in st["nodes"].items():
+                if nm in mine and (mine[nm][0] != nt or mine[nm][1] != at[nm]):
+                    err("node %s differs from v1 (tris %d vs %d, attrs %s vs %s)" % (nm, mine[nm][0], nt, mine[nm][1], at[nm])); break
+            v1[kind] = st["tris"]
+            wt = tot[kind][0] + (sum(x[0] for n, x in mine.items() if n in TL.FEATURE_NODES) if kind == "city" else 0)
+            if wt != st["tris"]:
+                err("%s triangle sum %d != v1 %d" % (kind, wt, st["tris"]))
+    # manifest
+    mf = load(os.path.join(A, "manifest.json"))
+    for k in ("files", "bbox", "coordinates", "cell", "totalBytes"):
+        if k not in mf:
+            err("manifest lacks v1 key " + k)
+    if mf.get("version") != 2:
+        err("manifest.version != 2")
+    ent = [x for x in mf.get("regions", []) if x["id"] == rid]
+    if not ent:
+        err("region not listed in manifest.regions")
+    elif os.path.getsize(rp) != ent[0]["bytes"] or ent[0]["file"] != "regions/%s/region.json" % rid:
+        err("manifest.regions entry stale (run python pipeline/write_manifest.py)")
+    if mf.get("defaultRegion") != rid and ent:
+        WARN.append("defaultRegion = " + str(mf.get("defaultRegion")))
+    if "materials" not in mf.get("shared", {}):
+        err("manifest.shared.materials missing")
+    cells = sorted(set(seen["Bldg"]) | set(seen["Ground"]) | set(seen["Detail"]) | set(seen["Near"]))
+    print("region %s: %d tiles, %d files, %d cells (Bldg %d Ground %d Detail %d Near %d), props %d, trees %d" %
+          (rid, len(reg["tiles"]), n_files, len(cells), len(seen["Bldg"]), len(seen["Ground"]), len(seen["Detail"]), len(seen["Near"]), pn, tn))
+    print("tris city %d (+features) near %d | bytes city %d near %d | v1 %s | region bytes %d" % (tot["city"][0], tot["near"][0], tot["city"][1], tot["near"][1], v1, reg["totalBytes"]))
+    for w in WARN[:10]:
+        print("warn:", w)
+    for e in ERR[:30]:
+        print("ERROR:", e)
+    print("check_tiles:", "FAIL (%d errors)" % len(ERR) if ERR else "PASS")
+    sys.exit(1 if ERR else 0)
+
+
+main()

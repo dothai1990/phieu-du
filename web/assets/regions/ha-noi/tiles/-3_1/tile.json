@@ -1,0 +1,92 @@
+{
+ "t": [
+  -3,
+  1
+ ],
+ "rect": [
+  -600,
+  200,
+  -400,
+  400
+ ],
+ "aabb": [
+  -607.12,
+  -9.0,
+  193.37,
+  -384.44,
+  56.85,
+  414.91
+ ],
+ "gen": "d2a0d7d2",
+ "osm": "0e3032c1",
+ "files": {
+  "city": {
+   "file": "tiles/-3_1/city.glb",
+   "bytes": 160844,
+   "sha256": "833a29a546c0f1a3df8cf87f739ef4da38782603274aac728dccc8a50354642e",
+   "tris": 9395,
+   "gpu": 994742,
+   "nodes": 8
+  },
+  "near": {
+   "file": "tiles/-3_1/near.glb",
+   "bytes": 453184,
+   "sha256": "641c8cdbeeab0b2fe11db05b09cbb775078e1ac7356c08ce25476d38c2208eed",
+   "tris": 45362,
+   "gpu": 2763108,
+   "nodes": 4
+  },
+  "props": {
+   "file": "tiles/-3_1/props.json",
+   "bytes": 6477,
+   "sha256": "10ae1bed4b6b5575b51a6df45aa85055c12da7750f77316075faafb3c96faee0",
+   "n": 97
+  },
+  "trees": {
+   "file": "tiles/-3_1/trees.json",
+   "bytes": 447,
+   "sha256": "392d158361180f6512a7f2b8fb22a5d7ba75cf8db9c810e1383d58bef16785ab",
+   "n": 2
+  }
+ },
+ "version": 2,
+ "region": "ha-noi",
+ "cells": {
+  "city": [
+   [
+    -6,
+    2
+   ],
+   [
+    -6,
+    3
+   ],
+   [
+    -5,
+    2
+   ],
+   [
+    -5,
+    3
+   ]
+  ],
+  "near": [
+   [
+    -6,
+    2
+   ],
+   [
+    -6,
+    3
+   ],
+   [
+    -5,
+    2
+   ],
+   [
+    -5,
+    3
+   ]
+  ]
+ }
+}

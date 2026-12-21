@@ -175,6 +175,27 @@ def step_play(check):
         elif os.path.getsize(p) != ent["bytes"]:
             bad(f"asset size differs: {ent['file']} {os.path.getsize(p)} != {ent['bytes']}")
     log(f"  checked {n} manifest files")
+    # D18 (manifest v2): tile index of every region + shared materials: existence + bytes (sha256: python pipeline/check_tiles.py)
+    nt = 0
+    for r in man.get("regions", []):
+        rp = os.path.join(ROOT, "web", "assets", r["file"])
+        reg = load_json(rp)
+        if not reg:
+            bad(f"region file missing: {r['file']}")
+            continue
+        rd = os.path.dirname(rp)
+        for ent in [f for t in reg["tiles"] for f in t["files"].values()] + list(reg.get("features", {}).values()):
+            nt += 1
+            p = os.path.join(rd, ent["file"])
+            if not os.path.exists(p):
+                bad(f"tile file missing: {r['id']}/{ent['file']}")
+            elif os.path.getsize(p) != ent["bytes"]:
+                bad(f"tile file size differs: {r['id']}/{ent['file']}")
+    mt = (man.get("shared") or {}).get("materials")
+    if mt and (not os.path.exists(os.path.join(ROOT, "web", "assets", mt["file"])) or os.path.getsize(os.path.join(ROOT, "web", "assets", mt["file"])) != mt["bytes"]):
+        bad("shared materials.glb missing or size differs")
+    if man.get("regions"):
+        log(f"  checked {nt} region tile files")
     # D22: optional hi-res files for quality max (not in manifest.json); the game falls back to the normal files when absent
     hi = ["env/DaySkyHDRI063B_4K.exr"] + [f"ground_hi/{x}.jpg" for x in ("grass_a", "grass_b", "grass_dry", "dirt", "grass_a_nor")]
     miss = [h for h in hi if not os.path.exists(os.path.join(ROOT, "web", "assets", h))]

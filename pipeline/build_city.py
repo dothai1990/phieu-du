@@ -1,6 +1,6 @@
 """City asset build, run inside Blender:  blender -b -t 5 --python pipeline/build_city.py -- [step ...] [--force step ...]
 
-Steps (each resumable; outputs in data/work/, .done markers, atomic writes): tex, ptex, prep, base, cells, wires, trees, export, preview.
+Steps (each resumable; outputs in data/work/, .done markers, atomic writes): tex, ptex, prep, base, cells, wires, trees, export, near, props, tiles (D18 S1), preview.
 Default = all except preview. Geometry is generated as triangle soups (citygen/groundgen/trees, pure Python), saved as .npz,
 then assembled into Blender meshes/materials and exported to web/assets/city.glb (+ trees_models.glb, trees.json, manifest.json).
 """
@@ -11,7 +11,7 @@ sys.path.insert(0, HERE)
 import bpy, mathutils, numpy as np  # noqa: E402
 from mathutils import Vector  # noqa: E402
 import geo, osmdata as O, zone as Z, citygen as C, groundgen as G, trees as T, wires as W, bldg as BG  # noqa: E402
-import ao as AO, neardetail as ND, rooftop as RP, signage as SG  # noqa: E402
+import ao as AO, neardetail as ND, rooftop as RP, signage as SG, tiles as TL  # noqa: E402
 
 ROOT = os.path.dirname(HERE)
 WORK = os.path.join(ROOT, "data", "work")
@@ -223,6 +223,7 @@ def step_nearcells():
     log("near-only done", nn, "cells; window stats (style, lod): [units, tris]", dict(winunit.STATS))
     if os.environ.get("NEAR_EXPORT"):
         step_near()
+        step_tiles()
 
 
 def step_wires():
@@ -258,7 +259,12 @@ def step_trees():
 
 
 # ------------------------------------------------------------------ Blender assembly
+NO_TEX = False      # D18 tile export: materials keep names/factors/flags but carry no images (textures live once in web/assets/materials.glb)
+
+
 def img(alias, kind, nontcolor=False):
+    if NO_TEX:
+        return None
     path = os.path.join(TEX, f"{alias}_{kind}.jpg")
     if not os.path.exists(path):
         return None
@@ -268,6 +274,8 @@ def img(alias, kind, nontcolor=False):
 
 
 def make_mat(name, tex=None, nor=True, color=(1, 1, 1, 1), rough=0.9, metal=0.0, cull=True, alpha_tex=None):
+    if NO_TEX:
+        tex, nor = None, None
     m = bpy.data.materials.new("M_" + name)
     m.use_nodes = True
     nt = m.node_tree
@@ -416,21 +424,9 @@ def step_export():
     sc = bpy.context.scene
     objs = []
     ao_hm = AO.load_hmap(os.path.join(WORK, "hmap.npz"))
-    names = sorted(f[:-4] for f in os.listdir(CELLS) if f.endswith(".npz") and not f.startswith(("TreeModel", "Wire_", "Side_", "Near_")) and not f.endswith(".tmp.npz"))
-    for f in sorted(os.listdir(CELLS)):          # cells with sidewalks only still need a Ground_<cell>
-        if f.startswith("Side_") and f.endswith(".npz") and "Ground_" + f[5:-4] not in names:
-            names.append("Ground_" + f[5:-4])
-    for f in sorted(os.listdir(CELLS)):          # cells that only have wires/bikes get their own Detail_<cell>_NoCol
-        if f.startswith("Wire_") and f.endswith(".npz"):
-            nm = "Detail_" + f[5:-4] + "_NoCol"
-            if nm not in names:
-                names.append(nm)
+    names = TL.export_names(CELLS)                # shared with step_tiles (pipeline/tiles.py)
     for nm in names:
-        paths = [os.path.join(CELLS, nm + ".npz")]
-        if nm.startswith("Detail_"):
-            paths = [p for p in paths + [os.path.join(CELLS, "Wire_" + nm[7:-6] + ".npz")] if os.path.exists(p)]
-        elif nm.startswith("Ground_") and nm != "Ground_Base":
-            paths = [p for p in paths + [os.path.join(CELLS, "Side_" + nm[7:] + ".npz")] if os.path.exists(p)]
+        paths = TL.city_paths(CELLS, nm)
         ob = soup_to_object(nm, paths, M, ao_hm)
         if ob:
             sc.collection.objects.link(ob); objs.append(ob)
@@ -513,8 +509,155 @@ def step_preview():
     preview.main()
 
 
+TILES_REBUILD = False
+
+
+def _drop(objs):
+    for o in objs:
+        me = o.data
+        bpy.data.objects.remove(o)
+        bpy.data.meshes.remove(me)
+
+
+def _marker_ok(mk, fp, out):
+    return (not TILES_REBUILD) and os.path.exists(out) and os.path.exists(mk) and open(mk).read() == fp
+
+
+def _export_nodes(names, path, M, ao_hm=None, near=False):
+    """Build the named nodes (same soup_to_object path as the v1 export) and export them to one GLB (atomic). Draco/quantisation as in v1."""
+    objs = []
+    for nm in names:
+        ob = soup_to_object(nm, TL.city_paths(CELLS, nm) if not near else os.path.join(CELLS, nm + ".npz"), M, None if near else ao_hm)
+        if ob:
+            bpy.context.scene.collection.objects.link(ob); objs.append(ob)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    if objs:
+        if near:      # same settings as step_near: coarser Draco quantisation, no NORMAL (all faces flat)
+            export_glb(objs, path, quant=dict(position=14, normal=8, texcoord=12, color=8), export_normals=bool(os.environ.get("NEAR_NORMALS")))
+        else:
+            export_glb(objs, path)
+        import glb_patch
+        glb_patch.set_alpha_mask(path, "M_atlas")        # no-op when the file has no M_atlas
+    elif os.path.exists(path):
+        os.remove(path)
+    n = sum(len(o.data.polygons) for o in objs)
+    _drop(objs)
+    return n
+
+
+def step_tiles():
+    """D18 S1: per-cell npz -> web/assets/regions/<id>/ (tiles/<tx>_<tz>/{city,near}.glb, props.json, trees.json, tile.json; features/{water,landmarks}.glb; region.json)
+    + web/assets/materials.glb (textures once). Resumable: per-tile markers in data/work/<id>/tiles/<t>/{city,near}.done hold an input fingerprint;
+    unchanged tiles are skipped (`--force tiles` or any forced earlier step re-exports all). v1 files (city.glb ...) are not touched."""
+    global NO_TEX
+    import shutil, glb_patch
+    rid = TL.REGION_ID
+    names = TL.export_names(CELLS)
+    city_by_t, feat = TL.split_city(names)
+    near_by_t = TL.split_near(CELLS)
+    props_by_t = TL.split_props(CELLS)
+    trees_by_t, trees_info = TL.split_trees(os.path.join(ASSETS, "trees.json"))
+    tiles = sorted(set(city_by_t) | set(near_by_t) | set(props_by_t) | set(trees_by_t))
+    hm = os.path.join(WORK, "hmap.npz")
+    hm_fp = TL.fingerprint([hm]) if os.path.exists(hm) else "-"
+    osm = TL.osm_snapshot_id()
+    bver = bpy.app.version_string
+    log("tiles: %d tiles (%d with city, %d with near), features %s" % (len(tiles), len(city_by_t), len(near_by_t), feat))
+    # 1) props/trees json (pure Python, written only when changed) + decide which glb exports are stale
+    jobs, fps, gen = [], {}, {}
+    for t in tiles:
+        td, wd = TL.tile_dir(t, rid), TL.work_dir(t, rid)
+        os.makedirs(wd, exist_ok=True)
+        pb = TL.dump_json({"props": props_by_t.get(t, []), "info": TL.PROPS_INFO}) if t in props_by_t else None
+        tb = TL.dump_json({"trees": trees_by_t[t], "info": trees_info}) if t in trees_by_t else None
+        for fn, b in (("props.json", pb), ("trees.json", tb)):
+            if b is not None:
+                TL.write_atomic(os.path.join(td, fn), b)
+            elif os.path.exists(os.path.join(td, fn)):
+                os.remove(os.path.join(td, fn))
+        fc = TL.fingerprint([p for nm in city_by_t.get(t, []) for p in TL.city_paths(CELLS, nm)], "city|%s|%s|%s" % (TL.TILE_FORMAT, hm_fp, bver)) if t in city_by_t else ""
+        fn_ = TL.fingerprint([os.path.join(CELLS, nm + ".npz") for nm in near_by_t.get(t, [])], "near|%s|%s|%s" % (TL.TILE_FORMAT, bver, os.environ.get("NEAR_NORMALS", ""))) if t in near_by_t else ""
+        fps[t] = (fc, fn_)
+        import hashlib
+        gen[t] = hashlib.sha256(("|".join([TL.TILE_FORMAT, bver, fc, fn_, hashlib.sha256(pb or b"").hexdigest(), hashlib.sha256(tb or b"").hexdigest()])).encode()).hexdigest()[:8]
+        for kind, fp, fnm in (("city", fc, "city.glb"), ("near", fn_, "near.glb")):
+            have = os.path.join(td, fnm)
+            if not fp:
+                if os.path.exists(have):
+                    os.remove(have)
+                continue
+            if not _marker_ok(os.path.join(wd, kind + ".done"), fp, have):
+                jobs.append((kind, t, fp))
+    feat_fp = TL.fingerprint([os.path.join(CELLS, n + ".npz") for n in feat if os.path.exists(os.path.join(CELLS, n + ".npz"))], "feat|%s|%s|%s" % (TL.TILE_FORMAT, hm_fp, bver))
+    fdir = os.path.join(TL.region_dir(rid), "features")
+    fmk = os.path.join(WORK, rid, "features.done")
+    water = os.path.join(fdir, "water.glb")
+    feat_todo = not _marker_ok(fmk, feat_fp, water)
+    log("tiles: %d glb exports to do%s" % (len(jobs), ", features" if feat_todo else ""))
+    # 2) export with texture-less materials (names, factors, double-sided flags identical to v1)
+    if jobs or feat_todo:
+        NO_TEX = True
+        reset_scene()
+        M = build_materials()
+        NO_TEX = False
+        ao_hm = AO.load_hmap(hm)
+        t0 = time.time()
+        for k, (kind, t, fp) in enumerate(jobs):
+            td, wd = TL.tile_dir(t, rid), TL.work_dir(t, rid)
+            if kind == "city":
+                n = _export_nodes(city_by_t[t], os.path.join(td, "city.glb"), M, ao_hm)
+            else:
+                n = _export_nodes(near_by_t[t], os.path.join(td, "near.glb"), M, near=True)
+            TL.write_atomic(os.path.join(wd, kind + ".done"), fp.encode())         # marker last
+            log("tile", TL.tkey(t), kind, n, "tris  (%d/%d, %.0fs)" % (k + 1, len(jobs), time.time() - t0))
+        if feat_todo:
+            n = _export_nodes([f for f in feat if os.path.exists(os.path.join(CELLS, f + ".npz"))], water, M, ao_hm)
+            TL.write_atomic(fmk, feat_fp.encode()); log("features/water.glb", n, "tris")
+    lm = os.path.join(ASSETS, "landmarks.glb")
+    if os.path.exists(lm):
+        dst = os.path.join(fdir, "landmarks.glb")
+        if not os.path.exists(dst) or TL.sha256_file(dst) != TL.sha256_file(lm):
+            os.makedirs(fdir, exist_ok=True); shutil.copyfile(lm, dst + ".tmp"); os.replace(dst + ".tmp", dst)
+            log("features/landmarks.glb copied")
+    # 3) shared material/texture carrier (one tiny triangle per material used by any tile file)
+    used = set()
+    for t in tiles:
+        for fnm in ("city.glb", "near.glb"):
+            p = os.path.join(TL.tile_dir(t, rid), fnm)
+            if os.path.exists(p):
+                used.update(TL.glb_stats(p)["materials"])
+    if os.path.exists(water):
+        used.update(TL.glb_stats(water)["materials"])
+    texfiles = [os.path.join(TEX, f) for f in sorted(os.listdir(TEX)) if f.endswith((".jpg", ".png"))]
+    mat_fp = TL.fingerprint(texfiles, "mat|%s|%s|%s" % (TL.TILE_FORMAT, bver, ",".join(sorted(used))))
+    mpath, mmk = os.path.join(ASSETS, "materials.glb"), os.path.join(WORK, rid, "materials.done")
+    if not _marker_ok(mmk, mat_fp, mpath):
+        reset_scene()
+        M = build_materials()
+        objs = []
+        for key, mat in sorted(M.items()):
+            if mat.name in used:
+                me = bpy.data.meshes.new("Mat_" + mat.name[2:])
+                me.from_pydata([(0, 0, 0), (1, 0, 0), (0, 1, 0)], [], [(0, 1, 2)])
+                me.uv_layers.new(name="UVMap")
+                me.materials.append(mat)
+                ob = bpy.data.objects.new("Mat_" + mat.name[2:], me)
+                bpy.context.scene.collection.objects.link(ob); objs.append(ob)
+        export_glb(objs, mpath, draco=False)
+        glb_patch.set_alpha_mask(mpath, "M_atlas")
+        TL.write_atomic(mmk, mat_fp.encode()); log("materials.glb", len(objs), "materials", os.path.getsize(mpath), "bytes")
+    # 4) tile.json per tile, then region.json + manifest
+    for t in tiles:
+        cells = {"city": sorted({(int(m.group(2)), int(m.group(3))) for m in map(TL.CITY_RE.match, city_by_t.get(t, []))}),
+                 "near": sorted({(int(m.group(1)), int(m.group(2))) for m in map(TL.NEAR_RE.match, near_by_t.get(t, []))})}
+        cells = {k: [list(c) for c in v] for k, v in cells.items()}
+        TL.write_tile_json(t, gen[t], osm, cells, rid)
+    import write_manifest
+    write_manifest.main()
+
+
 STEPS = [("tex", step_tex), ("ptex", step_ptex), ("prep", step_prep), ("base", step_base), ("cells", step_cells), ("wires", step_wires),
-         ("trees", step_trees), ("export", step_export), ("near", step_near), ("props", step_props)]
+         ("trees", step_trees), ("export", step_export), ("near", step_near), ("props", step_props), ("tiles", step_tiles)]
 
 
 def main():
@@ -529,7 +672,7 @@ def main():
     for name, fn in STEPS:
         if name not in want:
             continue
-        if os.path.exists(marker(name)) and name not in force and name != "export":
+        if os.path.exists(marker(name)) and name not in force and name not in ("export", "tiles"):
             log("skip", name, "(done)"); continue
         if name in force:
             order = [n for n, _ in STEPS]
@@ -546,6 +689,9 @@ def main():
                 for f in os.listdir(CELLS):
                     if f.startswith("TreeModel_"):
                         os.remove(os.path.join(CELLS, f))
+        if name == "tiles":
+            global TILES_REBUILD
+            TILES_REBUILD = "tiles" in force      # tiles are re-exported only when their inputs changed, unless forced
         log("== step", name); t = time.time()
         fn()
         log("step", name, "done in %.0fs" % (time.time() - t))

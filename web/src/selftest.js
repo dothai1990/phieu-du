@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { CFG } from './config.js';
 import { scanFlat, underName, nodePos } from './probe.js';
+import { streamPrepare, streamChecks } from './streamtest.js';
 
 const DT = 1 / 60;
 
@@ -35,6 +36,7 @@ export async function runSelfTest(app) {
   const notFound = (name, what) => check(name, false, `no ${what} found`);
 
   try {
+    if (app.stream) await streamPrepare(app); // D18: load collision around the spawn so the checks below see a v1-like world
     check('character', !player.pigeon.isPlaceholder && ['Idle', 'Walk', 'Flap', 'Glide', 'Land'].every((k) => player.pigeon.actions[k]) && player.charId === (new URLSearchParams(location.search).get('char') || player.charId),
       `${player.charId} (${P.name}): model + 5 clips${player.pigeon.isPlaceholder ? ' MISSING (stand-in)' : ''}`);
     check('scene', world.items.length > 0, `${world.items.length} meshes, ${Math.round(world.stats.triangles)} triangles`);
@@ -328,6 +330,7 @@ export async function runSelfTest(app) {
       }
     }
     player.spawn(CFG.spawn);
+    if (app.stream) await streamChecks(app, check); // D18: tile load / unload / teleport checks
   } catch (e) {
     check('exception', false, e?.stack || e);
   }

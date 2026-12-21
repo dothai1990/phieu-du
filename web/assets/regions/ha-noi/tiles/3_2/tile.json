@@ -1,0 +1,70 @@
+{
+ "t": [
+  3,
+  2
+ ],
+ "rect": [
+  600,
+  400,
+  800,
+  600
+ ],
+ "aabb": [
+  593.03,
+  -9.0,
+  439.58,
+  673.12,
+  20.99,
+  602.03
+ ],
+ "gen": "6e7aa278",
+ "osm": "0e3032c1",
+ "files": {
+  "city": {
+   "file": "tiles/3_2/city.glb",
+   "bytes": 33316,
+   "sha256": "488c17e8dd9cbbd151355590afb893657a9e9962928620aa6488fea1e535ed4f",
+   "tris": 1248,
+   "gpu": 142864,
+   "nodes": 4
+  },
+  "near": {
+   "file": "tiles/3_2/near.glb",
+   "bytes": 79488,
+   "sha256": "679f3d09bc7036bca1c9e11e53beb9d4d3ac4281af4e1411fbf58a96791e33d7",
+   "tris": 6960,
+   "gpu": 429392,
+   "nodes": 2
+  },
+  "props": {
+   "file": "tiles/3_2/props.json",
+   "bytes": 2707,
+   "sha256": "931b06fe017603f67acd37b56c25e78f80add3fe00057b65d346eb79173226e3",
+   "n": 39
+  }
+ },
+ "version": 2,
+ "region": "ha-noi",
+ "cells": {
+  "city": [
+   [
+    6,
+    4
+   ],
+   [
+    6,
+    5
+   ]
+  ],
+  "near": [
+   [
+    6,
+    4
+   ],
+   [
+    6,
+    5
+   ]
+  ]
+ }
+}

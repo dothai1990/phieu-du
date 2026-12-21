@@ -1,5 +1,5 @@
 {
- "version": 1,
+ "version": 2,
  "built": "2026-12-18",
  "coordinates": {
   "origin": {
@@ -228,5 +228,156 @@
   "Ảnh tham chiếu cây: Wikimedia Commons (xem data/raw/trees/refs/refs.json)",
   "Chữ trên biển hiệu: font Inter (SIL OFL 1.1), đã vẽ sẵn vào texture",
   "Ảnh cửa và mặt tiền (Wikimedia Commons, bản phái sinh CC BY-SA 4.0): Richard Mortel from Riyadh, Saudi Arabia (CC BY 2.0); The Hanoian (CC BY-SA 4.0); I Love Triệu Đà (CC BY-SA 4.0); Phương Huy (CC BY-SA 4.0); Ji-Elle (CC BY-SA 4.0);  This Photo was taken by Supanut Arunoprayote. Feel free to use any of my images, but please mention me as the author and may send me a message. (สามารถใช้ภาพได (CC BY 4.0). Chi tiết từng ảnh: web/assets/facade_atlas/meta.json"
- ]
+ ],
+ "shared": {
+  "treeModels": {
+   "file": "trees_models.glb",
+   "bytes": 8602364,
+   "desc": "thư viện cây theo loài (nodes <loài>_v<k>; texture/lib.json ở trees/)"
+  },
+  "props": {
+   "file": "props.glb",
+   "bytes": 33800,
+   "desc": "đồ trên mái: node Prop_<loại> (tank, solar, antenna, dish, tarp, plant, laundry, ac, box; tank2/tarp2 = biến thể màu)"
+  },
+  "facadeAtlas": {
+   "file": "facade_atlas/meta.json",
+   "bytes": 37323,
+   "files": {
+    "albedo": {
+     "file": "facade_atlas/albedo.jpg",
+     "bytes": 4536561
+    },
+    "albedo2k": {
+     "file": "facade_atlas/albedo_2k.jpg",
+     "bytes": 1055887
+    },
+    "albedoDelit": {
+     "file": "facade_atlas/albedo_delit.jpg",
+     "bytes": 5026868
+    },
+    "albedoDelit2k": {
+     "file": "facade_atlas/albedo_delit_2k.jpg",
+     "bytes": 1148377
+    },
+    "normal": {
+     "file": "facade_atlas/normal.jpg",
+     "bytes": 467595
+    },
+    "meta": {
+     "file": "facade_atlas/meta.json",
+     "bytes": 37323
+    }
+   },
+   "desc": "ảnh cửa/mặt tiền thật cắt từ Wikimedia Commons: albedo 4096 + 2K (ô cắt SÁT lỗ cửa) + albedo_delit 4096 + 2K (đã khử bóng nắng, dùng cho cửa 3D), normal 2048, meta.json (ô: id, type, u0 v0 u1 v1 gốc trên-trái, aspect, glass_rect; swatches: id, kind paint/louvre/iron/plaster/interior, u0 v0 u1 v1, m = số mét phủ bởi cả mảnh). Vật liệu M_facadeAtlas trong near_detail.glb (cửa 3D thật: khung, nan chớp, song sắt, kính) dùng ảnh này - uv lấy thẳng, gốc trên-trái"
+  },
+  "materials": {
+   "file": "materials.glb",
+   "bytes": 3274900,
+   "sha256": "233ff51f25275ad27f8576fffe10f911b0d80af55a01fbcb296fd385088061da",
+   "materials": [
+    "M_asphalt",
+    "M_atlas",
+    "M_bfacade",
+    "M_broof",
+    "M_cloth",
+    "M_facadeAtlas",
+    "M_glass",
+    "M_grass",
+    "M_iron",
+    "M_paint",
+    "M_pavement",
+    "M_roof_tin.001",
+    "M_roofcl",
+    "M_stone",
+    "M_wallbay",
+    "M_wallwin_a",
+    "M_wallwin_b",
+    "M_water"
+   ],
+   "nodes": [
+    "Mat_asphalt",
+    "Mat_atlas",
+    "Mat_bfacade",
+    "Mat_broof",
+    "Mat_cloth",
+    "Mat_facadeAtlas",
+    "Mat_glass",
+    "Mat_grass",
+    "Mat_iron",
+    "Mat_paint",
+    "Mat_pavement",
+    "Mat_roof_tin.001",
+    "Mat_roofcl",
+    "Mat_stone",
+    "Mat_wallbay",
+    "Mat_wallwin_a",
+    "Mat_wallwin_b",
+    "Mat_water"
+   ],
+   "desc": "textures + material list shared by all tile glb (tile glb carry no images): node Mat_<material name> per material"
+  },
+  "env": {
+   "dir": "env/",
+   "files": {
+    "DaySkyHDRI063B_2K.exr": 4109885,
+    "DaySkyHDRI063B_4K.exr": 14720660
+   }
+  },
+  "ground": {
+   "dir": "ground/",
+   "files": {
+    "dirt.jpg": 556335,
+    "grass_a.jpg": 426552,
+    "grass_a_nor.jpg": 505894,
+    "grass_b.jpg": 319720,
+    "grass_dry.jpg": 319785,
+    "ground.json": 379
+   }
+  },
+  "groundHi": {
+   "dir": "ground_hi/",
+   "files": {
+    "dirt.jpg": 2393293,
+    "grass_a.jpg": 1587639,
+    "grass_a_nor.jpg": 2381361,
+    "grass_b.jpg": 1275469,
+    "grass_dry.jpg": 1221117
+   }
+  }
+ },
+ "characters": {
+  "chimlac": {
+   "file": "characters/chimlac.glb",
+   "bytes": 425260,
+   "name": "Chim Lạc"
+  },
+  "hac": {
+   "file": "characters/hac.glb",
+   "bytes": 355360,
+   "name": "Hạc"
+  },
+  "co": {
+   "file": "characters/co.glb",
+   "bytes": 363512,
+   "name": "Cò trắng"
+  },
+  "bocau": {
+   "file": "pigeon.glb",
+   "bytes": 982780,
+   "name": "Bồ câu"
+  }
+ },
+ "regions": [
+  {
+   "id": "ha-noi",
+   "name": "Hà Nội · Hồ Gươm",
+   "file": "regions/ha-noi/region.json",
+   "bytes": 70688,
+   "thumb": null,
+   "tiles": 72,
+   "regionBytes": 53726117
+  }
+ ],
+ "defaultRegion": "ha-noi"
 }

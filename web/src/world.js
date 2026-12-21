@@ -25,7 +25,8 @@ const SPREAD = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]];
 
 export class World {
   constructor() {
-    this.items = []; // { mesh, box, inv, scale }
+    this.items = []; // { mesh, box, inv, scale, tileKey, tris }
+    this.tiles = new Map(); // D18: tileKey -> Set of items (addTile / removeTile)
     this.meshes = []; // collidable meshes (for Raycaster)
     this.grid = new Map(); // broad phase for raycast: 64 m xz cells -> items whose world box overlaps (Raycaster alone inverts 1700 matrices per ray)
     this._cand = [];
@@ -83,30 +84,71 @@ export class World {
     return list;
   }
 
-  // Build BVHs in small chunks so the loading bar can move.
-  async register(list, onProgress) {
-    let i = 0;
-    for (const mesh of list) {
-      const g = mesh.geometry;
-      if (!g.boundsTree) g.computeBoundsTree({ strategy: SAH, maxLeafSize: 12 });
-      g.computeBoundingBox();
-      mesh.updateMatrixWorld(true);
-      const box = g.boundingBox.clone().applyMatrix4(mesh.matrixWorld);
-      const inv = mesh.matrixWorld.clone().invert();
-      const scale = Math.cbrt(Math.abs(mesh.matrixWorld.determinant())) || 1;
-      const item = { mesh, box, inv, scale };
-      this.items.push(item);
+  // Register one collidable mesh: BVH + world box + 64 m grid cells. `tileKey` (D18) tags the item so removeTile can drop it again.
+  addMesh(mesh, tileKey = null) {
+    const g = mesh.geometry;
+    if (!g.boundsTree) g.computeBoundsTree({ strategy: SAH, maxLeafSize: 12 });
+    g.computeBoundingBox();
+    mesh.updateMatrixWorld(true);
+    const box = g.boundingBox.clone().applyMatrix4(mesh.matrixWorld);
+    const inv = mesh.matrixWorld.clone().invert();
+    const scale = Math.cbrt(Math.abs(mesh.matrixWorld.determinant())) || 1;
+    const tris = (g.index ? g.index.count : g.attributes.position.count) / 3;
+    const item = { mesh, box, inv, scale, tileKey, tris };
+    this.items.push(item);
+    for (let cx = Math.floor(box.min.x / CELL); cx <= Math.floor(box.max.x / CELL); cx++) {
+      for (let cz = Math.floor(box.min.z / CELL); cz <= Math.floor(box.max.z / CELL); cz++) {
+        const k = cx * 65536 + cz;
+        let l = this.grid.get(k);
+        if (!l) this.grid.set(k, l = []);
+        l.push(item);
+      }
+    }
+    this.meshes.push(mesh);
+    this.stats.triangles += tris;
+    if (tileKey != null) {
+      let set = this.tiles.get(tileKey);
+      if (!set) this.tiles.set(tileKey, set = new Set());
+      set.add(item);
+    }
+    return item;
+  }
+
+  // D18: collision of one tile = its meshes. addTile builds every BVH at once; stream.js calls addMesh one mesh per step instead (time budget).
+  addTile(key, meshes) { for (const m of meshes) this.addMesh(m, key); return this.tiles.get(key)?.size || 0; }
+  hasTile(key) { return this.tiles.has(key); }
+
+  // Drop a tile's collision: items leave the list, the 64 m grid and the BVH is freed (geometries are disposed by the caller).
+  removeTile(key) {
+    const set = this.tiles.get(key);
+    if (!set) return 0;
+    this.tiles.delete(key);
+    for (const it of set) {
+      const box = it.box;
       for (let cx = Math.floor(box.min.x / CELL); cx <= Math.floor(box.max.x / CELL); cx++) {
         for (let cz = Math.floor(box.min.z / CELL); cz <= Math.floor(box.max.z / CELL); cz++) {
-          const k = cx * 65536 + cz;
-          let l = this.grid.get(k);
-          if (!l) this.grid.set(k, l = []);
-          l.push(item);
+          const k = cx * 65536 + cz, l = this.grid.get(k);
+          if (!l) continue;
+          const i = l.indexOf(it);
+          if (i >= 0) l.splice(i, 1);
+          if (!l.length) this.grid.delete(k);
         }
       }
-      this.meshes.push(mesh);
-      const idx = g.index ? g.index.count : g.attributes.position.count;
-      this.stats.triangles += idx / 3;
+      it.mesh.geometry.disposeBoundsTree?.();
+      this.stats.triangles -= it.tris;
+    }
+    this.items = this.items.filter((it) => !set.has(it));
+    const gone = new Set(); for (const it of set) gone.add(it.mesh);
+    this.meshes = this.meshes.filter((m) => !gone.has(m));
+    this._cand.length = 0;
+    return set.size;
+  }
+
+  // Build BVHs in small chunks so the loading bar can move.
+  async register(list, onProgress, tileKey = null) {
+    let i = 0;
+    for (const mesh of list) {
+      this.addMesh(mesh, tileKey);
       if (++i % 4 === 0) {
         onProgress?.(i / list.length);
         await new Promise((r) => setTimeout(r, 0));

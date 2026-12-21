@@ -1,0 +1,1 @@
+{"props":[{"t":"antenna","x":193.81,"y":7.2,"z":100.21,"ry":6.267,"s":0.96},{"t":"dish","x":196.49,"y":7.2,"z":82.72,"ry":4.594,"s":0.97}],"info":"x,z scene metres (+X east, -Z north), y = roof top, ry rotation about +Y (rad), s scale; t = node Prop_<t> in props.glb (shared). Tile = tile of the lot's cell"}

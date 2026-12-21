@@ -15,7 +15,9 @@ import { scanFlat, nodePos, pickStreet, underName } from './probe.js';
 import { buildTrees, buildTreesFromModels } from './trees.js';
 import { GrassSystem } from './grass.js';
 import { loadGroundTextures, patchGroundMaterial, isGrassMaterial, buildWetField } from './groundmat.js';
-import { loadAssets, prepareStatic, mergeTiles, extractWater, attributionList } from './assets.js';
+import { loadAssets, prepareStatic, mergeTiles, extractWater, attributionList, fetchManifest, loadRegion, loadRegionFeatures, createGltfLoader } from './assets.js';
+import { TileStream } from './stream.js';
+import { MaterialStore } from './materials.js';
 import { patchBuildingMaterials, patchRoads, setupAO, setNearDetail, setRoofProps, aoUniform } from './buildingmat.js';
 import { NearDetail } from './neardetail.js';
 import { initFacadeAtlas, useAtlasOnNear } from './facadeatlas.js';
@@ -57,7 +59,7 @@ const world = new World();
 const input = new Input(canvas);
 const pigeon = new Pigeon();
 let characters = null, charId = null, charBusy = false;
-let player = null, lake = null, grass = null, near = null, roofProps = null, atlas = null;
+let player = null, lake = null, grass = null, near = null, roofProps = null, atlas = null, stream = null;
 let state = 'loading'; // loading | menu | play | pause
 let frozenCam = false;
 app.world = world; app.input = input;
@@ -67,7 +69,14 @@ async function init() {
   // HDRI sky light loads alongside the assets; if it fails the procedural sky stays
   const envJob = stage.loadEnvironment(new URL('../assets/' + CFG.hdri, import.meta.url).href)
     .catch((e) => console.warn('hdri not loaded, using procedural sky:', e?.message || e));
-  const assets = await loadAssets(stage.renderer, (p) => ui.setProgress(p * 0.7));
+  // D18 (?stream=1): the city comes as 200 m tiles from regions/<id>/region.json (stream.js); water + landmarks from the region features. Without a region: v1 path.
+  let regionInfo = null;
+  if (params.get('stream') === '1') {
+    regionInfo = await loadRegion(await fetchManifest(), params);
+    if (!regionInfo) console.warn('stream=1 but no region.json found: using the v1 city');
+  }
+  const assets = await loadAssets(stage.renderer, (p) => ui.setProgress(p * 0.7),
+    regionInfo ? { skip: ['city', 'colliders', ...(regionInfo.region.features?.landmarks ? ['landmarks'] : [])] } : {});
   await envJob;
   const groundOk = params.get('ground') === '0' ? false : await loadGroundTextures(new URL('../assets/', import.meta.url).href);
   app.assets = assets;
@@ -78,7 +87,18 @@ async function init() {
   let treeList = assets.trees;
   const scenery = new THREE.Group();
   scenery.name = 'Scenery';
-  if (assets.city) {
+  let feats = null;
+  if (regionInfo) {
+    feats = await loadRegionFeatures(regionInfo, stage.renderer);
+    if (feats.water) { // Water_* (lake shape), Embankment_*, temporary Ground_Base: drawn + collided like v1 city meshes
+      const ws = feats.water.scene;
+      waterInfo = extractWater(ws);
+      prepareStatic(ws);
+      scenery.add(ws);
+    }
+    atlas = await initFacadeAtlas(stage, new URL('../assets/', import.meta.url).href, assets.manifest);
+    app.tiles = [];
+  } else if (assets.city) {
     const city = assets.city.scene;
     waterInfo = extractWater(city);
     prepareStatic(city);
@@ -93,7 +113,7 @@ async function init() {
     if (!treeList) treeList = ph.trees;
   }
   let landmarks = null;
-  if (assets.landmarks) { landmarks = assets.landmarks.scene; prepareStatic(landmarks, { castAll: true }); scenery.add(landmarks); }
+  if (feats?.landmarks || assets.landmarks) { landmarks = (feats?.landmarks || assets.landmarks).scene; prepareStatic(landmarks, { castAll: true }); scenery.add(landmarks); }
   let treeGroup = null;
   if (treeList?.length && params.get('trees') !== '0') { // trees=0: A/B for perf
     const models = assets.treeModels ? buildTreesFromModels(treeList, assets.treeModels, { renderer: stage.renderer }) : null;
@@ -102,6 +122,22 @@ async function init() {
     scenery.add(models || buildTrees(treeList));
   }
   stage.scene.add(scenery);
+  let tileRoot = null, store = null;
+  if (regionInfo) {
+    tileRoot = new THREE.Group(); tileRoot.name = 'Tiles';
+    stage.scene.add(tileRoot);
+    store = new MaterialStore({ stage, ground: !!groundOk });
+    { // textures + full materials of every tile glb live once in materials.glb (tile files carry no images)
+      const L = createGltfLoader(stage.renderer);
+      try { await store.loadLibrary(new URL('../assets/' + (assets.manifest?.shared?.materials?.file || 'materials.glb'), import.meta.url).href, L.loader); }
+      catch (e) { console.warn('materials.glb not loaded (tile materials stay untextured):', e?.message || e); }
+      L.dispose();
+    }
+    if (feats?.water) store.adopt(feats.water.scene); // Embankment / Ground_Base: shared (textured, patched) materials
+    stream = new TileStream({ renderer: stage.renderer, parent: tileRoot, world, store, regionInfo, quality });
+    app.stream = stream; app.store = store; app.region = regionInfo.region;
+    stage.onQuality((q) => stream.setQuality(q));
+  }
 
   // --- lake
   if (waterInfo) {
@@ -142,6 +178,27 @@ async function init() {
   }
   await world.register(list, (p) => ui.setProgress(0.72 + p * 0.25));
 
+  // --- D18: tiles around the spawn (city + collision) before anything else looks at the ground
+  if (stream) {
+    const small = (o) => { o.geometry.computeBoundingSphere(); return o.geometry.boundingSphere.radius <= 4; };
+    stream.onAttach = (tl) => { // lake mirror: skip ground tiles, tiles far from the lake and fine detail (same rules as the v1 city)
+      if (!lake) return;
+      for (const m of tl.draw) {
+        const s = m.geometry.boundingSphere;
+        if (m.name.startsWith('GroundTile') || (s && Math.hypot(s.center.x, s.center.z) - s.radius > 450)) lake.reflectionHide.push(m);
+      }
+      for (const o of tl.other) if (isNoCol(o) || small(o)) lake.reflectionHide.push(o);
+    };
+    stream.onDetach = (tl) => {
+      if (!lake) return;
+      const dead = new Set([...tl.draw, ...tl.other]), r = lake.reflectionHide;
+      for (let i = r.length - 1; i >= 0; i--) if (dead.has(r[i])) r.splice(i, 1);
+    };
+    const sp = spawnXZ();
+    ui.setProgress(0.8, 'Đang tải khu phố');
+    await stream.prime(sp.x, sp.z, CFG.stream.spawnR, stage.camera, (p) => ui.setProgress(0.8 + p * 0.15, 'Đang tải khu phố'));
+  }
+
   // --- grass: ground shader on every grass material + instanced blades on the grass surfaces
   grass = new GrassSystem(stage);
   if (groundOk) {
@@ -150,11 +207,14 @@ async function init() {
       for (const mt of Array.isArray(o.material) ? o.material : [o.material]) if (isGrassMaterial(mt)) patchGroundMaterial(mt);
     });
     const blades = [], cover = [];
-    scenery.traverse((o) => {
+    const gather = (o) => {
       if (!o.isMesh || o.isInstancedMesh || o.userData.renderOnly || !o.geometry?.attributes?.position || isNoCol(o) || /^(Tree|water|Lake)/i.test(o.name)) return;
       if (isGrassMaterial(o.material)) blades.push({ mesh: o, islet: /^(ThapRua|DenNgocSon)_/.test(o.name) });
       else cover.push(o);
-    });
+    };
+    scenery.traverse(gather);
+    // W1a TEMPORARY: grass blades only on the tiles loaded at start (grass per tile = W1b)
+    if (stream) for (const tl of stream.tiles.values()) if (tl.root) tl.root.traverse(gather);
     grass.setSurfaces(blades, cover);
     grass.enabled = params.get('grass') !== '0';
     stage.onQuality((q) => grass.setQuality(q));
@@ -208,6 +268,11 @@ async function init() {
   };
   { // D27 flight boundary: manifest bbox inset, else the loaded city bounds
     let b = boundsFromManifest(assets.manifest);
+    if (!b && regionInfo) { // region.json bbox (lat/lon) else the union of the tile rects, inset
+      const rg = regionInfo.region;
+      b = rg.bbox ? boundsFromManifest({ bbox: rg.bbox, coordinates: { origin: rg.origin } }) : null;
+      if (!b) { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const t of stream.tiles.values()) { x0 = Math.min(x0, t.rect[0]); z0 = Math.min(z0, t.rect[1]); x1 = Math.max(x1, t.rect[2]); z1 = Math.max(z1, t.rect[3]); } const i = CFG.bounds.inset; b = { x0: x0 + i, x1: x1 - i, z0: z0 + i, z1: z1 - i }; }
+    }
     if (!b) { const bb = new THREE.Box3().setFromObject(scenery), i = CFG.bounds.inset; if (!bb.isEmpty()) b = { x0: bb.min.x + i, x1: bb.max.x - i, z0: bb.min.z + i, z1: bb.max.z - i }; }
     player.setBounds(b);
   }
@@ -217,24 +282,27 @@ async function init() {
 
   const credits = attributionList(assets.manifest);
   const base = credits.length ? credits : DEFAULT_ATTRIBUTION;
+  for (const t of regionInfo?.region.attribution || []) if (typeof t === 'string' && !base.includes(t)) base.push(t);
   if (!base.some((t) => /openstreetmap/i.test(t))) base.unshift(DEFAULT_ATTRIBUTION[0]);
   if (atlas?.credits?.length && !base.some((t) => /cửa|atlas|facade/i.test(t))) base.push(...atlas.credits);
   ui.setCredits(base);
 
   placePlayer();
-  if (params.get('warm') !== '0') await warmUp(scenery, treeGroup);
+  if (store) store.addPrimers(tileRoot); // one hidden mesh per shared tile material: every shader exists before a tile streams in
+  if (params.get('warm') !== '0') await warmUp(scenery, treeGroup, tileRoot);
+  if (store) { store.hidePrimers(); store.freeze(); }
   ui.setProgress(1);
   return assets;
 }
 
 // Before the menu: compile every program and draw the whole scene once with culling off (plus the grass around the spawn),
 // so first-use uploads of geometry/textures/programs do not land as 100-300 ms stalls during play.
-async function warmUp(scenery, treeGroup) {
+async function warmUp(scenery, treeGroup, extra = null) {
   const r = stage.renderer, cam = stage.camera;
   ui.setProgress(0.97, 'Đang chuẩn bị cảnh');
   await new Promise((res) => setTimeout(res, 30)); // let the bar paint
   const off = [];
-  scenery.traverse((o) => { if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; off.push(o); } });
+  for (const root of extra ? [scenery, extra] : [scenery]) root.traverse((o) => { if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; off.push(o); } });
   const wt = treeGroup?.userData.warm;
   near?.warm(true); roofProps?.warm(true);
   try {
@@ -262,6 +330,20 @@ function isNoCol(m) {
 function groundAt(x, z) {
   const g = world.groundBelow(x, 400, z, 0, 800);
   return g && !g.water ? g.y : 0;
+}
+
+// Where placePlayer() will put the bird, without needing any ground yet (stream.prime loads the tiles around it first).
+function spawnXZ() {
+  const p = (k, d) => (params.has(k) ? parseFloat(params.get(k)) : d);
+  const cam = params.get('cam'), sp = CFG.spawn;
+  if (cam === 'landed') return { x: p('x', 108), z: p('z', 120) };
+  if (cam === 'fly') return { x: p('x', -122), z: p('z', 40) };
+  if (cam === 'thaprua' || cam === 'thehuc') {
+    const c = nodePos(stage.scene, cam === 'thaprua' ? 'ThapRua' : 'CauTheHuc');
+    if (c) return { x: c.x, z: c.z };
+  }
+  if (cam === 'street') return { x: -122, z: 40 };
+  return { x: p('x', sp.x), z: p('z', sp.z) };
 }
 
 function placePlayer() {
@@ -377,8 +459,11 @@ function tick(now) {
   if (!player) { return; }
   if (state === 'play' && raw < 2000) stage.adaptDpr(raw, now);
   const c0 = performance.now();
+  // D18: never let the bird run on ground that is not there yet: hold it (hover, frozen) until the tile below has its collision
+  const held = !!stream && state === 'play' && !stream.isReady(player.pos.x, player.pos.z);
+  app.streamHeld = held;
   if (state === 'play' && !frozenCam) {
-    player.update(dt);
+    if (!held) { player.update(dt); }
     player.updateCamera(dt);
     stage.updateShadow(player.pos, player.pos.y);
     ui.setAlt(player.altitude);
@@ -388,6 +473,7 @@ function tick(now) {
     pigeon.root.visible = false;
   }
   lake?.update(dt);
+  stream?.update(stage.camera, player.pos, dt);
   const c1 = performance.now();
   grass?.update(stage.camera, dt);
   near?.update(stage.camera); roofProps?.update(stage.camera);

@@ -2,7 +2,7 @@
 pigeon.glb appear: they are listed only if the files exist."""
 import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import geo
+import geo, tiles as TL
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ASSETS = os.path.join(ROOT, "web", "assets")
@@ -14,6 +14,39 @@ FILES = [("city", "city.glb", "nền, đường, vỉa hè, nước hồ (Water)
          ("roofProps", "roofprops.json", "vị trí đồ trên mái: {props:[{t,x,y,z,ry,s}]} tọa độ cảnh")]
 ATLAS = [("albedo", "albedo.jpg"), ("albedo2k", "albedo_2k.jpg"), ("albedoDelit", "albedo_delit.jpg"), ("albedoDelit2k", "albedo_delit_2k.jpg"), ("normal", "normal.jpg"), ("meta", "meta.json")]   # web/assets/facade_atlas/ (real door/window photos)
 ATTR = ["© OpenStreetMap contributors (ODbL)", "Textures: ambientCG (CC0)", "Esri World Imagery (không dùng trong v1)" if False else None]
+
+
+def listing(sub):
+    d = os.path.join(ASSETS, sub)
+    return {"dir": sub + "/", "files": {f: os.path.getsize(os.path.join(d, f)) for f in sorted(os.listdir(d)) if os.path.isfile(os.path.join(d, f))}} if os.path.isdir(d) else None
+
+
+def v2(m, files, cl):
+    """D18 manifest v2 (docs/D18_PLAN.md 1.3) ON TOP of the v1 keys (`files`, `bbox`, `coordinates`, `cell`, `totalBytes` stay: the v1 game and install.py read them).
+    Builds regions/<id>/region.json from the tile.json files first. Contract: pipeline/README.md 'Hợp đồng D18 tile'."""
+    regions = []
+    rdir = os.path.join(ASSETS, "regions")
+    for rid in sorted(os.listdir(rdir)) if os.path.isdir(rdir) else []:
+        if not os.path.isdir(os.path.join(rdir, rid, "tiles")):
+            continue
+        reg = TL.build_region(rid, attribution=m["attribution"])
+        rp = os.path.join(rdir, rid, "region.json")
+        regions.append({"id": rid, "name": reg["name"], "file": "regions/%s/region.json" % rid, "bytes": os.path.getsize(rp),
+                        "thumb": ("regions/%s/thumb.jpg" % rid) if os.path.exists(os.path.join(rdir, rid, "thumb.jpg")) else None,
+                        "tiles": len(reg["tiles"]), "regionBytes": reg["totalBytes"]})
+    shared = {k: files.get(k) for k in ("treeModels", "props", "facadeAtlas")}
+    mp = os.path.join(ASSETS, "materials.glb")
+    if os.path.exists(mp):
+        st = TL.glb_stats(mp)
+        shared["materials"] = TL.file_row(mp, "materials.glb", materials=sorted(st["materials"]), nodes=sorted(st["nodes"]),
+                                           desc="textures + material list shared by all tile glb (tile glb carry no images): node Mat_<material name> per material")
+    for key, sub in (("env", "env"), ("ground", "ground"), ("groundHi", "ground_hi")):
+        shared[key] = listing(sub)
+    m["version"] = 2
+    m["shared"] = shared
+    m["characters"] = cl
+    m["regions"] = regions
+    m["defaultRegion"] = regions[0]["id"] if regions else None
 
 
 def main():
@@ -61,6 +94,7 @@ def main():
             if k not in seen:
                 seen.add(k); parts.append("%s (%s)" % k)
         m["attribution"].append("Ảnh cửa và mặt tiền (Wikimedia Commons, bản phái sinh CC BY-SA 4.0): " + "; ".join(parts) + ". Chi tiết từng ảnh: web/assets/facade_atlas/meta.json")
+    v2(m, files, cl)
     tmp = os.path.join(ASSETS, "manifest.json.tmp")
     json.dump(m, open(tmp, "w", encoding="utf8", newline="\n"), ensure_ascii=False, indent=1)  # LF like the repo
     os.replace(tmp, os.path.join(ASSETS, "manifest.json"))

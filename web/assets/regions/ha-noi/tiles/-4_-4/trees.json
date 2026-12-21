@@ -1,0 +1,1 @@
+{"trees":[{"x":-706.21,"y":0.0,"z":-610.86,"h":7.3,"r":3.2,"s":"bang","v":1,"yaw":2.765}],"info":"x,z scene metres (+X east, -Z north), y ground, h height m, r crown radius m, s species id, v variant index of that species, yaw rad (rotation about +Y; lean toward water already applied) in trees_models.glb nodes <s>_v<v>; scale = h / variant H (assets/trees/lib.json)"}

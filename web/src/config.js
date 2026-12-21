@@ -66,6 +66,14 @@ export const CFG = {
   mouseSens: 0.0022,
   // Where the bird starts: south end of the lake, looking north.
   spawn: { x: 0, y: 28, z: 330, yaw: 0 },
+  // D18 tile streaming (?stream=1, stream.js). range = tile visible distance (m, to the tile box) by quality; unloaded beyond range x hysteresis after unloadDelay s;
+  // concurrent = parallel tile fetches; attachMs / bvhMs = per-frame time budget for merging a tile / building collision BVHs; collideR (+collideHyst) = tiles within it
+  // around the BIRD carry collision; budgetMB = estimated GPU bytes of tiles kept (region.json `gpu`); lookAhead (s) x velocity = point loaded toward; viewBias = priority gain
+  // for tiles in the view direction; spawnR = tiles loaded before the menu; planMs = how often priorities are recomputed.
+  stream: {
+    range: { low: 700, high: 1000, max: 1400 }, hysteresis: 1.25, unloadDelay: 4, concurrent: 3, attachMs: 4, bvhMs: 3,
+    collideR: 250, collideHyst: 60, budgetMB: { low: 400, high: 600, max: 900 }, lookAhead: 3, viewBias: 0.35, spawnR: 300, planMs: 120,
+  },
   quality: {
     low: { pixelRatio: 1, shadowSize: 1024, reflection: false, waterRes: 256, ao: { on: true, scale: 0.5, samples: 8 }, bloom: false, aa: 'fxaa', grain: 0.02 },
     high: { pixelRatio: 1.25, shadowSize: 2048, reflection: true, waterRes: 512, ao: { on: true, scale: 0.6, samples: 8 }, bloom: true, aa: 'smaa', grain: 0.032 },
