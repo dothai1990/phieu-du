@@ -9,10 +9,26 @@ import math, random
 import numpy as np
 import osmdata as O
 import citygen as C
+import styles
 
 T_TUBE, T_OLD, T_FR, T_MOD, T_TT = 0, 1, 2, 3, 4
 STYLE_UTIL = 5  # rooftop rooms, plain walls
-GHT = {0: 3.9, 1: 3.2, 2: 4.5, 3: 4.4, 4: 3.4}   # ground-floor height the facade shader assumes per style
+
+
+# ---- region style (D18 P3b): look tables live in pipeline/styles/<name>.py; use_style() rebinds them (default hanoi = the v1 constants)
+ST = None
+GHT = FRENCH_STREETS = WALL_PAL = TON_COLS = TILE_COLS = FLAT_COLS = FLOORS = MOD_BIG = MOD_SMALL = None
+
+
+def use_style(name):
+    global ST, GHT, FRENCH_STREETS, WALL_PAL, TON_COLS, TILE_COLS, FLAT_COLS, FLOORS, MOD_BIG, MOD_SMALL
+    ST = styles.load(name)
+    GHT, FRENCH_STREETS, WALL_PAL = ST.GHT, ST.FRENCH_STREETS, ST.WALL_PAL
+    TON_COLS, TILE_COLS, FLAT_COLS = ST.TON_COLS, ST.TILE_COLS, ST.FLAT_COLS
+    FLOORS, MOD_BIG, MOD_SMALL = ST.FLOORS, ST.MOD_BIG, ST.MOD_SMALL
+
+
+use_style("hanoi")
 
 
 def fvar_of(seed):
@@ -22,29 +38,8 @@ RT_FLAT, RT_TON, RT_TILE, RT_GARDEN = 0, 1, 2, 3
 K_FRONT, K_SIDE, K_TRIM, K_PARAPET = 0, 1, 2, 3
 ROAD_OK = {"motorway", "trunk", "primary", "secondary", "tertiary", "residential", "unclassified", "living_street", "pedestrian", "service",
            "primary_link", "secondary_link", "tertiary_link"}
-# streets with French-colonial frontage (verify: docs/research/buildings.md)
-FRENCH_STREETS = ("Tràng Tiền", "Hàng Khay", "Lý Thái Tổ", "Lê Thái Tổ", "Ngô Quyền", "Hàng Bài", "Tràng Thi", "Phan Chu Trinh", "Lý Thường Kiệt",
-                  "Lê Phụng Hiểu", "Tông Đản", "Trần Hưng Đạo", "Quang Trung", "Lê Thánh Tông", "Nhà Chung", "Cách mạng Tháng Tám", "Nguyễn Du",
-                  "Đinh Tiên Hoàng", "Đinh Lễ", "Bà Triệu", "Hai Bà Trưng", "Lò Đúc", "Yết Kiêu", "Lê Lai", "Trần Quang Khải")
 CIVIC = {"hotel", "office", "commercial", "retail", "hospital", "government", "school", "university", "kindergarten", "public", "bank", "civic", "college"}
 
-WALL_PAL = {
-    T_TUBE: [((240, 222, 165), 16), ((232, 200, 125), 8), ((236, 233, 224), 14), ((176, 176, 170), 13), ((196, 204, 208), 5), ((232, 198, 192), 5),
-             ((196, 216, 196), 4), ((205, 145, 115), 4), ((156, 190, 216), 3), ((168, 118, 96), 3), ((136, 136, 130), 7), ((218, 198, 168), 10),
-             ((222, 214, 120), 3), ((205, 120, 100), 2), ((250, 246, 235), 3)],
-    T_OLD: [((205, 170, 110), 20), ((176, 130, 96), 18), ((190, 186, 170), 14), ((226, 205, 150), 14), ((150, 140, 128), 14), ((215, 195, 165), 10),
-            ((178, 98, 72), 8)],
-    T_FR: [((236, 205, 132), 38), ((245, 232, 190), 26), ((232, 190, 150), 10), ((250, 244, 228), 9), ((226, 214, 170), 10), ((205, 170, 120), 7)],
-    T_MOD: [((150, 178, 198), 14), ((96, 118, 138), 14), ((196, 196, 192), 16), ((240, 238, 232), 10), ((220, 205, 170), 8), ((126, 140, 130), 6),
-            ((180, 150, 120), 5), ((84, 96, 112), 8)],
-    T_TT: [((222, 212, 160), 28), ((178, 188, 170), 20), ((205, 196, 182), 16), ((226, 190, 176), 8), ((190, 196, 200), 14), ((232, 226, 200), 8)],
-}
-# 2026-12-18 realism: weathered corrugated iron (rusty red, faded green, grey zinc), greyer concrete, duller tile (docs/research/buildings.md, refs oq_aerial)
-TON_COLS = [((158, 72, 50), 26), ((132, 64, 46), 14), ((176, 90, 60), 8), ((66, 116, 84), 20), ((88, 130, 98), 6), ((120, 126, 124), 10),
-            ((150, 154, 152), 6), ((62, 96, 140), 5), ((110, 78, 60), 5)]
-TILE_COLS = [((150, 80, 58), 30), ((128, 76, 58), 22), ((112, 98, 88), 20), ((170, 100, 70), 10), ((88, 84, 80), 12), ((100, 106, 84), 6)]
-FLAT_COLS = [((140, 138, 132), 26), ((122, 120, 116), 22), ((158, 154, 146), 16), ((104, 102, 98), 12), ((170, 160, 146), 8), ((150, 134, 120), 6),
-             ((186, 184, 178), 5)]
 
 
 def road_grid(roads):
@@ -158,15 +153,7 @@ def front_dir(ring, rg):
 def mix_at(x, y):
     """Base typology weights (tube, old, french, modern, tập thể) by position; soft borders (docs/research/buildings.md)."""
     x += (vnoise(x / 90.0, y / 90.0) - 0.5) * 140; y += (vnoise(y / 90.0 + 7, x / 90.0) - 0.5) * 140
-    if y > 300:
-        return [78, 5, 5, 6, 6] if x < 330 else [50, 5, 4, 12, 29]
-    if y < -90:
-        return [16, 3, 40, 22, 19] if (y > -430 and abs(x) < 320) else [20, 3, 22, 32, 23]
-    if x < -230:
-        return [52, 6, 20, 10, 12]
-    if x > 150:
-        return [34, 5, 28, 18, 15] if x < 330 else [35, 5, 8, 20, 32]
-    return [42, 5, 33, 12, 8]
+    return ST.mix(x, y)
 
 
 def typology(b, a_m2, rg, rng):
@@ -251,10 +238,6 @@ def subdivide(b, typ, rng, rg):
 
 
 # ------------------------------------------------------------------ lot attributes
-FLOORS = {T_TUBE: [(2, 8), (3, 24), (4, 30), (5, 24), (6, 11), (7, 3)], T_OLD: [(1, 45), (2, 55)], T_FR: [(2, 25), (3, 45), (4, 30)],
-          T_TT: [(4, 25), (5, 65), (6, 10)]}
-MOD_BIG = [(6, 18), (8, 25), (10, 20), (12, 15), (15, 11), (18, 7), (24, 4)]
-MOD_SMALL = [(3, 20), (4, 25), (5, 25), (6, 20), (8, 10)]
 
 
 def lot_attrs(b, typ, area, rng):

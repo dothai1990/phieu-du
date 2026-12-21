@@ -2,6 +2,7 @@
 // Fly / walk state machine, collision response, spring-arm camera.
 import * as THREE from 'three';
 import { CFG } from './config.js';
+import { RectBounds } from './bounds.js';
 
 // Per-character numbers (sphere size, camera, speeds) come from CFG.chars[id] via setCharacter(); defaults = pigeon.
 const { clamp } = THREE.MathUtils;
@@ -63,13 +64,13 @@ export class Player {
     this._applyVisual();
   }
 
-  // D27: scene rectangle {x0,x1,z0,z1} the bird may not leave (null = unlimited)
-  setBounds(b) { this.bounds = b; }
+  // D27: area the bird may not leave (null = unlimited): a plain rectangle {x0,x1,z0,z1} (v1) or a bounds object (bounds.js; D18: the built tiles)
+  setBounds(b) { this.bounds = b ? (b.sides ? b : new RectBounds(b)) : null; }
 
   // Nearest edge distance (m, negative outside) of a point.
   edgeDistOf(x, z) {
     const b = this.bounds;
-    return b ? Math.min(x - b.x0, b.x1 - x, z - b.z0, b.z1 - z) : 1e9;
+    return b ? b.dist(x, z) : 1e9;
   }
 
   // Soft boundary on a horizontal velocity (vx, vz): inside the band the outward part is capped at maxOut * dist/band
@@ -90,16 +91,13 @@ export class Player {
       bv.x -= nx * a; bv.z -= nz * a;
       if (dist < B.press && intentX * nx + intentZ * nz > 0.15 * maxOut) press = true;
     };
-    side(b.x1 - this.pos.x, 1, 0); side(this.pos.x - b.x0, -1, 0);
-    side(b.z1 - this.pos.z, 0, 1); side(this.pos.z - b.z0, 0, -1);
+    b.sides(this.pos.x, this.pos.z, side); // the shape reports the edge(s) near the bird
     this.edgePress = press;
     return bv;
   }
 
   _clampPos() {
-    const b = this.bounds;
-    if (!b) return;
-    this.pos.x = clamp(this.pos.x, b.x0, b.x1); this.pos.z = clamp(this.pos.z, b.z0, b.z1);
+    if (this.bounds) this.bounds.clamp(this.pos);
   }
 
   get altitude() {

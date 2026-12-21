@@ -1,4 +1,6 @@
 """City asset build, run inside Blender:  blender -b -t 5 --python pipeline/build_city.py -- [step ...] [--force step ...]
+D18 / P3a per-tile build (staging, never touches web/assets):
+  PYTHONHASHSEED=0 blender -b -t 3 --python pipeline/build_city.py -- --region ha-noi --tiles missing|all|tx_tz,... [--stage DIR] [--force]
 
 Steps (each resumable; outputs in data/work/, .done markers, atomic writes): tex, ptex, prep, base, cells, wires, trees, export, near, props, tiles (D18 S1), preview.
 Default = all except preview. Geometry is generated as triangle soups (citygen/groundgen/trees, pure Python), saved as .npz,
@@ -11,7 +13,7 @@ sys.path.insert(0, HERE)
 import bpy, mathutils, numpy as np  # noqa: E402
 from mathutils import Vector  # noqa: E402
 import geo, osmdata as O, zone as Z, citygen as C, groundgen as G, trees as T, wires as W, bldg as BG  # noqa: E402
-import ao as AO, neardetail as ND, rooftop as RP, signage as SG, tiles as TL  # noqa: E402
+import ao as AO, neardetail as ND, rooftop as RP, signage as SG, tiles as TL, tilebuild as TB  # noqa: E402
 
 ROOT = os.path.dirname(HERE)
 WORK = os.path.join(ROOT, "data", "work")
@@ -127,6 +129,8 @@ def load_prep():
 
 def step_prep():
     lake = O.load_lake(); B = O.load_buildings(); R = O.load_roads(); gr = O.load_green()
+    import region as _region
+    Z.configure(_region.load("ha-noi"))                  # detail-zone rule + landmark cut come from pipeline/regions/ha-noi.json (same values as the old constants)
     K = Z.prepare(B, lake)
     nd = Z.classify(K, lake, R)
     log("buildings", len(B), "kept", len(K), "detail", nd)
@@ -340,7 +344,7 @@ def soup_to_object(name, paths, M, ao_hm=None):
     pos, uv, col, mat = (np.concatenate([z[k] for z in zs]) for k in ("pos", "uv", "col", "mat"))
     if len(mat) == 0:
         return None
-    if ao_hm is not None and name.startswith("Ground_") and name != "Ground_Base":
+    if ao_hm is not None and name.startswith("Ground_") and not name.startswith("Ground_Base"):
         pos, uv, col, mat = AO.refine_ground(ao_hm, pos, uv, col, mat)          # more vertices along wall bases for smooth baked AO
         ex = np.zeros((len(pos), 4), np.float32)
     else:
@@ -349,7 +353,7 @@ def soup_to_object(name, paths, M, ao_hm=None):
     cols = [pos, uv, col.astype(np.float32)] + ([ex] if has_ex else [])
     has_ao = ao_hm is not None and name.startswith(("Bldg_", "Ground_"))
     if has_ao:       # baked per-corner AO (contract: float vertex attribute _AO on every Bldg_* / Ground_* primitive)
-        cols.append((AO.bake(ao_hm, pos) if name != "Ground_Base" else np.ones(len(pos), np.float32))[:, None])
+        cols.append((AO.bake(ao_hm, pos) if not name.startswith("Ground_Base") else np.ones(len(pos), np.float32))[:, None])
     key = np.concatenate(cols, axis=1)
     uniq, inv = np.unique(key, axis=0, return_inverse=True)
     inv = inv.reshape(-1)
@@ -523,11 +527,12 @@ def _marker_ok(mk, fp, out):
     return (not TILES_REBUILD) and os.path.exists(out) and os.path.exists(mk) and open(mk).read() == fp
 
 
-def _export_nodes(names, path, M, ao_hm=None, near=False):
+def _export_nodes(names, path, M, ao_hm=None, near=False, cells=None):
     """Build the named nodes (same soup_to_object path as the v1 export) and export them to one GLB (atomic). Draco/quantisation as in v1."""
     objs = []
     for nm in names:
-        ob = soup_to_object(nm, TL.city_paths(CELLS, nm) if not near else os.path.join(CELLS, nm + ".npz"), M, None if near else ao_hm)
+        cd = cells or CELLS
+        ob = soup_to_object(nm, TL.city_paths(cd, nm) if not near else os.path.join(cd, nm + ".npz"), M, None if near else ao_hm)
         if ob:
             bpy.context.scene.collection.objects.link(ob); objs.append(ob)
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -656,6 +661,135 @@ def step_tiles():
     write_manifest.main()
 
 
+# ------------------------------------------------------------------ D18 / P3a: per-tile build into a staging dir
+def _opt(argv, name, default=None):
+    return argv[argv.index(name) + 1] if name in argv else default
+
+
+GEN_FILES = ("ao.py", "bldg.py", "build_city.py", "citygen.py", "geo.py", "glb_patch.py", "groundgen.py", "kit.py", "neardetail.py", "osmdata.py", "prim.py", "region.py",
+             "rooftop.py", "signage.py", "tilebuild.py", "tiles.py", "trees.py", "wires.py", "winunit.py", "wlayout.py", "zone.py",
+             "styles/__init__.py", "styles/hanoi.py")     # sources that shape tile content (not previews/checks)
+
+
+def _gen_id(rc):
+    """sha8 of everything that shapes a tile: pipeline sources + region config + Blender version (plan 2.5)."""
+    import hashlib
+    h = hashlib.sha256(bpy.app.version_string.encode())
+    for f in GEN_FILES:
+        h.update(f.encode()); h.update(open(os.path.join(HERE, f), "rb").read())
+    h.update(json.dumps(rc.raw, sort_keys=True).encode())
+    return h.hexdigest()[:8]
+
+
+def tile_features(rc, stage):
+    """features/water.glb (Water + Embankment of the base-snapshot lake) + landmarks copy; resumable by a marker."""
+    import shutil
+    global NO_TEX
+    rid = rc.id
+    fdir = os.path.join(TL.region_dir(rid), "features")
+    water = os.path.join(fdir, "water.glb")
+    fwd = os.path.join(WORK, rid, "stage_features")
+    os.makedirs(fwd, exist_ok=True)
+    if not (os.path.exists(water) and TB.is_done(fwd, "water")):
+        O.use_source("snapshot", rc.base_osm_dir()); O.use_view(None)
+        w, e = G.water_embankment(O.load_lake())
+        w.save(os.path.join(fwd, "Water.npz")); e.save(os.path.join(fwd, "Embankment.npz"))
+        NO_TEX = True; reset_scene(); M = build_materials(); NO_TEX = False
+        n = _export_nodes(["Water", "Embankment"], water, M, None, cells=fwd)
+        TB.mark(fwd, "water"); log("features/water.glb", n, "tris")
+    lm = os.path.join(ASSETS, "landmarks.glb")
+    dst = os.path.join(fdir, "landmarks.glb")
+    if os.path.exists(lm) and (not os.path.exists(dst) or TL.sha256_file(dst) != TL.sha256_file(lm)):
+        shutil.copyfile(lm, dst + ".tmp"); os.replace(dst + ".tmp", dst)
+    mp, mdst = os.path.join(ASSETS, "materials.glb"), os.path.join(stage, "materials.glb")
+    if os.path.exists(mp) and (not os.path.exists(mdst) or TL.sha256_file(mdst) != TL.sha256_file(mp)):
+        shutil.copyfile(mp, mdst + ".tmp"); os.replace(mdst + ".tmp", mdst)
+
+
+def tile_export(rc, t, wd, M, gen):
+    """city.glb / near.glb / props.json / trees.json / tile.json of one tile from its cells dir (texture-less materials, same exporter settings as v1)."""
+    rid = rc.id
+    cdir, td = TB.cells_dir(wd), TL.tile_dir(t, rid)
+    os.makedirs(td, exist_ok=True)
+    ao_hm = AO.load_hmap(os.path.join(wd, "hmap.npz"))
+    names = TL.export_names(cdir)
+    nc = _export_nodes(names, os.path.join(td, "city.glb"), M, ao_hm, cells=cdir)
+    nn = _export_nodes([n for v in TL.split_near(cdir).values() for n in v], os.path.join(td, "near.glb"), M, near=True, cells=cdir)
+    props = TL.split_props(cdir).get(t)
+    for fn, b in (("props.json", TL.dump_json({"props": props, "info": TL.PROPS_INFO}) if props else None),
+                  ("trees.json", open(os.path.join(wd, "trees.json"), "rb").read() if json.load(open(os.path.join(wd, "trees.json"), encoding="utf8"))["trees"] else None)):
+        if b is not None:
+            TL.write_atomic(os.path.join(td, fn), b)
+        elif os.path.exists(os.path.join(td, fn)):
+            os.remove(os.path.join(td, fn))
+    cells = {"city": sorted({(int(m.group(2)), int(m.group(3))) for m in map(TL.CITY_RE.match, names) if m}),
+             "near": sorted({(int(m.group(1)), int(m.group(2))) for m in map(TL.NEAR_RE.match, (n for v in TL.split_near(cdir).values() for n in v)) if m})}
+    cells = {k: [list(c) for c in v] for k, v in cells.items()}
+    TL.write_tile_json(t, gen, TB.osm_id_of(rc, t), cells, rid)
+    log("tile", TL.tkey(t), "exported: city", nc, "tris, near", nn, "tris")
+
+
+def tile_main(argv):
+    import region as R
+    global NO_TEX, WORK
+    if os.environ.get("PYTHONHASHSEED") != "0":
+        raise SystemExit("tile build needs PYTHONHASHSEED=0 in the environment (deterministic set/dict order): PYTHONHASHSEED=0 blender -b ...")
+    rc = R.load(_opt(argv, "--region", "ha-noi"))
+    rid = rc.id
+    if _opt(argv, "--work"):                                    # isolated work dir (order-independence tests); default data/work
+        WORK = TL.WORK = os.path.abspath(_opt(argv, "--work"))
+    stage = os.path.abspath(_opt(argv, "--stage", os.path.join(WORK, rid, "stage")))
+    TL.ASSETS = stage                                           # tile_dir/region_dir/write_tile_json now point into the staging tree
+    os.makedirs(stage, exist_ok=True)
+    force = "--force" in argv
+    sel = _opt(argv, "--tiles", "missing")
+    allt = rc.area_tiles()
+    if sel in ("missing", "all"):
+        todo = [t for t in allt if force or sel == "all" or not TB.is_done(TL.work_dir(t, rid), "tile")]
+    else:
+        todo = sorted({rc.parse_tkey(k) for k in sel.split(",") if k})
+        bad = [TL.tkey(t) for t in todo if t not in set(allt)]
+        if bad:
+            raise SystemExit("tiles outside the region areas: %s" % bad)
+    gen = _gen_id(rc)
+    log("region", rid, "stage", stage, "gen", gen, "tiles to do", [TL.tkey(t) for t in todo])
+    tile_features(rc, stage)
+    M = None
+    t_all = time.time()
+    for t in todo:
+        wd = TL.work_dir(t, rid)
+        os.makedirs(wd, exist_ok=True)
+        if force:
+            TB.unmark(wd, *TB.STEPS, "export", "tile")
+        if TB.is_done(wd, "tile"):
+            log("skip tile", TL.tkey(t), "(tile.done)"); continue
+        t0 = time.time(); dirty = False
+        for step in (*TB.STEPS, "export"):
+            if TB.is_done(wd, step) and not dirty:
+                continue
+            dirty = True
+            TB.unmark(wd, step)
+            if step == "prep":
+                TB.step_prep(rc, t, wd)
+            elif step == "ground":
+                TB.step_ground(rc, t, wd, tess)
+            elif step == "cells":
+                TB.step_cells(rc, t, wd)
+            elif step == "wires":
+                TB.step_wires(rc, t, wd)
+            elif step == "trees":
+                mk = TB.step_trees(rc, t, wd)
+            else:
+                if M is None:
+                    NO_TEX = True; reset_scene(); M = build_materials(); NO_TEX = False
+                tile_export(rc, t, wd, M, gen)
+            TB.mark(wd, step, mk if step == "trees" else "ok")
+        TB.mark(wd, "tile", gen)
+        log("tile", TL.tkey(t), "DONE in %.0fs" % (time.time() - t0))
+    TL.build_region(rid, attribution=rc.attribution)
+    log("all done in %.0fs; staging region.json written" % (time.time() - t_all))
+
+
 STEPS = [("tex", step_tex), ("ptex", step_ptex), ("prep", step_prep), ("base", step_base), ("cells", step_cells), ("wires", step_wires),
          ("trees", step_trees), ("export", step_export), ("near", step_near), ("props", step_props), ("tiles", step_tiles)]
 
@@ -665,6 +799,8 @@ def main():
     if os.environ.get("NEAR_ONLY"):
         step_nearcells(); return
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    if "--region" in argv:
+        tile_main(argv); return
     force = set()
     if "--force" in argv:
         i = argv.index("--force"); force = set(argv[i + 1:]); argv = argv[:i]

@@ -28,6 +28,7 @@
       "id": "lake-front",
       "info": "luật cứng hiện ở zone.classify (P3a đọc từ đây): nhà có tâm gần hồ + cạnh mặt phố dựng bộ kit chi tiết (Detail_*), còn lại khối phẳng",
       "kit": "facade-edges",
+      "streets": ["Đinh Tiên Hoàng", "Lê Thái Tổ", "Lý Thái Tổ", "Hàng Khay", "Cầu Gỗ", "Lò Sũ", "Hàng Dầu", "Tràng Tiền", "Đinh Lễ", "Hồ Hoàn Kiếm", "Báo Khánh"],
       "within": {"maxAbsEast": 700, "maxAbsNorth": 800},
       "nearWater": {"water": "lake", "maxDist": 110.0},
       "edge": {"minLen": 3.0, "streetMaxDist": 20.0, "facingMin": 0.3}
@@ -35,7 +36,9 @@
   ],
   "landmarks": {
     "module": "pipeline/landmarks/build_landmarks.py",
-    "nodes": ["ThapRua", "CauTheHuc", "DenNgocSon", "ThapBut"]
+    "nodes": ["ThapRua", "CauTheHuc", "DenNgocSon", "ThapBut"],
+    "cutInfo": "OSM buildings whose centroid lies within r metres of (x east, y north; metres from the origin) are dropped: the landmark GLB draws that spot (zone.prepare)",
+    "cut": [["Tháp Bút", 92, 203, 22], ["Đền Ngọc Sơn", -13, 213, 45], ["Cầu Thê Húc", 29, 218, 12], ["Tháp Rùa", -22, -103, 25]]
   },
   "spawns": [
     {"id": "ho-guom", "name": "Hồ Gươm", "x": 0, "y": 28, "z": 330, "yaw": 0}

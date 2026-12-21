@@ -1,8 +1,8 @@
 """Validate the D18 tile export (S1): python pipeline/check_tiles.py [--region ha-noi] [--fast] [--no-v1]
-Pure Python (reads GLB JSON chunks only). Checks: region.json/tile.json/manifest v2 schema, files + bytes + sha256 (skip sha with --fast),
+Pure Python (reads GLB JSON chunks only). `--stage DIR` = validate staged P3a tiles (DIR/regions/<id>/, see build_city.py --region) instead of web/assets. Checks: region.json/tile.json/manifest v2 schema, files + bytes + sha256 (skip sha with --fast),
 every cell exactly once and in its own tile, tile glb carry no images and only materials present in materials.glb, per-node triangle counts and
 attribute sets equal the v1 single files (city.glb, near_detail.glb), props/trees union == v1 roofprops.json/trees.json. Exit 1 on any error."""
-import json, os, sys
+import json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -29,9 +29,111 @@ def node_attrs(path):
     return out, j
 
 
+GROUND_TOL, BUILD_TOL = 12.0, 30.0       # m beyond the tile rect: ground/roads are cut AT the rect (P3a; cap corners of wide roads reach a few m), buildings may overhang by owner rule
+
+
+def node_boxes(path):
+    """{node name: [x0,y0,z0,x1,y1,z1]} from POSITION accessor min/max (Draco keeps them)."""
+    j = TL.glb_json(path)
+    out = {}
+    for nd in j["nodes"]:
+        if "mesh" not in nd:
+            continue
+        lo, hi = [1e18] * 3, [-1e18] * 3
+        for pr in j["meshes"][nd["mesh"]]["primitives"]:
+            P = j["accessors"][pr["attributes"]["POSITION"]]
+            if "min" in P:
+                lo = [min(a, b) for a, b in zip(lo, P["min"])]; hi = [max(a, b) for a, b in zip(hi, P["max"])]
+        out[nd["name"]] = lo + hi
+    return out
+
+
+def overflow(path, rc, strict_ground=False):
+    """Messages for nodes whose geometry leaves the tile rect [x0,z0,x1,z1]: ground nodes (Ground_*) beyond GROUND_TOL, building-owned nodes
+    (Bldg_/Detail_/Near_) beyond BUILD_TOL. Ground over-reach is a defect of centroid-gathered ground (v1) -> `ground` messages; building overhang
+    is allowed by the owner rule (building belongs to the tile of its centroid) -> `building` messages. Returns (ground, building) lists when strict_ground."""
+    g, b = [], []
+    for nm, bb in node_boxes(path).items():
+        tol = GROUND_TOL if nm.startswith("Ground_") else BUILD_TOL
+        if bb[0] < rc[0] - tol or bb[3] > rc[2] + tol or bb[2] < rc[1] - tol or bb[5] > rc[3] + tol:
+            (g if nm.startswith("Ground_") else b).append(nm)
+    if strict_ground:
+        return g, b
+    out = []
+    if g:
+        out.append("ground >%g m outside rect (centroid-gathered, fixed by the P3a tile build): %s %s" % (GROUND_TOL, os.path.basename(os.path.dirname(path)) + "/" + os.path.basename(path), g[:3]))
+    if b:
+        out.append("building overhang >%g m outside rect (owner rule allows it): %s %s" % (BUILD_TOL, os.path.basename(os.path.dirname(path)) + "/" + os.path.basename(path), b[:3]))
+    return out
+
+
+def check_stage(root, rid):
+    """python pipeline/check_tiles.py --stage DIR : staged P3a tiles (DIR/regions/<id>/..., no manifest, no v1 comparison): tile.json rows, bytes/sha256,
+    cells of each node inside its own tile and unique, no images, materials in materials.glb, ground nodes cut at the rect (ERROR when > GROUND_TOL)."""
+    base = os.path.join(root, "regions", rid)
+    mp = os.path.join(root, "materials.glb")
+    carrier = set(TL.glb_stats(mp)["materials"]) if os.path.exists(mp) else set()
+    if not carrier:
+        err("materials.glb missing in " + root)
+    td = os.path.join(base, "tiles")
+    seen, n = {}, 0
+    for d in sorted(os.listdir(td)) if os.path.isdir(td) else []:
+        tj = os.path.join(td, d, "tile.json")
+        if not os.path.exists(tj):
+            err("missing tile.json " + d); continue
+        r = load(tj); t = tuple(r["t"])
+        if TL.tkey(t) != d or r["rect"] != TL.rect_of(t):
+            err("tile.json t/rect mismatch " + d)
+        for kind, f in r["files"].items():
+            p = os.path.join(base, f["file"])
+            if not os.path.exists(p) or os.path.getsize(p) != f["bytes"] or TL.sha256_file(p) != f["sha256"]:
+                err("bytes/sha256 mismatch " + f["file"]); continue
+            n += 1
+            if kind not in ("city", "near"):
+                continue
+            st = TL.glb_stats(p)
+            if st["images"]:
+                err("tile glb must carry no images: " + f["file"])
+            if set(st["materials"]) - carrier:
+                err("%s uses materials absent from materials.glb: %s" % (f["file"], sorted(set(st["materials"]) - carrier)))
+            if kind == "near" and any("NORMAL" in x for x in node_attrs(p)[0].values()):
+                err("near glb must have no NORMAL " + f["file"])
+            g, b = overflow(p, r["rect"], True)
+            if g:
+                err("ground leaves the tile rect by > %g m in %s: %s" % (GROUND_TOL, f["file"], g[:3]))
+            if b:
+                WARN.append("building overhang > %g m (owner rule) in %s: %s" % (BUILD_TOL, f["file"], b[:3]))
+            for nm in st["nodes"]:
+                m = TL.CITY_RE.match(nm) or TL.NEAR_RE.match(nm) or re.match(r"^Ground_Base_(-?\d+)_(-?\d+)$", nm)
+                if not m:
+                    err("unexpected node %s in %s" % (nm, f["file"])); continue
+                g_ = m.groups()
+                if nm.startswith("Ground_Base_"):
+                    if (int(g_[0]), int(g_[1])) != t:
+                        err("%s is in the wrong tile %s" % (nm, d))
+                    key = (nm, )
+                else:
+                    cell = (int(g_[1]), int(g_[2])) if not nm.startswith("Near_") else (int(g_[0]), int(g_[1]))
+                    if TL.tile_of_cell(*cell) != t:
+                        err("node %s is in the wrong tile %s" % (nm, d))
+                    key = (nm.split("_")[0], cell)
+                if key in seen:
+                    err("%s appears twice (%s, %s)" % (nm, seen[key], d))
+                seen[key] = d
+    print("stage %s: %d tile files checked, %d nodes" % (root, n, len(seen)))
+    for w in WARN[:10]:
+        print("warn:", w)
+    for e in ERR[:30]:
+        print("ERROR:", e)
+    print("check_tiles --stage:", "FAIL (%d errors)" % len(ERR) if ERR else "PASS")
+    sys.exit(1 if ERR else 0)
+
+
 def main():
     a = sys.argv[1:]
     rid = a[a.index("--region") + 1] if "--region" in a else TL.REGION_ID
+    if "--stage" in a:
+        check_stage(os.path.abspath(a[a.index("--stage") + 1]), rid)
     fast, nov1 = "--fast" in a, "--no-v1" in a
     A = TL.ASSETS
     rp = os.path.join(A, "regions", rid, "region.json")
@@ -97,9 +199,8 @@ def main():
                     b, bb = r["aabb"], st["aabb"]
                     if any(bb[i] < b[i] - 0.011 or bb[i + 3] > b[i + 3] + 0.011 for i in range(3)):
                         err("aabb does not cover geometry " + f["file"])
-                    rc = r["rect"]
-                    if bb[0] < rc[0] - 30 or bb[3] > rc[2] + 30 or bb[2] < rc[1] - 30 or bb[5] > rc[3] + 30:
-                        WARN.append("geometry >30 m outside rect " + f["file"])
+                    for w in overflow(p, r["rect"]):
+                        WARN.append(w)
                 for nm, nt in st["nodes"].items():
                     m = TL.CITY_RE.match(nm) or TL.NEAR_RE.match(nm)
                     if not m:

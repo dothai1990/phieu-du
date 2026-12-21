@@ -1,47 +1,42 @@
-"""Tree placement with species: OSM tree nodes + lakeshore row + park scatter (avoid roads/buildings/water), species by zone rules.
-Species ids = pipeline/treegen.py library (lieu, locvung, si, sau, xacu, phuong, bang, sua, banglang). Pure Python, deterministic (seeded by position).
-Rules come from docs/research/trees.md (OSM has no species tags here: only leaf_type + denotation=avenue)."""
-import math, random
+"""Tree placement with species (D18 P3b: order independent, tile-local): OSM tree nodes + lakeshore row + park scatter + street infill (avoid roads/buildings/water),
+species by zone rules. Species ids = pipeline/treegen.py library (lieu, locvung, si, sau, xacu, phuong, bang, sua, banglang). Pure Python.
+Rules come from docs/research/trees.md (OSM has no species tags here: only leaf_type + denotation=avenue); the numbers live in pipeline/styles/<style>.py.
+
+Why it can be built tile by tile (docs/D18_PLAN.md 2.5): no shared random stream and no "first come, first served" spacing.
+  1. Candidates are a pure function of the OSM data around them: OSM node position, lake-ring segment, park-grid node (park id, i, j), road sample (way id, k).
+  2. Spacing = hash priority: category rank (osm > shore > park > infill), then a hash of the position (high wins); a candidate stays when no kept higher-priority
+     tree lies within its category radius (greedy over the sorted list, the same answer in any window that sees the neighbourhood).
+  3. place_trees(bounds, pad) generates and sorts everything in bounds+pad and returns only the trees whose trunk is inside bounds; a tile asks with pad = TREE_PAD, so two tiles
+     agree on every tree near their shared edge. `occupied` (trees of built neighbours) are kept as top priority; place_trees.LAST["occupied_changed"] counts how often they changed the result (expected 0).
+Species / height / yaw draws are seeded by the trunk position."""
+import hashlib, math, random
 import osmdata as O
 from groundgen import ROADS, on_water
+import styles
 
-# natural height range of the model family (m) -> trees.json h; model H is read by the web from lib.json (scale = h / H)
-HRANGE = {"lieu": (8.5, 11.5), "locvung": (6.5, 9.0), "si": (12.0, 19.0), "sau": (13.0, 19.0), "xacu": (15.0, 21.0),
-          "phuong": (8.5, 11.5), "bang": (9.5, 13.0), "sua": (10.0, 14.0), "banglang": (7.5, 10.0)}
-NVAR = {"lieu": 3, "locvung": 2, "si": 3, "sau": 2, "xacu": 2, "phuong": 2, "bang": 2, "sua": 2, "banglang": 2}
-CROWN_R = {"lieu": 5.0, "locvung": 4.2, "si": 8.0, "sau": 4.2, "xacu": 8.0, "phuong": 6.5, "bang": 5.0, "sua": 3.4, "banglang": 4.2}
-
-# street keyword (as in OSM name) -> weighted species. Official plan (Hà Nội 2026): Hàng Khay / Lê Thái Tổ / Đinh Tiên Hoàng = lộc vừng, sấu, bằng lăng;
-# Trần Hưng Đạo sấu; Lý Thường Kiệt phượng; Quang Trung xà cừ; Bà Triệu sấu + lộc vừng. Others `verify` (rule of thumb from Hanoi street-tree studies).
-STREETS = [
-    ("Đinh Tiên Hoàng", {"sau": 4, "locvung": 3, "banglang": 2, "phuong": 1}),
-    ("Lê Thái Tổ", {"locvung": 3, "sau": 3, "banglang": 3, "si": 1}),
-    ("Hàng Khay", {"locvung": 4, "sau": 3, "banglang": 2}),
-    ("Tràng Tiền", {"sau": 4, "bang": 3, "banglang": 1}),
-    ("Tràng Thi", {"xacu": 4, "sau": 3, "bang": 1}),
-    ("Hàng Bài", {"xacu": 3, "bang": 3, "sau": 2}),
-    ("Trần Hưng Đạo", {"sau": 8, "xacu": 1}),
-    ("Lý Thường Kiệt", {"phuong": 6, "xacu": 2, "sau": 1}),
-    ("Quang Trung", {"xacu": 8, "sau": 1}),
-    ("Bà Triệu", {"sau": 5, "locvung": 3, "bang": 1}),
-    ("Phan Chu Trinh", {"sau": 4, "xacu": 3, "bang": 1}),
-    ("Hai Bà Trưng", {"xacu": 4, "sau": 3, "bang": 1}),
-    ("Lê Thánh Tông", {"sua": 3, "bang": 3, "sau": 2}),
-    ("Ngô Quyền", {"sau": 4, "xacu": 2, "bang": 2}),
-    ("Lý Thái Tổ", {"sua": 3, "banglang": 3, "locvung": 2, "si": 1, "phuong": 1}),
-    ("Hàng Bông", {"bang": 4, "si": 2, "sau": 2}),
-    ("Lê Lai", {"bang": 3, "sau": 3, "xacu": 2}),
-    ("Hàng Trống", {"bang": 4, "si": 2, "sua": 1}),
-    ("Cầu Gỗ", {"bang": 4, "si": 2, "sau": 1}),
-    ("Hồ Hoàn Kiếm", {"lieu": 4, "locvung": 3, "phuong": 2, "banglang": 1}),
-]
-DEFAULT_STREET = {"bang": 4, "sau": 3, "xacu": 2, "si": 1, "phuong": 1, "sua": 1}
-LAKE_MIX = {"lieu": 4, "locvung": 4, "sau": 3, "phuong": 2, "banglang": 2, "si": 1, "xacu": 1}      # shore promenade, d < ~14 m from the water edge
-LAKE_EDGE = {"lieu": 5, "locvung": 4, "banglang": 1, "si": 1}                                            # right at the embankment (d < 6.5 m)
-PARK_MIX = {"sua": 4, "phuong": 3, "bang": 3, "banglang": 3, "locvung": 2, "si": 1, "sau": 2, "lieu": 1}
+TREE_PAD = 48.0        # m beyond the tile rect where candidates are still generated (needs OSM context >= TREE_PAD + 6 m: tilebuild.CTX = 64)
+ST = None
+HRANGE = NVAR = CROWN_R = STREETS = DEFAULT_STREET = LAKE_MIX = LAKE_EDGE = PARK_MIX = BIG_CROWN = None
 
 
-BIG_CROWN = ("si", "xacu", "sau", "phuong", "bang")      # crowns > ~5 m radius: swapped for willow / lộc vừng near the landmark views
+def use_style(name):
+    """Bind the species / spacing tables of pipeline/styles/<name>.py (default hanoi = the v1 constants)."""
+    global ST, HRANGE, NVAR, CROWN_R, STREETS, DEFAULT_STREET, LAKE_MIX, LAKE_EDGE, PARK_MIX, BIG_CROWN
+    ST = styles.load(name)
+    HRANGE, NVAR, CROWN_R, STREETS, DEFAULT_STREET = ST.HRANGE, ST.NVAR, ST.CROWN_R, ST.STREETS, ST.DEFAULT_STREET
+    LAKE_MIX, LAKE_EDGE, PARK_MIX, BIG_CROWN = ST.LAKE_MIX, ST.LAKE_EDGE, ST.PARK_MIX, ST.BIG_CROWN
+
+
+use_style("hanoi")
+
+
+def hkey(*parts):
+    """Stable 64-bit hash of the parts (same in every process; not Python's hash())."""
+    return int.from_bytes(hashlib.blake2b("|".join(str(p) for p in parts).encode(), digest_size=8).digest(), "big")
+
+
+def xyk(x, y):
+    return "%.3f,%.3f" % (x, y)
 
 
 def landmark_zones():
@@ -103,24 +98,21 @@ def _nearest_on_ring(p, ring):
             best = (d, q)
     return best
 
-
-def place_trees(lake, roads, buildings, green, bounds):
+def place_trees(lake, roads, buildings, green, bounds, occupied=(), pad=0.0):
+    """-> (trees owned by `bounds`, number of OSM-node trees). bounds = (xmin, ymin, xmax, ymax) in Blender metres (x east, y north); trunk owner is half-open on the
+    rounded scene position [xmin, xmax) x [-ymax, -ymin). Candidates come from bounds+pad; `occupied` = [(x, y)] Blender-frame trunks of already built neighbours."""
     xmin, ymin, xmax, ymax = bounds
+    wx0, wy0, wx1, wy1 = xmin - pad, ymin - pad, xmax + pad, ymax + pad
     outer, isl = lake
-    rng = random.Random(20261218)
-    out, hashg = [], {}
-    cs = 5.0
     ZONES = landmark_zones()
+    rank, spacing = ST.RANK, ST.SPACING
 
-    def free(x, y, d):
-        cx, cy = int(x // cs), int(y // cs)
-        k = int(d // cs) + 1                  # cells to scan so any spacing d is honoured
-        for i in range(cx - k, cx + k + 1):
-            for j in range(cy - k, cy + k + 1):
-                for (px, py) in hashg.get((i, j), ()):
-                    if (px - x) ** 2 + (py - y) ** 2 < d * d:
-                        return False
-        return True
+    def inwin(x, y):
+        return wx0 <= x <= wx1 and wy0 <= y <= wy1
+
+    def owned(x, y):                      # trunk owner on the rounded scene position
+        sx, sz = round(x, 2), round(-y, 2)
+        return xmin <= sx < xmax and -ymax <= sz < -ymin
 
     rg = O.SegGrid(25.0)          # road half-widths
     ng = O.SegGrid(40.0)          # named streets
@@ -147,11 +139,11 @@ def place_trees(lake, roads, buildings, green, bounds):
                         seen.append(ring)
         return seen
 
-    def blocked(x, y, pad=1.2):
+    def blocked(x, y, pad_=1.2):
         if on_water((x, y), lake):
             return True
         d, q, hw = rg.nearest((x, y), 14.0)
-        if q is not None and d < hw + pad:
+        if q is not None and d < hw + pad_:
             return True
         for ring in near_rings(x, y):
             if O.pip((x, y), ring) or O.ring_dist((x, y), ring) < 1.5:
@@ -171,7 +163,7 @@ def place_trees(lake, roads, buildings, green, bounds):
         d, q, name = ng.nearest((x, y), 30.0)
         return name, d
 
-    def choose(x, y, src, rs):
+    def choose(x, y, rs):
         """species + lean-toward-water yaw for a tree at (x, y)."""
         dl, near = _nearest_on_ring((x, y), outer)
         name, ds = street_of(x, y)
@@ -197,79 +189,6 @@ def place_trees(lake, roads, buildings, green, bounds):
                 yaw = math.atan2(-wz, wx)               # model leans along +X; rotate +X toward the water
         return sp, yaw, rule, dl
 
-    def add(x, y, src, jit_seed, hint=None, hscale=1.0, hcap=None):
-        blocked_z, hmax, small = clearance(ZONES, x, y)
-        if blocked_z:
-            return
-        rs = random.Random(int(x * 73.1 + y * 131.7) & 0xFFFFFF)
-        sp, yaw, rule, dl = choose(x, y, src, rs)
-        if hint:
-            sp = hint
-        if small and sp in BIG_CROWN:
-            sp = "locvung" if rs.random() < 0.5 else "lieu"
-            yaw = None
-        lo, hi = HRANGE[sp]
-        h = rs.uniform(lo, hi) * hscale
-        if hcap:
-            h = min(h, hcap * rs.uniform(0.85, 1.0))
-        if hmax:
-            h = min(h, hmax * rs.uniform(0.85, 1.0))
-        bd = building_dist(x, y)
-        if bd < 6.0:
-            h *= 0.88                                   # squeezed between houses: smaller crown
-        v = rs.randrange(NVAR[sp])
-        if sp == "si" and rule in ("lake", "lake-edge") and rs.random() < 0.5 and not hmax:
-            v = 2; h = rs.uniform(17.0, 20.5)           # old giant si / đa on the promenade
-        if yaw is None:
-            yaw = rs.uniform(0, 2 * math.pi)
-        r = CROWN_R[sp] * h / (sum(HRANGE[sp]) / 2)
-        out.append({"x": round(x, 2), "y": 0.0, "z": round(-y, 2), "h": round(h, 1), "r": round(r, 1), "s": sp, "v": v, "yaw": round(yaw, 3), "src": src, "rule": rule})
-        hashg.setdefault((int(x // cs), int(y // cs)), []).append((x, y))
-
-    # 1) OSM tree nodes (thin out near-duplicates)
-    for x, y, t in O.load_trees():
-        if not (xmin < x < xmax and ymin < y < ymax) or on_water((x, y), lake):
-            continue
-        if not free(x, y, 3.2):
-            continue
-        add(x, y, "osm", 0)
-    n_osm = len(out)
-    # 2) lakeshore row a few metres inland of the embankment
-    n = len(outer)
-    acc = 0.0
-    for i in range(n):
-        a, b = outer[i], outer[(i + 1) % n]
-        L = math.hypot(b[0] - a[0], b[1] - a[1])
-        t = acc
-        while t < L:
-            x = a[0] + (b[0] - a[0]) * t / L; y = a[1] + (b[1] - a[1]) * t / L
-            nx, ny = (b[1] - a[1]) / L, -(b[0] - a[0]) / L
-            off = rng.uniform(2.2, 3.6)
-            px, py = x + nx * off, y + ny * off
-            if not blocked(px, py, 0.8) and free(px, py, 6.5):
-                add(px, py, "shore", 1)
-            t += rng.uniform(11, 16)
-        acc = t - L
-    # 3) parks / grass patches near the lake
-    for g in green:
-        ring = g["ring"]
-        a = abs(O.area(ring))
-        c = O.centroid(ring)
-        if a < 150 or O.ring_dist(c, outer) > 400:
-            continue
-        step = 9.0 if g["kind"] == "park" else 16.0
-        xs = [p[0] for p in ring]; ys = [p[1] for p in ring]
-        x = min(xs)
-        while x < max(xs):
-            y = min(ys)
-            while y < max(ys):
-                px, py = x + rng.uniform(-step * .4, step * .4), y + rng.uniform(-step * .4, step * .4)
-                if O.pip((px, py), ring) and O.ring_dist((px, py), ring) > 1.0 and not blocked(px, py) and free(px, py, 7.0):
-                    add(px, py, "park", 2)
-                y += step
-            x += step
-    # 4) D28 street infill: a few SMALL street trees in gaps along named streets: kerb side, >= 2.6 m clear of every facade (never at doors / shopfronts),
-    #    >= 12 m from any existing tree, outside lake / park zones, landmark clearance applied by add(). Species by the street rule, small crowns only.
     def small_pick(x, y, rs):
         name, ds = street_of(x, y)
         w = DEFAULT_STREET
@@ -280,13 +199,69 @@ def place_trees(lake, roads, buildings, green, bounds):
         w2 = {k: v for k, v in w.items() if CROWN_R.get(k, 9.0) <= 5.0 and k != "lieu"}
         return _pick(rs, w2 or {"banglang": 2, "sua": 2, "locvung": 1})
 
-    n_inf, per = 0, {}
-    for ri, r in enumerate(roads):
+    # ---------------------------------------------------------------- candidates (position + category; static filters only, no dependence on other trees)
+    cands = []
+
+    def cand(x, y, src, **kw):
+        blocked_z, hmax, small = clearance(ZONES, x, y)
+        if blocked_z:
+            return
+        cands.append(dict(x=x, y=y, src=src, d=spacing[src], hmax=hmax, small=small, h=hkey("tree", src, xyk(x, y)), **kw))
+
+    # 1) OSM tree nodes
+    for x, y, t in O.load_trees():
+        if inwin(x, y) and not on_water((x, y), lake):
+            cand(x, y, "osm")
+    # 2) lakeshore row a few metres inland of the embankment: every ring segment walks on its own seed (no carry between segments)
+    n = len(outer)
+    for i in range(n):
+        a, b = outer[i], outer[(i + 1) % n]
+        L = math.hypot(b[0] - a[0], b[1] - a[1])
+        if L < 1e-6 or not (min(a[0], b[0]) - 6 <= wx1 and max(a[0], b[0]) + 6 >= wx0 and min(a[1], b[1]) - 6 <= wy1 and max(a[1], b[1]) + 6 >= wy0):
+            continue
+        rng = random.Random(hkey("shore", xyk(*a), xyk(*b)))
+        t = rng.uniform(0.0, ST.SHORE_STEP[1])
+        while t < L:
+            x = a[0] + (b[0] - a[0]) * t / L; y = a[1] + (b[1] - a[1]) * t / L
+            nx, ny = (b[1] - a[1]) / L, -(b[0] - a[0]) / L
+            off = rng.uniform(*ST.SHORE_OFFSET)
+            px, py = x + nx * off, y + ny * off
+            t += rng.uniform(*ST.SHORE_STEP)
+            if inwin(px, py) and not blocked(px, py, 0.8):
+                cand(px, py, "shore")
+    # 3) parks / grass patches near the lake: grid nodes of the ring bbox, each jittered by its own seed
+    for g in green:
+        ring = g["ring"]
+        a = abs(O.area(ring))
+        c = O.centroid(ring)
+        if a < 150 or O.ring_dist(c, outer) > ST.PARK_MAX_LAKE:
+            continue
+        step = ST.PARK_STEP[g["kind"]]
+        xs = [p[0] for p in ring]; ys = [p[1] for p in ring]
+        x0, y0 = min(xs), min(ys)
+        if max(xs) < wx0 - step or x0 > wx1 + step or max(ys) < wy0 - step or y0 > wy1 + step:
+            continue
+        gk = "%s|%s" % (g["id"], xyk(x0, y0))
+        i = 0
+        while x0 + i * step < max(xs):
+            j = 0
+            while y0 + j * step < max(ys):
+                gx, gy = x0 + i * step, y0 + j * step
+                if wx0 - step <= gx <= wx1 + step and wy0 - step <= gy <= wy1 + step:
+                    rng = random.Random(hkey("park", gk, i, j))
+                    px, py = gx + rng.uniform(-step * .4, step * .4), gy + rng.uniform(-step * .4, step * .4)
+                    if inwin(px, py) and O.pip((px, py), ring) and O.ring_dist((px, py), ring) > 1.0 and not blocked(px, py):
+                        cand(px, py, "park")
+                j += 1
+            i += 1
+    # 4) D28 street infill: SMALL street trees in gaps along named streets: kerb side, >= 2.6 m clear of every facade (never at doors / shopfronts), outside lake / park zones.
+    #    Samples walk the whole way (so the sequence is the same in every window); a stateless hash keeps INFILL_KEEP of them.
+    for r in roads:
         if not r["name"] or r["hw"] not in ("primary", "secondary", "tertiary", "residential", "living_street", "unclassified"):
             continue
         hw = ROADS[r["hw"]][0] / 2
         rr = random.Random(r["id"] * 17 + 4)
-        pts = r["pts"]; acc = rr.uniform(0, 14.0); side = rr.choice((-1, 1))
+        pts = r["pts"]; acc = rr.uniform(0, 14.0); side = rr.choice((-1, 1)); k = 0
         for i in range(len(pts) - 1):
             ax, ay = pts[i]; bx, by = pts[i + 1]
             L = math.hypot(bx - ax, by - ay)
@@ -297,17 +272,72 @@ def place_trees(lake, roads, buildings, green, bounds):
             while t < L:
                 x, y = ax + tx * t, ay + ty * t
                 px, py = x - ty * side * (hw + rr.uniform(0.9, 1.4)), y + tx * side * (hw + rr.uniform(0.9, 1.4))
-                t += rr.uniform(22.0, 32.0); side = -side
-                if not (xmin < px < xmax and ymin < py < ymax) or per.get(r["name"], 0) >= 6 or n_inf >= 110:
+                t += rr.uniform(*ST.INFILL_STEP); side = -side; k += 1
+                if not inwin(px, py) or hkey("infill", r["id"], k) % 10000 >= ST.INFILL_KEEP * 10000:
                     continue
-                if blocked(px, py, 0.5) or building_dist(px, py) < 2.6 or not free(px, py, 12.0) or in_park(px, py):
+                if blocked(px, py, 0.5) or building_dist(px, py) < 2.6 or in_park(px, py):
                     continue
                 if _nearest_on_ring((px, py), outer)[0] < 16.0:
                     continue
-                n0 = len(out)
-                rs0 = random.Random(int(px * 41.3 + py * 97.1) & 0xFFFFFF)
-                add(px, py, "infill", 3, hint=small_pick(px, py, rs0), hscale=0.75, hcap=10.5)
-                if len(out) > n0:
-                    n_inf += 1; per[r["name"]] = per.get(r["name"], 0) + 1
+                cand(px, py, "infill")
             acc = t - L
-    return out, n_osm
+
+    # ---------------------------------------------------------------- spacing by hash priority
+    cs = 12.0
+
+    def select(occ):
+        grid = {}
+        for (x, y) in occ:
+            grid.setdefault((int(x // cs), int(y // cs)), []).append((x, y))
+        kept = []
+        for c in sorted(cands, key=lambda c: (rank[c["src"]], -c["h"], c["x"], c["y"])):
+            x, y, d = c["x"], c["y"], c["d"]
+            cx, cy, k = int(x // cs), int(y // cs), int(d // cs) + 1
+            if any((px - x) ** 2 + (py - y) ** 2 < d * d for i in range(cx - k, cx + k + 1) for j in range(cy - k, cy + k + 1) for (px, py) in grid.get((i, j), ())):
+                continue
+            kept.append(c)
+            grid.setdefault((cx, cy), []).append((x, y))
+        return kept
+
+    occ = [(x, y) for (x, y) in occupied if inwin(x, y)]
+    kept = select(())
+    place_trees.LAST = {"candidates": len(cands), "occupied": len(occ), "occupied_changed": 0}
+    if occ:
+        kept2 = select(occ)
+        ids = lambda ks: {(c["x"], c["y"]) for c in ks if owned(c["x"], c["y"])}
+        place_trees.LAST["occupied_changed"] = len(ids(kept) ^ ids(kept2))
+        kept = kept2
+
+    # ---------------------------------------------------------------- records
+    out = []
+    for c in kept:
+        if not owned(c["x"], c["y"]):
+            continue
+        x, y, src = c["x"], c["y"], c["src"]
+        rs = random.Random(int(x * 73.1 + y * 131.7) & 0xFFFFFF)
+        sp, yaw, rule, dl = choose(x, y, rs)
+        hscale, hcap = 1.0, None
+        if src == "infill":
+            sp = small_pick(x, y, random.Random(int(x * 41.3 + y * 97.1) & 0xFFFFFF))
+            hscale, hcap = 0.75, 10.5
+        small, hmax = c["small"], c["hmax"]
+        if small and sp in BIG_CROWN:
+            sp = "locvung" if rs.random() < 0.5 else "lieu"
+            yaw = None
+        lo, hi = HRANGE[sp]
+        h = rs.uniform(lo, hi) * hscale
+        if hcap:
+            h = min(h, hcap * rs.uniform(0.85, 1.0))
+        if hmax:
+            h = min(h, hmax * rs.uniform(0.85, 1.0))
+        if building_dist(x, y) < 6.0:
+            h *= 0.88                                   # squeezed between houses: smaller crown
+        v = rs.randrange(NVAR[sp])
+        if sp == "si" and rule in ("lake", "lake-edge") and rs.random() < 0.5 and not hmax:
+            v = 2; h = rs.uniform(17.0, 20.5)           # old giant si / da on the promenade
+        if yaw is None:
+            yaw = rs.uniform(0, 2 * math.pi)
+        rad = CROWN_R[sp] * h / (sum(HRANGE[sp]) / 2)
+        out.append({"x": round(x, 2), "y": 0.0, "z": round(-y, 2), "h": round(h, 1), "r": round(rad, 1), "s": sp, "v": v, "yaw": round(yaw, 3), "src": src, "rule": rule})
+    out.sort(key=lambda t: (t["x"], t["z"]))
+    return out, sum(1 for t in out if t["src"] == "osm")

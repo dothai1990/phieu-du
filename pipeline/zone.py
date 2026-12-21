@@ -8,8 +8,33 @@ GROUND_H = 3.9  # shopfront floor
 STREETS = ("Đinh Tiên Hoàng", "Lê Thái Tổ", "Lý Thái Tổ", "Hàng Khay", "Cầu Gỗ", "Lò Sũ", "Hàng Dầu", "Tràng Tiền", "Đinh Lễ", "Hồ Hoàn Kiếm", "Báo Khánh")
 LAKE_NEAR = 110.0   # building centroid max distance to the lake shore
 FACE_DIST = 20.0   # facade edge midpoint max distance to the street centreline
-# landmark footprints are built by landmarks.glb: drop OSM buildings near these (x, y metres, radius)
-LANDMARK_CUT = [("Tháp Bút", 92, 203, 22), ("Đền Ngọc Sơn", -13, 213, 45), ("Cầu Thê Húc", 29, 218, 12), ("Tháp Rùa", -22, -103, 25)]
+# landmark footprints are built by landmarks.glb: drop OSM buildings near these (name, x, y metres, radius).
+# D18 P3b: the list lives in pipeline/regions/<id>.json `landmarks.cut` ([[name, x, y, r], ...]); configure(rc) fills it (empty until then: call configure before prepare).
+LANDMARK_CUT = []
+
+
+# D18 / P3a: the detail-zone rule lives in pipeline/regions/<id>.json `detailZones[0]`; configure() overwrites the constants above from it
+# (defaults above = the ha-noi rule, so v1 callers that never call configure() behave as before).
+WITHIN = (700.0, 800.0)   # |east| <= , |north| <=   (metres from the region origin)
+MIN_EDGE = 3.0            # facade edge shorter than this is skipped
+FACING_MIN = 0.3          # edge faces the street when (street point - mid) . outward normal > FACING_MIN * distance
+
+
+def configure(rc):
+    """Read detailZones[0] of a region.RegionConfig (kit 'facade-edges'): streets, within, nearWater.maxDist, edge.{minLen,streetMaxDist,facingMin}; landmarks.cut -> LANDMARK_CUT."""
+    global STREETS, LAKE_NEAR, FACE_DIST, WITHIN, MIN_EDGE, FACING_MIN, LANDMARK_CUT
+    cut = getattr(rc, "landmarks", {}).get("cut")
+    if cut is not None:
+        LANDMARK_CUT = [(str(n), float(x), float(y), float(r)) for n, x, y, r in cut]
+    zones = [z for z in rc.detail_zones if z.get("kit") == "facade-edges"]
+    if not zones:
+        return
+    z = zones[0]
+    STREETS = tuple(z["streets"])
+    LAKE_NEAR = float(z["nearWater"]["maxDist"])
+    WITHIN = (float(z["within"]["maxAbsEast"]), float(z["within"]["maxAbsNorth"]))
+    e = z["edge"]
+    MIN_EDGE, FACE_DIST, FACING_MIN = float(e["minLen"]), float(e["streetMaxDist"]), float(e["facingMin"])
 
 
 def levels_of(b):
@@ -87,7 +112,7 @@ def classify(kept, lake, roads):
     for b in kept:
         b["detail"] = []
         c = b["c"]
-        if abs(c[0]) > 700 or abs(c[1]) > 800:
+        if abs(c[0]) > WITHIN[0] or abs(c[1]) > WITHIN[1]:
             continue
         if O.ring_dist(c, outer) > LAKE_NEAR:
             continue
@@ -95,14 +120,14 @@ def classify(kept, lake, roads):
         for i in range(len(r)):
             a, bb = r[i], r[(i + 1) % len(r)]
             L = math.hypot(bb[0] - a[0], bb[1] - a[1])
-            if L < 3.0:
+            if L < MIN_EDGE:
                 continue
             m = ((a[0] + bb[0]) / 2, (a[1] + bb[1]) / 2)
             nx, ny = (bb[1] - a[1]) / L, -(bb[0] - a[0]) / L  # outward normal for CCW rings
             d, q, _ = sg.nearest(m, FACE_DIST)
             if q is None:
                 continue
-            if (q[0] - m[0]) * nx + (q[1] - m[1]) * ny > 0.3 * d:
+            if (q[0] - m[0]) * nx + (q[1] - m[1]) * ny > FACING_MIN * d:
                 b["detail"].append(i)
         n += bool(b["detail"])
     return n

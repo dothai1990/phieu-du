@@ -11,9 +11,60 @@ import region as _region  # noqa: E402  (D18/P2: snapshot dir comes from pipelin
 RAW = _region.load("ha-noi").base_osm_dir()
 
 
+# ---- D18 / P3a: per-tile source + view. Default (no use_source call) = v1 behaviour: whole base snapshot, no filter.
+_SRC = None            # None | ("snapshot", dir) | ("tile", file.json.gz)
+_VIEW = None           # None | {"default": (S,W,N,E), "water": (S,W,N,E)} lat/lon boxes: elements whose bounds miss the box are skipped
+_CACHE = {}            # source key -> {layer: [elements]}   (a base snapshot is parsed once per process)
+
+
+def use_source(kind=None, path=None):
+    """kind 'snapshot' (path = dir with <layer>.json) | 'tile' (path = .json.gz written by fetch_osm.py) | None (back to v1 RAW)."""
+    global _SRC
+    _SRC = (kind, path) if kind else None
+
+
+def use_view(default=None, water=None):
+    """Lat/lon boxes (S,W,N,E) that limit what load() returns (context margin of a tile); water layer gets its own, wider box."""
+    global _VIEW
+    _VIEW = None if default is None else {"default": default, "water": water or default}
+
+
+def _layer(name):
+    if _SRC is None:
+        with open(os.path.join(RAW, name + ".json"), encoding="utf8") as f:
+            return json.load(f)["elements"]
+    key = _SRC
+    if key not in _CACHE:
+        if len(_CACHE) >= 2:
+            _CACHE.pop(next(iter(_CACHE)))
+        if key[0] == "tile":
+            import gzip
+            with gzip.open(key[1], "rt", encoding="utf8") as f:
+                _CACHE[key] = {k: v.get("elements", []) for k, v in json.load(f)["layers"].items()}
+        else:
+            _CACHE[key] = {}
+    if key[0] == "snapshot" and name not in _CACHE[key]:
+        with open(os.path.join(key[1], name + ".json"), encoding="utf8") as f:
+            _CACHE[key][name] = json.load(f)["elements"]
+    return _CACHE[key].get(name, [])
+
+
+def _hits(e, box):
+    s, w, n, ee = box
+    b = e.get("bounds")
+    if b:
+        return b["maxlat"] >= s and b["minlat"] <= n and b["maxlon"] >= w and b["minlon"] <= ee
+    if "lat" in e:
+        return s <= e["lat"] <= n and w <= e["lon"] <= ee
+    return True
+
+
 def load(name):
-    with open(os.path.join(RAW, name + ".json"), encoding="utf8") as f:
-        return json.load(f)["elements"]
+    els = _layer(name)
+    if _VIEW is not None:
+        box = _VIEW["water"] if name == "water" else _VIEW["default"]
+        els = [e for e in els if _hits(e, box)]
+    return els
 
 
 def pts_of(geom):
@@ -97,6 +148,8 @@ def seg_dist(p, a, b):
 
 
 def ring_dist(p, r):
+    if not r:
+        return 1e9           # empty ring (tile without a lake): infinitely far
     return min(seg_dist(p, r[i], r[(i + 1) % len(r)])[0] for i in range(len(r)))
 
 
@@ -177,6 +230,9 @@ def load_buildings():
             out.append({"id": e["id"] * 10 + k if e["type"] == "relation" else e["id"], "ring": ccw(r), "tags": t,
                         "part": "building:part" in t and "building" not in t})
     return out
+
+
+NOLAKE = ([], [])      # tile without a lake in its context: empty outer ring (pip -> False, ring_dist -> 1e9)
 
 
 def load_lake():

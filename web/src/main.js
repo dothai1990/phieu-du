@@ -1,5 +1,6 @@
 // Entry: builds the stage, loads assets (or placeholders), runs the loop.
-// Debug URL params: autostart=1, cam=overview|fly|landed|thaprua|thehuc|street, q=low|high, x/y/z, yaw/pitch (degrees), selftest=1, fps=1
+// Debug URL params: autostart=1, cam=overview|fly|landed|thaprua|thehuc|street, q=low|high, x/y/z, yaw/pitch (degrees), selftest=1, fps=1,
+// stream=0 (v1 whole-city files; default = tile streaming whenever the manifest has a region.json), region=<id>, spawn=<id>
 import * as THREE from 'three';
 import { CFG, DEFAULT_ATTRIBUTION, boundsFromManifest } from './config.js';
 import { Stage } from './stage.js';
@@ -17,6 +18,7 @@ import { GrassSystem } from './grass.js';
 import { loadGroundTextures, patchGroundMaterial, isGrassMaterial, buildWetField } from './groundmat.js';
 import { loadAssets, prepareStatic, mergeTiles, extractWater, attributionList, fetchManifest, loadRegion, loadRegionFeatures, createGltfLoader } from './assets.js';
 import { TileStream } from './stream.js';
+import { TileMaskBounds } from './bounds.js';
 import { MaterialStore } from './materials.js';
 import { patchBuildingMaterials, patchRoads, setupAO, setNearDetail, setRoofProps, aoUniform } from './buildingmat.js';
 import { NearDetail } from './neardetail.js';
@@ -62,28 +64,48 @@ const pigeon = new Pigeon();
 let characters = null, charId = null, charBusy = false;
 let grassOn = false;
 let player = null, lake = null, grass = null, near = null, roofProps = null, atlas = null, stream = null, treeLayer = null;
+let regionList = [], regionInfo = null, spawnList = [], spawnId = null; // D18 S3: manifest regions, the loaded region, its start points
 let state = 'loading'; // loading | menu | play | pause
 let frozenCam = false;
 app.world = world; app.input = input;
 
 async function init() {
   ui.setProgress(0);
-  if (params.has('selftest') && params.get('stream') === '1') await import('./streamtest.js'); // its geometry-upload tracker must see the first frame
+  const wantStream = params.get('stream') !== '0'; // D18 S3: streaming is the default; ?stream=0 = the v1 whole-city files
+  if (params.has('selftest') && wantStream) await import('./streamtest.js'); // its geometry-upload tracker must see the first frame
   // HDRI sky light loads alongside the assets; if it fails the procedural sky stays
   const envJob = stage.loadEnvironment(new URL('../assets/' + CFG.hdri, import.meta.url).href)
     .catch((e) => console.warn('hdri not loaded, using procedural sky:', e?.message || e));
-  // D18 (?stream=1): the city comes as 200 m tiles from regions/<id>/region.json (stream.js); water + landmarks from the region features. Without a region: v1 path.
-  let regionInfo = null;
-  if (params.get('stream') === '1') {
-    regionInfo = await loadRegion(await fetchManifest(), params);
-    if (!regionInfo) console.warn('stream=1 but no region.json found: using the v1 city');
+  // D18: the city comes as 200 m tiles from regions/<id>/region.json (stream.js); water + landmarks from the region features. No region.json: v1 path.
+  // Region: ?region= > the saved choice (localStorage phieudu.region) > manifest.defaultRegion > the first one.
+  if (wantStream) {
+    let man = null;
+    try { man = await fetchManifest(); } catch (e) { /* loadAssets reports a missing manifest */ }
+    regionList = (man?.regions || []).filter((r) => r?.id).map((r) => ({ id: r.id, name: r.name || r.id }));
+    const saved = readSaved(REGION_KEY);
+    const pick = params.get('region') || (regionList.some((r) => r.id === saved) ? saved : null);
+    regionInfo = man ? await loadRegion(man, { get: (k) => (k === 'region' && pick ? pick : params.get(k)) }) : null;
+    if (!regionInfo) console.warn(params.get('stream') === '1' ? 'stream=1 but no region.json found: using the v1 city' : 'no region.json found: using the v1 city');
   }
+  app.streamOn = !!regionInfo;
   const assets = await loadAssets(stage.renderer, (p) => ui.setProgress(p * 0.7),
     regionInfo ? { skip: ['city', 'colliders', 'trees', 'nearDetail', 'roofProps', ...(regionInfo.region.features?.landmarks ? ['landmarks'] : [])] } : {}); // W1b: near / trees / roof props come per tile
   await envJob;
   const groundOk = params.get('ground') === '0' ? false : await loadGroundTextures(new URL('../assets/', import.meta.url).href);
   app.assets = assets;
-  ui.setRegion(assets.manifest?.region);
+  ui.setRegion(regionInfo?.region.name ?? assets.manifest?.region);
+  if (regionInfo) { // region picker (hidden with one region) + start points of the loaded region
+    spawnList = (regionInfo.region.spawns || []).filter((s) => s?.id && Number.isFinite(s.x) && Number.isFinite(s.z));
+    spawnId = spawnList.some((s) => s.id === params.get('spawn')) ? params.get('spawn') : spawnList[0]?.id || null;
+    ui.setRegions(regionList, regionInfo.id);
+    ui.setSpawns(spawnList.map((s) => ({ id: s.id, name: s.name || s.id })), spawnId);
+    ui.onRegion = switchRegion;
+    ui.onSpawn = (id) => {
+      if (id === spawnId || !spawnList.some((s) => s.id === id)) return;
+      spawnId = id; ui.setSpawn(id);
+      if (state === 'menu' && player) { placePlayer(); for (let i = 0; i < 3; i++) player.updateCamera(1 / 60); } // tiles around it stream in while the menu is up; the bird waits for them (streamHeld)
+    };
+  }
 
   // --- scenery: real city or placeholder
   let waterInfo = null;
@@ -218,7 +240,8 @@ async function init() {
         const s = m.geometry.boundingSphere;
         if (m.name.startsWith('GroundTile') || (s && lake.distToWater(s.center.x, s.center.z) - s.radius > MIRROR_TILE_R)) lake.reflectionHide.push(m);
       }
-      for (const o of tl.other) if (isNoCol(o) || small(o)) lake.reflectionHide.push(o);
+      // base ground of a tile (staged pipeline: node Ground_Base_<tx>_<tz> in the tile city.glb; today it is Ground_Base in features/water.glb) is a single mesh, not merged into GroundTile_*: hide it in the mirror like them
+      for (const o of tl.other) if (isNoCol(o) || small(o) || /^Ground_Base/.test(o.name)) lake.reflectionHide.push(o);
     };
     stream.onDetach = (tl) => {
       near?.removeTile(tl.key); roofProps?.removeTile(tl.key); treeLayer?.userData.removeTrees?.(tl.key); grass?.removeTile(tl.key);
@@ -293,13 +316,10 @@ async function init() {
       for (let i = 0; i < 3; i++) player.updateCamera(1 / 60);
     } finally { charBusy = false; }
   };
-  { // D27 flight boundary: manifest bbox inset, else the loaded city bounds
-    let b = boundsFromManifest(assets.manifest);
-    if (!b && regionInfo) { // region.json bbox (lat/lon) else the union of the tile rects, inset
-      const rg = regionInfo.region;
-      b = rg.bbox ? boundsFromManifest({ bbox: rg.bbox, coordinates: { origin: rg.origin } }) : null;
-      if (!b) { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const t of stream.tiles.values()) { x0 = Math.min(x0, t.rect[0]); z0 = Math.min(z0, t.rect[1]); x1 = Math.max(x1, t.rect[2]); z1 = Math.max(z1, t.rect[3]); } const i = CFG.bounds.inset; b = { x0: x0 + i, x1: x1 - i, z0: z0 + i, z1: z1 - i }; }
-    }
+  { // flight boundary. D18: the built tiles of the region (bounds.js, nearest unbuilt tile minus the inset); v1: manifest bbox inset, else the scenery box
+    const rg = regionInfo?.region; // the tile grid sticks out past the data at the rim: also stay `inset` inside the region bbox (see bounds.js)
+    const clip = rg?.bbox ? boundsFromManifest({ bbox: rg.bbox, coordinates: { origin: rg.origin } }, 0) : null;
+    let b = rg ? new TileMaskBounds(rg.tiles, rg.tile || 200, CFG.bounds.inset, clip) : boundsFromManifest(assets.manifest);
     if (!b) { const bb = new THREE.Box3().setFromObject(scenery), i = CFG.bounds.inset; if (!bb.isEmpty()) b = { x0: bb.min.x + i, x1: bb.max.x - i, z0: bb.min.z + i, z1: bb.max.z - i }; }
     player.setBounds(b);
   }
@@ -378,10 +398,31 @@ function groundAt(x, z) {
   return g && !g.water ? g.y : 0;
 }
 
+// D18 S3: the chosen start point of the region (x, y, z, yaw), else the built-in CFG.spawn (v1 / region without spawns)
+function curSpawn() {
+  const s = spawnList.find((q) => q.id === spawnId);
+  return s ? { x: s.x, y: Number.isFinite(s.y) ? s.y : CFG.spawn.y, z: s.z, yaw: s.yaw || 0 } : CFG.spawn;
+}
+app.curSpawn = curSpawn;
+
+const REGION_KEY = 'phieudu.region';
+function readSaved(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function writeSaved(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* storage blocked */ } }
+// Picking another region: remember it and start over with it (the page reload drops every tile, feature, material and system of the old region, so
+// nothing of it can leak into the new one). The menu comes back with the new region loaded.
+function switchRegion(id) {
+  if (!id || id === regionInfo?.id) return;
+  writeSaved(REGION_KEY, id);
+  const u = new URL(location.href);
+  u.searchParams.set('region', id); u.searchParams.delete('spawn'); u.searchParams.delete('regionUrl');
+  location.href = u.href;
+}
+app.switchRegion = switchRegion;
+
 // Where placePlayer() will put the bird, without needing any ground yet (stream.prime loads the tiles around it first).
 function spawnXZ() {
   const p = (k, d) => (params.has(k) ? parseFloat(params.get(k)) : d);
-  const cam = params.get('cam'), sp = CFG.spawn;
+  const cam = params.get('cam'), sp = curSpawn();
   if (cam === 'landed') return { x: p('x', 108), z: p('z', 120) };
   if (cam === 'fly') return { x: p('x', -122), z: p('z', 40) };
   if (cam === 'thaprua' || cam === 'thehuc') {
@@ -396,7 +437,7 @@ function placePlayer() {
   const p = (k, d) => (params.has(k) ? parseFloat(params.get(k)) : d);
   const deg = (k, d) => THREE.MathUtils.degToRad(p(k, d)); // yaw/pitch URL params are degrees
   const cam = params.get('cam');
-  const sp = CFG.spawn;
+  const sp = curSpawn();
   if (cam === 'landed') {
     const x = p('x', 108), z = p('z', 120);
     player.spawn({ x, y: groundAt(x, z), z, yaw: deg('yaw', 90) }, 'walk');
@@ -424,7 +465,7 @@ function placePlayer() {
     player.aimPitch = deg('pitch', -4); player.camDist = p('dist', 2.6);
     app.street = s;
   } else {
-    player.spawn({ ...sp, x: p('x', sp.x), y: p('y', sp.y), z: p('z', sp.z), yaw: deg('yaw', sp.yaw) });
+    player.spawn({ ...sp, x: p('x', sp.x), y: p('y', sp.y), z: p('z', sp.z), yaw: deg('yaw', THREE.MathUtils.radToDeg(sp.yaw)) });
     if (params.has('pitch')) player.aimPitch = deg('pitch', 0);
   }
 }
@@ -474,7 +515,7 @@ input.onKeyPress = (code) => {
   else if (code === 'KeyR' && state === 'play') placePlayerDefault();
   else if (code === 'Escape' && state === 'play' && !input.locked) pause();
 };
-function placePlayerDefault() { player.spawn({ ...CFG.spawn }); }
+function placePlayerDefault() { player.spawn({ ...curSpawn() }); }
 
 // Frame loop
 let last = performance.now();

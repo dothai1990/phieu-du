@@ -1,7 +1,8 @@
 // D18 tile streamer (?stream=1). Loads/unloads the 200 m tiles listed in a region.json (see docs/D18_PLAN.md 1.3, 3.2, 3.3):
 //   priority = distance (camera, and the bird 3 s ahead) x view direction; <= CFG.stream.concurrent fetches; attach (material swap + merge) is a
 //   generator run within CFG.stream.attachMs per frame, one tile at a time; BVH per mesh within CFG.stream.bvhMs per frame, only for tiles near the bird;
-//   delayed unload with full dispose (geometries, BVH); the tile under the bird is pinned; a byte budget (region `gpu` estimate) caps what stays loaded.
+//   delayed unload with full dispose (geometries, BVH); the tile under the bird is pinned; a byte budget (region `gpu` estimate) caps what stays loaded:
+//   over budget, tiles outside the needed ring (want) go least-recently-needed first (D18 S3); the ring itself is never evicted.
 // W1b: besides city.glb a tile brings near.glb / props.json / trees.json (layers: which ones to read); they are fetched together and handed to the systems
 //   (neardetail / props / trees / grass) by main.js through `layerAttach(tile)` (a generator, run inside the attach slices) and `onDetach(tile)`.
 import * as THREE from 'three';
@@ -42,7 +43,7 @@ export class TileStream {
         url: new URL(f.file, this.base).href, gpu: (f.gpu || (f.bytes || 0) * 4) + (this.layers.near && near ? near.gpu || (near.bytes || 0) * 4 : 0), tris: f.tris || 0,
         urls: { near: lf('near'), props: lf('props'), trees: lf('trees') }, extra: null, counts: null,
         state: 'none', root: null, gltf: null, draw: [], cols: [], other: [], colIdx: 0, colDone: false,
-        d: 1e9, score: 1e9, pinned: false, needCol: false, keepCol: false, want: false, keep: false, unloadAt: 0, errAt: 0,
+        d: 1e9, score: 1e9, pinned: false, needCol: false, keepCol: false, want: false, keep: false, unloadAt: 0, errAt: 0, lastWant: 0,
       });
     }
     this.setQuality(quality);
@@ -53,7 +54,7 @@ export class TileStream {
     this.lastPlan = 0; this.vel = { x: 0, z: 0 }; this.lastPos = null;
     this.focus = { x: 0, z: 0 };
     this.log = [];                                    // per attached tile: { key, ms, steps, maxStep, bvhMs, bvhMax }
-    this.stats = { attached: 0, unloaded: 0, fetched: 0, maxStepMs: 0, maxBvhMs: 0, errors: 0 };
+    this.stats = { attached: 0, unloaded: 0, evicted: 0, fetched: 0, maxStepMs: 0, maxBvhMs: 0, errors: 0, peakGpuMB: 0 };
     this.holdFrames = 0;
   }
 
@@ -63,6 +64,10 @@ export class TileStream {
     this.range = c.range[q] || c.range.low;
     this.budget = (c.budgetMB[q] || c.budgetMB.low) * 1048576;
   }
+
+  setBudgetMB(mb) { this.budget = mb * 1048576; }
+  // bytes (estimate) of what is loaded or on its way: attached, attaching, decoded, fetching
+  gpuHeld() { let b = 0; for (const t of this.tiles.values()) if (t.state !== 'none' && t.state !== 'error') b += t.gpu; return b; }
 
   tileAt(x, z) { for (const t of this.tiles.values()) if (inRect(x, z, t.rect)) return t; return null; }
   attached() { let n = 0; for (const t of this.tiles.values()) if (t.state === 'attached') n++; return n; }
@@ -111,7 +116,7 @@ export class TileStream {
       tl.keepCol = tl.pinned || dBird < c.collideR + c.collideHyst;
       list.push(tl);
     }
-    // collision tiles first, then by score; the byte budget cuts the tail (the cut is deterministic, so nothing thrashes)
+    // collision tiles first, then by score; the byte budget cuts the tail of what is WANTED (the cut is deterministic, so nothing thrashes)
     list.sort((a, b) => (b.pinned - a.pinned) || (b.needCol - a.needCol) || (a.score - b.score));
     let cum = 0;
     this.queue.length = 0;
@@ -119,11 +124,24 @@ export class TileStream {
       cum += tl.gpu;
       const must = tl.pinned || tl.needCol;
       tl.want = must || (tl.d < this.range && cum <= this.budget);
-      tl.keep = tl.want || (tl.d < this.range * c.hysteresis && cum <= this.budget * 1.15);
+      tl.keep = tl.want || tl.d < this.range * c.hysteresis;
+      if (tl.want) { tl.lastWant = t; tl.evict = false; }
       if (tl.state === 'error' && t - tl.errAt > 10000) tl.state = 'none';
       if (tl.state === 'none' && tl.want) this.queue.push(tl);
       if (tl.keep) tl.unloadAt = 0;
       else if ((tl.state === 'attached' || tl.state === 'decoded') && !tl.unloadAt) tl.unloadAt = t + c.unloadDelay * 1000;
+    }
+    // over budget: evict least-recently-needed tiles that are not in the needed ring (want) - tiles already due to go first, then the oldest
+    let held = this.gpuHeld();
+    this.stats.peakGpuMB = Math.max(this.stats.peakGpuMB, +(held / 1048576).toFixed(1));
+    if (held > this.budget) {
+      const cand = list.filter((tl) => !tl.want && (tl.state === 'attached' || tl.state === 'decoded'));
+      cand.sort((a, b) => (a.keep - b.keep) || (a.lastWant - b.lastWant));
+      for (const tl of cand) {
+        if (held <= this.budget) break;
+        tl.keep = false; tl.evict = true; tl.unloadAt = Math.min(tl.unloadAt || t, t);
+        held -= tl.gpu;
+      }
     }
   }
 
@@ -230,7 +248,7 @@ export class TileStream {
     }
   }
   unload(tl) {
-    if (tl.state === 'decoded') { this._dropDecoded(tl); return; }
+    if (tl.state === 'decoded') { this._dropDecoded(tl); tl.evict = false; return; }
     if (tl.state !== 'attached') return;
     this.onDetach?.(tl);
     this.world.removeTile(tl.key);
@@ -238,6 +256,8 @@ export class TileStream {
     disposeTree(tl.root);                                              // geometries (merged + cell copies + detail) and BVHs; materials are shared
     tl.root = null; tl.draw = []; tl.cols = []; tl.other = []; tl.colIdx = 0; tl.colDone = false; tl.unloadAt = 0; tl.state = 'none'; tl.logRec = null; tl.counts = null;
     this.stats.unloaded++;
+    if (tl.evict) this.stats.evicted++;
+    tl.evict = false;
   }
   unloadAll() { for (const tl of this.tiles.values()) { if (tl.state === 'fetching') tl.state = 'none'; this.unload(tl); } }
 

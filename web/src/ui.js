@@ -8,6 +8,7 @@ export class UI {
     this.alt = $('alt'); this.edge = $('edgehint'); this._edgeT = -1e9;
     this.qBtns = [...document.querySelectorAll('[data-quality] button')];
     this.onQuality = null;
+    this.onRegion = null; this.onSpawn = null; // D18 S3: region / start point picked on the start screen
     this.onChar = null; // D19: called with the character id when the player picks one on the start screen
     this.chBtns = []; this.chNotes = {};
     for (const b of this.qBtns) b.addEventListener('click', () => this.onQuality?.(b.dataset.q));
@@ -37,6 +38,28 @@ export class UI {
   setRegion(r) {
     const t = typeof r === 'string' ? r : r?.name ?? r?.title;
     if (t) $('region').textContent = t;
+  }
+
+  // D18 S3: region picker on the start screen. list = [{id, name}] from the manifest; one region (or none) = just the name line, no buttons.
+  // Picking a region calls onRegion(id); picking a start point (several per region) calls onSpawn(id).
+  setRegions(list, current) {
+    this._fillSeg($('regionrow'), document.querySelector('[data-regions]'), list, current, 'r', (id) => this.onRegion?.(id));
+  }
+  setSpawns(list, current) {
+    this._fillSeg($('spawnrow'), document.querySelector('[data-spawns]'), list, current, 's', (id) => this.onSpawn?.(id));
+  }
+  setSpawn(id) { for (const b of document.querySelectorAll('[data-spawns] button')) b.classList.toggle('on', b.dataset.s === id); }
+  _fillSeg(row, box, list, current, key, onPick) {
+    box.textContent = '';
+    row.hidden = !(list?.length > 1);
+    if (row.hidden) return;
+    for (const it of list) {
+      const b = document.createElement('button');
+      b.dataset[key] = it.id; b.textContent = it.name;
+      b.classList.toggle('on', it.id === current);
+      b.addEventListener('click', () => onPick(it.id));
+      box.appendChild(b);
+    }
   }
 
   // D19: character selector on the start screen. chars = [{id, name, note}], one button each; the note of the chosen one shows underneath.
