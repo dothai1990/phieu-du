@@ -30,7 +30,7 @@ python setup/install.py all        # play + pipeline + data
 ```
 - `--check`: chỉ báo cáo, không đổi gì. `--tools-dir D:\tools` hoặc biến `HOGUOM_TOOLS`: đổi nơi cài Blender (mặc định `tools/` trong repo, đã git-ignore).
 - `pipeline`: tải Blender 4.5.18 LTS (zip ~400 MB, tải từng đoạn 32 MB, tiếp tục được), kiểm sha256 theo `setup/tools.lock.json`, giải nén, tạo thư mục `portable/`, cài BlenderGIS (commit cố định trong lock), bật add-on, thử import các module. Ghi đường dẫn vào `setup/local_paths.json` (git-ignore) để script đọc.
-- `data`: `data/raw` đã nằm trong repo (LFS) nên dựng lại không cần mạng. Nếu thiếu file, lệnh báo script tải tương ứng; thêm `--fetch` để chạy luôn (`pipeline/fetch_osm.py`, `pipeline/fetch_textures.py`, `pipeline/landmarks/fetch_*.py`).
+- `data`: `data/raw` đã nằm trong repo (LFS) nên dựng lại không cần mạng. Nếu thiếu file, lệnh báo script tải tương ứng; thêm `--fetch` để chạy luôn (`pipeline/fetch_osm.py` — không tham số = khôi phục ảnh chụp OSM nền `data/raw/osm/ha-noi/base_20261217/` + tile trong sổ `ledger.json`; tile mới theo vùng: `fetch_osm.py --region ha-noi --tiles missing`; `pipeline/fetch_textures.py`, `pipeline/landmarks/fetch_*.py`).
 - Dựng: xem [BUILD.md](BUILD.md) (thay đường dẫn Blender bằng giá trị trong `setup/local_paths.json`, in ra bằng `python setup/blender_path.py`).
 - Cập nhật manifest dữ liệu sau khi cố ý đổi `data/raw`: `python setup/make_data_manifest.py`.
 - Ảnh gốc Wikimedia của atlas cửa (`data/raw/facade_refs/`) KHÔNG nằm trong git (chỉ `refs.json`). Chỉ cần khi cắt lại atlas: `python -I pipeline/facade_atlas/restore_refs.py` tải lại (chậm, lịch sự, chạy lại được) trước `rectify.py`/`pack_atlas.py`. Chạy web và dựng near không cần (Cập nhật: 2026-12-21).

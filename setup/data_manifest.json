@@ -313,29 +313,37 @@
    "size": 11054,
    "sha256": "18bc352404252c06cb0f7110fe295f40829a3760a295d7e7d684c6967fe23fc7"
   },
-  "osm/buildings.json": {
+  "osm/ha-noi/base_20261217/buildings.json": {
    "size": 5300584,
    "sha256": "b7b80d000e6c92480e382a6824813a558f59d007cf6a65559193a3bf2acc7f9e"
   },
-  "osm/green.json": {
+  "osm/ha-noi/base_20261217/green.json": {
    "size": 209479,
    "sha256": "f5e9969155c776c2317f129ff69c3ce3de824e31300c99dadc78dce032dc489e"
   },
-  "osm/highways.json": {
+  "osm/ha-noi/base_20261217/highways.json": {
    "size": 1109535,
    "sha256": "d128b7b664d6ff3e1f9f7738c4109ec34f209532e862448f0a869783351dbdb9"
   },
-  "osm/landmarks.json": {
+  "osm/ha-noi/base_20261217/landmarks.json": {
    "size": 223251,
    "sha256": "6bd1ff97da559231244f1a0ca78841e87adfa71a209c68052d1442016e6881d3"
   },
-  "osm/trees.json": {
+  "osm/ha-noi/base_20261217/trees.json": {
    "size": 115134,
    "sha256": "d05d8e24d5801db939ab533d02c9c14834247d9fa5d0da16793a6f8d9b48b49b"
   },
-  "osm/water.json": {
+  "osm/ha-noi/base_20261217/water.json": {
    "size": 15201,
    "sha256": "f8a6e0217134be67d0acea49efec481fbd9b0da57716b16e910a6e23b65549a0"
+  },
+  "osm/ha-noi/ledger.json": {
+   "size": 4406,
+   "sha256": "c1b3e0518662df6c52d33f536b96d86c9318e8f29131da38c983fb6ba117d58a"
+  },
+  "osm/ha-noi/tiles/4_0.json.gz": {
+   "size": 41094,
+   "sha256": "fcb6823a77911869db5dcffc3c7dadf408b0650276b72163cdd65e46738760b0"
   },
   "pigeon/atlas.png": {
    "size": 379406,

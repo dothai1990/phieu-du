@@ -1,0 +1,268 @@
+{
+ "version": 1,
+ "region": "ha-noi",
+ "snapshots": {
+  "base_20261217": {
+   "dir": "ha-noi/base_20261217",
+   "fetched": "2026-12-17",
+   "bbox": [
+    21.0215,
+    105.8455,
+    21.0355,
+    105.8585
+   ],
+   "layers": [
+    "buildings",
+    "highways",
+    "water",
+    "green",
+    "trees",
+    "landmarks"
+   ]
+  }
+ },
+ "tiles": {
+  "-4_-4": {
+   "snapshot": "base_20261217"
+  },
+  "-4_-3": {
+   "snapshot": "base_20261217"
+  },
+  "-4_-2": {
+   "snapshot": "base_20261217"
+  },
+  "-4_-1": {
+   "snapshot": "base_20261217"
+  },
+  "-4_0": {
+   "snapshot": "base_20261217"
+  },
+  "-4_1": {
+   "snapshot": "base_20261217"
+  },
+  "-4_2": {
+   "snapshot": "base_20261217"
+  },
+  "-4_3": {
+   "snapshot": "base_20261217"
+  },
+  "-4_4": {
+   "snapshot": "base_20261217"
+  },
+  "-3_-4": {
+   "snapshot": "base_20261217"
+  },
+  "-3_-3": {
+   "snapshot": "base_20261217"
+  },
+  "-3_-2": {
+   "snapshot": "base_20261217"
+  },
+  "-3_-1": {
+   "snapshot": "base_20261217"
+  },
+  "-3_0": {
+   "snapshot": "base_20261217"
+  },
+  "-3_1": {
+   "snapshot": "base_20261217"
+  },
+  "-3_2": {
+   "snapshot": "base_20261217"
+  },
+  "-3_3": {
+   "snapshot": "base_20261217"
+  },
+  "-3_4": {
+   "snapshot": "base_20261217"
+  },
+  "-2_-4": {
+   "snapshot": "base_20261217"
+  },
+  "-2_-3": {
+   "snapshot": "base_20261217"
+  },
+  "-2_-2": {
+   "snapshot": "base_20261217"
+  },
+  "-2_-1": {
+   "snapshot": "base_20261217"
+  },
+  "-2_0": {
+   "snapshot": "base_20261217"
+  },
+  "-2_1": {
+   "snapshot": "base_20261217"
+  },
+  "-2_2": {
+   "snapshot": "base_20261217"
+  },
+  "-2_3": {
+   "snapshot": "base_20261217"
+  },
+  "-2_4": {
+   "snapshot": "base_20261217"
+  },
+  "-1_-4": {
+   "snapshot": "base_20261217"
+  },
+  "-1_-3": {
+   "snapshot": "base_20261217"
+  },
+  "-1_-2": {
+   "snapshot": "base_20261217"
+  },
+  "-1_-1": {
+   "snapshot": "base_20261217"
+  },
+  "-1_0": {
+   "snapshot": "base_20261217"
+  },
+  "-1_1": {
+   "snapshot": "base_20261217"
+  },
+  "-1_2": {
+   "snapshot": "base_20261217"
+  },
+  "-1_3": {
+   "snapshot": "base_20261217"
+  },
+  "-1_4": {
+   "snapshot": "base_20261217"
+  },
+  "0_-4": {
+   "snapshot": "base_20261217"
+  },
+  "0_-3": {
+   "snapshot": "base_20261217"
+  },
+  "0_-2": {
+   "snapshot": "base_20261217"
+  },
+  "0_-1": {
+   "snapshot": "base_20261217"
+  },
+  "0_0": {
+   "snapshot": "base_20261217"
+  },
+  "0_1": {
+   "snapshot": "base_20261217"
+  },
+  "0_2": {
+   "snapshot": "base_20261217"
+  },
+  "0_3": {
+   "snapshot": "base_20261217"
+  },
+  "0_4": {
+   "snapshot": "base_20261217"
+  },
+  "1_-4": {
+   "snapshot": "base_20261217"
+  },
+  "1_-3": {
+   "snapshot": "base_20261217"
+  },
+  "1_-2": {
+   "snapshot": "base_20261217"
+  },
+  "1_-1": {
+   "snapshot": "base_20261217"
+  },
+  "1_0": {
+   "snapshot": "base_20261217"
+  },
+  "1_1": {
+   "snapshot": "base_20261217"
+  },
+  "1_2": {
+   "snapshot": "base_20261217"
+  },
+  "1_3": {
+   "snapshot": "base_20261217"
+  },
+  "1_4": {
+   "snapshot": "base_20261217"
+  },
+  "2_-4": {
+   "snapshot": "base_20261217"
+  },
+  "2_-3": {
+   "snapshot": "base_20261217"
+  },
+  "2_-2": {
+   "snapshot": "base_20261217"
+  },
+  "2_-1": {
+   "snapshot": "base_20261217"
+  },
+  "2_0": {
+   "snapshot": "base_20261217"
+  },
+  "2_1": {
+   "snapshot": "base_20261217"
+  },
+  "2_2": {
+   "snapshot": "base_20261217"
+  },
+  "2_3": {
+   "snapshot": "base_20261217"
+  },
+  "2_4": {
+   "snapshot": "base_20261217"
+  },
+  "3_-4": {
+   "snapshot": "base_20261217"
+  },
+  "3_-3": {
+   "snapshot": "base_20261217"
+  },
+  "3_-2": {
+   "snapshot": "base_20261217"
+  },
+  "3_-1": {
+   "snapshot": "base_20261217"
+  },
+  "3_0": {
+   "snapshot": "base_20261217"
+  },
+  "3_1": {
+   "snapshot": "base_20261217"
+  },
+  "3_2": {
+   "snapshot": "base_20261217"
+  },
+  "3_3": {
+   "snapshot": "base_20261217"
+  },
+  "3_4": {
+   "snapshot": "base_20261217"
+  },
+  "4_0": {
+   "snapshot": "tile",
+   "file": "tiles/4_0.json.gz",
+   "bytes": 41094,
+   "sha256": "fcb6823a77911869db5dcffc3c7dadf408b0650276b72163cdd65e46738760b0",
+   "fetched": "2026-12-21",
+   "osmBase": "2026-12-21T04:05:46Z",
+   "bbox": [
+    21.02609,
+    105.859234,
+    21.029703,
+    105.863082
+   ],
+   "counts": {
+    "buildings": 424,
+    "highways": 33,
+    "water": 3,
+    "green": 1,
+    "trees": 0,
+    "landmarks": 0
+   }
+  }
+ },
+ "owners": {
+  "info": "P3 fills: OSM building id -> tile key that owns it (plan 2.3, filled at the first build of each tile); empty until then",
+  "buildings": {}
+ }
+}

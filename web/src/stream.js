@@ -2,7 +2,8 @@
 //   priority = distance (camera, and the bird 3 s ahead) x view direction; <= CFG.stream.concurrent fetches; attach (material swap + merge) is a
 //   generator run within CFG.stream.attachMs per frame, one tile at a time; BVH per mesh within CFG.stream.bvhMs per frame, only for tiles near the bird;
 //   delayed unload with full dispose (geometries, BVH); the tile under the bird is pinned; a byte budget (region `gpu` estimate) caps what stays loaded.
-// Temporary (W1a): tile near/props/trees files are NOT read; near_detail.glb / trees.json / props stay global v1 files (W1b makes them per tile).
+// W1b: besides city.glb a tile brings near.glb / props.json / trees.json (layers: which ones to read); they are fetched together and handed to the systems
+//   (neardetail / props / trees / grass) by main.js through `layerAttach(tile)` (a generator, run inside the attach slices) and `onDetach(tile)`.
 import * as THREE from 'three';
 import { CFG } from './config.js';
 import { createGltfLoader, mergeTileSteps, disposeTree, prepareStatic } from './assets.js';
@@ -17,7 +18,9 @@ const inRect = (x, z, r) => x >= r[0] && x < r[2] && z >= r[1] && z < r[3];
 
 export class TileStream {
   // region = { region, id, base } from assets.loadRegion; store = MaterialStore; parent = Object3D the tile scenes go into
-  constructor({ renderer, parent, world, store, regionInfo, quality = 'low' }) {
+  // layers = { near, props, trees }: which optional tile files are read (false = skipped: ?near=0 / ?props=0 / ?trees=0)
+  constructor({ renderer, parent, world, store, regionInfo, quality = 'low', layers = {} }) {
+    this.layers = { near: true, props: true, trees: true, ...layers };
     this.world = world; this.store = store; this.parent = parent;
     this.region = regionInfo.region; this.id = regionInfo.id; this.base = regionInfo.base;
     this.cfg = CFG.stream;
@@ -32,15 +35,19 @@ export class TileStream {
       const rect = rec.rect || [tx * T, tz * T, (tx + 1) * T, (tz + 1) * T];
       const box = rec.aabb ? [rec.aabb[0], rec.aabb[2], rec.aabb[3], rec.aabb[5]] : rect; // [x0, z0, x1, z1] of the real geometry
       const key = `${tx}_${tz}`;
+      const lf = (n) => (this.layers[n] && rec.files?.[n]?.file ? new URL(rec.files[n].file, this.base).href : null);
+      const near = rec.files?.near;
       this.tiles.set(key, {
         key, t: [tx, tz], rect, box, cx: (box[0] + box[2]) / 2, cz: (box[1] + box[3]) / 2,
-        url: new URL(f.file, this.base).href, gpu: f.gpu || (f.bytes || 0) * 4, tris: f.tris || 0,
+        url: new URL(f.file, this.base).href, gpu: (f.gpu || (f.bytes || 0) * 4) + (this.layers.near && near ? near.gpu || (near.bytes || 0) * 4 : 0), tris: f.tris || 0,
+        urls: { near: lf('near'), props: lf('props'), trees: lf('trees') }, extra: null, counts: null,
         state: 'none', root: null, gltf: null, draw: [], cols: [], other: [], colIdx: 0, colDone: false,
         d: 1e9, score: 1e9, pinned: false, needCol: false, keepCol: false, want: false, keep: false, unloadAt: 0, errAt: 0,
       });
     }
     this.setQuality(quality);
-    this.onAttach = null; this.onDetach = null;       // hooks(tile): main.js keeps the lake-mirror hide list in sync
+    this.onAttach = null; this.onDetach = null;       // hooks(tile): main.js keeps the lake-mirror hide list in sync; onDetach also frees the tile's near/props/trees/grass
+    this.layerAttach = null;                          // function*(tile): hands tile.extra { near: gltf|null, props: json|null, trees: json|null } to the systems (may yield between steps)
     this.job = null;                                  // current attach job { tile, gen, ms, steps, maxStep }
     this.queue = [];                                  // tiles to fetch, best first
     this.lastPlan = 0; this.vel = { x: 0, z: 0 }; this.lastPos = null;
@@ -130,13 +137,19 @@ export class TileStream {
       if (tl.state !== 'none') continue;
       tl.state = 'fetching'; n++;
       const t0 = now();
-      this.loader.loadAsync(tl.url).then((gltf) => {
+      const opt = (u, f) => (u ? f(u).catch((e) => { console.warn('stream: tile layer failed', u, e?.message || e); return null; }) : Promise.resolve(null)); // a failed layer never fails the tile
+      const json = (u) => fetch(u).then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status))));
+      Promise.all([this.loader.loadAsync(tl.url), opt(tl.urls.near, (u) => this.loader.loadAsync(u)), opt(tl.urls.props, json), opt(tl.urls.trees, json)]).then(([gltf, near, props, trees]) => {
         tl.fetchMs = now() - t0; this.stats.fetched++;
-        if (tl.state !== 'fetching') { disposeTree(gltf.scene); return; }
-        tl.gltf = gltf; tl.state = 'decoded';
+        const extra = { near, props, trees };
+        if (tl.state !== 'fetching') { disposeTree(gltf.scene); this._dropExtra(extra); return; }
+        tl.gltf = gltf; tl.extra = extra; tl.state = 'decoded';
       }).catch((e) => { console.warn('stream: tile failed', tl.key, e?.message || e); tl.state = 'error'; tl.errAt = now(); this.stats.errors++; });
     }
   }
+
+  _dropExtra(extra) { if (extra?.near) disposeTree(extra.near.scene); }
+  _dropDecoded(tl) { disposeTree(tl.gltf.scene); this._dropExtra(tl.extra); tl.gltf = null; tl.extra = null; tl.state = 'none'; }
 
   // ---- attach: one tile at a time, as a generator the frame budget slices ---------------------------------------------
   *_attachGen(tl) {
@@ -156,6 +169,9 @@ export class TileStream {
     tl.gltf = null;                                                    // parser caches/animations are not needed any more
     this.parent.add(root);
     root.updateMatrixWorld(true);
+    yield;
+    if (this.layerAttach) yield* this.layerAttach(tl);               // near / props / trees / grass of this tile
+    tl.extra = null;
     tl.state = 'attached'; tl.colIdx = 0; tl.colDone = !tl.cols.length;
     this.stats.attached++;
     this.onAttach?.(tl);
@@ -166,7 +182,7 @@ export class TileStream {
       let best = null;
       for (const tl of this.tiles.values()) if (tl.state === 'decoded' && (tl.want || tl.keep) && (!best || tl.score < best.score)) best = tl;
       // decoded but nobody wants it any more: drop it instead of attaching
-      for (const tl of this.tiles.values()) if (tl.state === 'decoded' && !tl.keep && !tl.pinned) { disposeTree(tl.gltf.scene); tl.gltf = null; tl.state = 'none'; }
+      for (const tl of this.tiles.values()) if (tl.state === 'decoded' && !tl.keep && !tl.pinned) this._dropDecoded(tl);
       if (!best) return;
       this.job = { tile: best, gen: this._attachGen(best), ms: 0, steps: 0, maxStep: 0 };
       best.state = 'attaching';
@@ -214,13 +230,13 @@ export class TileStream {
     }
   }
   unload(tl) {
-    if (tl.state === 'decoded') { disposeTree(tl.gltf.scene); tl.gltf = null; tl.state = 'none'; return; }
+    if (tl.state === 'decoded') { this._dropDecoded(tl); return; }
     if (tl.state !== 'attached') return;
     this.onDetach?.(tl);
     this.world.removeTile(tl.key);
     tl.root.removeFromParent();
     disposeTree(tl.root);                                              // geometries (merged + cell copies + detail) and BVHs; materials are shared
-    tl.root = null; tl.draw = []; tl.cols = []; tl.other = []; tl.colIdx = 0; tl.colDone = false; tl.unloadAt = 0; tl.state = 'none'; tl.logRec = null;
+    tl.root = null; tl.draw = []; tl.cols = []; tl.other = []; tl.colIdx = 0; tl.colDone = false; tl.unloadAt = 0; tl.state = 'none'; tl.logRec = null; tl.counts = null;
     this.stats.unloaded++;
   }
   unloadAll() { for (const tl of this.tiles.values()) { if (tl.state === 'fetching') tl.state = 'none'; this.unload(tl); } }

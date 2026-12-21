@@ -5,7 +5,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from geo import to_blender  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-RAW = os.path.join(ROOT, "data", "raw", "osm")
+import region as _region  # noqa: E402  (D18/P2: snapshot dir comes from pipeline/regions/<id>.json)
+# v1 build = ha-noi base snapshot data/raw/osm/ha-noi/base_20261217/<layer>.json (falls back to the pre-P2 data/raw/osm/<layer>.json).
+# P3a: replace by a per-tile source (region.RegionConfig.osm_source).
+RAW = _region.load("ha-noi").base_osm_dir()
 
 
 def load(name):

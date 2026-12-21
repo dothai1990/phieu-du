@@ -12,7 +12,7 @@ import { Player } from './player.js';
 import { UI } from './ui.js';
 import { buildPlaceholder } from './placeholder.js';
 import { scanFlat, nodePos, pickStreet, underName } from './probe.js';
-import { buildTrees, buildTreesFromModels } from './trees.js';
+import { buildTrees, buildTreesFromModels, buildTreesFallbackStream, parseTrees } from './trees.js';
 import { GrassSystem } from './grass.js';
 import { loadGroundTextures, patchGroundMaterial, isGrassMaterial, buildWetField } from './groundmat.js';
 import { loadAssets, prepareStatic, mergeTiles, extractWater, attributionList, fetchManifest, loadRegion, loadRegionFeatures, createGltfLoader } from './assets.js';
@@ -24,6 +24,7 @@ import { initFacadeAtlas, useAtlasOnNear } from './facadeatlas.js';
 import { RoofProps } from './props.js';
 
 const params = new URLSearchParams(location.search);
+if (params.has('selftest')) performance.setResourceTimingBufferSize(4000); // selftest lists the fetched files (the default buffer holds 250)
 const ui = new UI();
 const canvas = document.getElementById('c');
 const app = { params, ui };
@@ -59,13 +60,15 @@ const world = new World();
 const input = new Input(canvas);
 const pigeon = new Pigeon();
 let characters = null, charId = null, charBusy = false;
-let player = null, lake = null, grass = null, near = null, roofProps = null, atlas = null, stream = null;
+let grassOn = false;
+let player = null, lake = null, grass = null, near = null, roofProps = null, atlas = null, stream = null, treeLayer = null;
 let state = 'loading'; // loading | menu | play | pause
 let frozenCam = false;
 app.world = world; app.input = input;
 
 async function init() {
   ui.setProgress(0);
+  if (params.has('selftest') && params.get('stream') === '1') await import('./streamtest.js'); // its geometry-upload tracker must see the first frame
   // HDRI sky light loads alongside the assets; if it fails the procedural sky stays
   const envJob = stage.loadEnvironment(new URL('../assets/' + CFG.hdri, import.meta.url).href)
     .catch((e) => console.warn('hdri not loaded, using procedural sky:', e?.message || e));
@@ -76,7 +79,7 @@ async function init() {
     if (!regionInfo) console.warn('stream=1 but no region.json found: using the v1 city');
   }
   const assets = await loadAssets(stage.renderer, (p) => ui.setProgress(p * 0.7),
-    regionInfo ? { skip: ['city', 'colliders', ...(regionInfo.region.features?.landmarks ? ['landmarks'] : [])] } : {});
+    regionInfo ? { skip: ['city', 'colliders', 'trees', 'nearDetail', 'roofProps', ...(regionInfo.region.features?.landmarks ? ['landmarks'] : [])] } : {}); // W1b: near / trees / roof props come per tile
   await envJob;
   const groundOk = params.get('ground') === '0' ? false : await loadGroundTextures(new URL('../assets/', import.meta.url).href);
   app.assets = assets;
@@ -115,11 +118,14 @@ async function init() {
   let landmarks = null;
   if (feats?.landmarks || assets.landmarks) { landmarks = (feats?.landmarks || assets.landmarks).scene; prepareStatic(landmarks, { castAll: true }); scenery.add(landmarks); }
   let treeGroup = null;
-  if (treeList?.length && params.get('trees') !== '0') { // trees=0: A/B for perf
-    const models = assets.treeModels ? buildTreesFromModels(treeList, assets.treeModels, { renderer: stage.renderer }) : null;
+  if ((treeList?.length || regionInfo) && params.get('trees') !== '0') { // trees=0: A/B for perf
+    // ?stream=1: empty library group; the trees of each tile arrive with the tile (addTrees / removeTrees, see stream.layerAttach below)
+    const models = assets.treeModels ? buildTreesFromModels(regionInfo ? [] : treeList, assets.treeModels, { renderer: stage.renderer, stream: !!regionInfo }) : null;
     if (models?.userData.whenReady) await models.userData.whenReady; // textures + impostor bake (trees.js)
     treeGroup = models;
-    scenery.add(models || buildTrees(treeList));
+    const tg = models || (regionInfo ? buildTreesFallbackStream() : buildTrees(treeList));
+    if (regionInfo) treeLayer = tg;
+    scenery.add(tg);
   }
   stage.scene.add(scenery);
   let tileRoot = null, store = null;
@@ -134,8 +140,9 @@ async function init() {
       L.dispose();
     }
     if (feats?.water) store.adopt(feats.water.scene); // Embankment / Ground_Base: shared (textured, patched) materials
-    stream = new TileStream({ renderer: stage.renderer, parent: tileRoot, world, store, regionInfo, quality });
-    app.stream = stream; app.store = store; app.region = regionInfo.region;
+    stream = new TileStream({ renderer: stage.renderer, parent: tileRoot, world, store, regionInfo, quality,
+      layers: { near: params.get('near') !== '0', props: params.get('props') !== '0' && !!assets.props, trees: !!treeLayer } });
+    app.stream = stream; app.store = store; app.region = regionInfo.region; app.treeLayer = treeLayer;
     stage.onQuality((q) => stream.setQuality(q));
   }
 
@@ -181,15 +188,40 @@ async function init() {
   // --- D18: tiles around the spawn (city + collision) before anything else looks at the ground
   if (stream) {
     const small = (o) => { o.geometry.computeBoundingSphere(); return o.geometry.boundingSphere.radius <= 4; };
-    stream.onAttach = (tl) => { // lake mirror: skip ground tiles, tiles far from the lake and fine detail (same rules as the v1 city)
+    // W1b: near detail + roof props are built empty here and get their tiles from stream.layerAttach (same switches / look as v1)
+    if (params.get('near') !== '0') {
+      near = new NearDetail(null, { cellRange: regionInfo.region.cellRange });
+      stage.scene.add(near.root);
+      stage.onQuality((q) => near.setQuality(q));
+      setNearDetail(true, near.tex, near.grid);
+      lake?.reflectionHide.push(near.root);
+    }
+    if (assets.props && params.get('props') !== '0') {
+      roofProps = new RoofProps(assets.props, null);
+      stage.scene.add(roofProps.root);
+      stage.onQuality((q) => { roofProps.setQuality(q); setRoofProps(true, ...roofProps.paintRange()); });
+      setRoofProps(true, ...roofProps.paintRange());
+      lake?.reflectionHide.push(roofProps.root);
+    }
+    stream.layerAttach = function* (tl) {
+      const ex = tl.extra || {};
+      tl.counts = { near: 0, props: 0, trees: 0 };
+      if (near && ex.near) { tl.counts.near = near.addTile(tl.key, ex.near, (r) => { store.adopt(r); store.finishTile(r); if (atlas) useAtlasOnNear(r); }); ex.near = null; yield; } // shared materials (+ `_ao` = 1 where a material is AO-wrapped); the atlas attaches once per material
+      if (roofProps && ex.props) { tl.counts.props = roofProps.addTile(tl.key, ex.props); yield; }
+      if (treeLayer?.userData.addTrees && ex.trees) { tl.counts.trees = treeLayer.userData.addTrees(tl.key, parseTrees(ex.trees)); yield; }
+      grassTile(tl);
+    };
+    // lake mirror: skip ground tiles, tiles far from the water (aabb distance) and fine detail (same rules as the v1 city)
+    stream.onAttach = (tl) => {
       if (!lake) return;
       for (const m of tl.draw) {
         const s = m.geometry.boundingSphere;
-        if (m.name.startsWith('GroundTile') || (s && Math.hypot(s.center.x, s.center.z) - s.radius > 450)) lake.reflectionHide.push(m);
+        if (m.name.startsWith('GroundTile') || (s && lake.distToWater(s.center.x, s.center.z) - s.radius > MIRROR_TILE_R)) lake.reflectionHide.push(m);
       }
       for (const o of tl.other) if (isNoCol(o) || small(o)) lake.reflectionHide.push(o);
     };
     stream.onDetach = (tl) => {
+      near?.removeTile(tl.key); roofProps?.removeTile(tl.key); treeLayer?.userData.removeTrees?.(tl.key); grass?.removeTile(tl.key);
       if (!lake) return;
       const dead = new Set([...tl.draw, ...tl.other]), r = lake.reflectionHide;
       for (let i = r.length - 1; i >= 0; i--) if (dead.has(r[i])) r.splice(i, 1);
@@ -207,15 +239,10 @@ async function init() {
       for (const mt of Array.isArray(o.material) ? o.material : [o.material]) if (isGrassMaterial(mt)) patchGroundMaterial(mt);
     });
     const blades = [], cover = [];
-    const gather = (o) => {
-      if (!o.isMesh || o.isInstancedMesh || o.userData.renderOnly || !o.geometry?.attributes?.position || isNoCol(o) || /^(Tree|water|Lake)/i.test(o.name)) return;
-      if (isGrassMaterial(o.material)) blades.push({ mesh: o, islet: /^(ThapRua|DenNgocSon)_/.test(o.name) });
-      else cover.push(o);
-    };
-    scenery.traverse(gather);
-    // W1a TEMPORARY: grass blades only on the tiles loaded at start (grass per tile = W1b)
-    if (stream) for (const tl of stream.tiles.values()) if (tl.root) tl.root.traverse(gather);
-    grass.setSurfaces(blades, cover);
+    scenery.traverse(grassGather(blades, cover));
+    grass.setSurfaces(blades, cover, !!stream); // v1: the whole city; ?stream=1: landmarks + region features (islets, embankment)
+    grassOn = true;
+    if (stream) for (const tl of stream.tiles.values()) if (tl.state === 'attached') grassTile(tl); // tiles attached before the grass system existed
     grass.enabled = params.get('grass') !== '0';
     stage.onQuality((q) => grass.setQuality(q));
     if (lake) lake.reflectionHide.push(grass.root);
@@ -319,6 +346,25 @@ async function warmUp(scenery, treeGroup, extra = null) {
     near?.warm(false); roofProps?.warm(false);
     for (const o of off) o.frustumCulled = true;
   }
+}
+
+// Lake mirror: tile meshes farther than this from the water's bounding box are left out of the reflection (v1: 450 m from the lake centre).
+const MIRROR_TILE_R = 350;
+
+// grass.js input from a scene: grass meshes (blades grow on them) and the other meshes (their upward faces hide grass)
+function grassGather(blades, cover) {
+  return (o) => {
+    if (!o.isMesh || o.isInstancedMesh || o.userData.renderOnly || !o.geometry?.attributes?.position || isNoCol(o) || /^(Tree|water|Lake)/i.test(o.name)) return;
+    if (isGrassMaterial(o.material)) blades.push({ mesh: o, islet: /^(ThapRua|DenNgocSon)_/.test(o.name) });
+    else cover.push(o);
+  };
+}
+// W1b: one streamed tile's surfaces go to the grass system (indexed a few ms per frame there); dropped again by grass.removeTile on detach
+function grassTile(tl) {
+  if (!grass || !grassOn || !tl.root) return;
+  const blades = [], cover = [];
+  tl.root.traverse(grassGather(blades, cover));
+  grass.queueTile(tl.key, blades, cover, tl.rect);
 }
 
 // Mesh (or a parent node) named *_NoCol: render-only detail, kept out of the collision BVH.

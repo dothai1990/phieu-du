@@ -25,10 +25,13 @@ Cài tay (nếu cần): giải nén zip BlenderGIS vào `<blender>/portable/scri
 | Dựng hình | bpy/numpy (soup → mesh) | Kiểm soát UV mét, vertex color, gộp ô 100 m |
 | Ảnh nền Esri | **không dùng ở v1** (xem BUILD §7) | Giới hạn thời gian; ảnh vệ tinh có bóng nhà dính sẵn, lệch với nhà dựng |
 
-## 2. Dữ liệu OSM (cache `data/raw/osm/<lớp>.json`, không tải lại nếu đã có)
+## 2. Dữ liệu OSM (cache `data/raw/osm/<vùng>/base_20261217/<lớp>.json` + `data/raw/osm/<vùng>/tiles/<tx>_<tz>.json.gz`, không tải lại nếu đã có)
 ```
-PYTHONUTF8=1 python pipeline/fetch_osm.py
+PYTHONUTF8=1 python pipeline/fetch_osm.py                                  # khôi phục: 6 file nền ha-noi còn thiếu
+PYTHONUTF8=1 python pipeline/fetch_osm.py --region ha-noi --tiles missing   # D18: tile của vùng chưa có dữ liệu (rect + viền 100 m)
+PYTHONUTF8=1 python pipeline/fetch_osm.py --region ha-noi --tiles 4_0       # hoặc chọn tile tx_tz; --dry-run để xem trước
 ```
+Tile nằm trong bbox v1 dùng ảnh chụp nền `base_20261217` và KHÔNG tải lại; sổ `data/raw/osm/<vùng>/ledger.json` ghi nguồn từng tile. Chi tiết: `pipeline/README.md` mục "Vùng + tải OSM theo tile".
 POST tới `https://overpass-api.de/api/interpreter`, rồi `https://overpass.private.coffee/api/interpreter`, `https://maps.mail.ru/osm/tools/overpass/api/interpreter` (mirror này lỗi chuỗi chứng chỉ, bỏ qua); header `User-Agent` bắt buộc; thử lại 6 vòng, nghỉ 10·n giây. bbox `21.0215,105.8455,21.0355,105.8585`. Lớp (truy vấn nằm trong `fetch_osm.py`): `buildings` (way+relation `building`, `building:part`), `highways` (+railway), `water`, `green` (park/garden/pitch/grass/forest/wood/tường rào/embankment/pier/tree_row), `trees` (node `natural=tree`), `landmarks` (tourism/historic/place_of_worship/bridge/man_made). **Bắt buộc `out geom;`** (không phải `out geom tags;` — dạng này làm relation mất `members`) và `out;` cho node cây (không có `tags` thì mất lat/lon).
 
 ## 3. Texture (cache `data/raw/textures/<alias>/{diff,nor}.jpg`)

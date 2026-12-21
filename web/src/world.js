@@ -32,29 +32,37 @@ export class World {
     this._cand = [];
     this.raycaster = new THREE.Raycaster();
     this.raycaster.firstHitOnly = true;
-    this.water = null; // mesh used only for "is there water below" tests
+    this.water = null; // mesh used only for "is there water below" tests (the first of `waters`)
+    this.waters = [];
     this.waterY = 0;
     this._wtri = null; // lake outline as world x/z triangles [ax,az,bx,bz,cx,cz,...]
     this.stats = { triangles: 0 };
   }
 
-  // Lake mesh: kept for ray tests, plus its outline as 2D triangles for the cheap overWater().
+  // Lake mesh (or a list of water meshes, D18: several water bodies): kept for ray tests, plus the outline as 2D triangles for the cheap overWater().
   setWater(mesh) {
-    this.water = mesh;
+    const list = !mesh ? [] : Array.isArray(mesh) ? mesh : [mesh];
+    this.waters = list;
+    this.water = list[0] || null;
     this._wtri = null;
-    if (!mesh) return;
-    mesh.updateWorldMatrix(true, false);
-    const pos = mesh.geometry.attributes.position;
-    const idx = mesh.geometry.index;
-    const n = idx ? idx.count : pos.count;
-    const w = new Float32Array(n * 2);
-    const v = new THREE.Vector3();
-    for (let i = 0; i < n; i++) {
-      v.fromBufferAttribute(pos, idx ? idx.getX(i) : i).applyMatrix4(mesh.matrixWorld);
-      w[i * 2] = v.x; w[i * 2 + 1] = v.z;
-      if (i === 0) this.waterY = v.y;
+    if (!list.length) return;
+    const chunks = [], v = new THREE.Vector3();
+    let first = true;
+    for (const m of list) {
+      m.updateWorldMatrix(true, false);
+      const pos = m.geometry.attributes.position;
+      const idx = m.geometry.index;
+      const n = idx ? idx.count : pos.count;
+      const w = new Float32Array(n * 2);
+      for (let i = 0; i < n; i++) {
+        v.fromBufferAttribute(pos, idx ? idx.getX(i) : i).applyMatrix4(m.matrixWorld);
+        w[i * 2] = v.x; w[i * 2 + 1] = v.z;
+        if (first && i === 0) { this.waterY = v.y; first = false; }
+      }
+      chunks.push(w);
     }
-    this._wtri = w;
+    if (chunks.length === 1) this._wtri = chunks[0];
+    else { this._wtri = new Float32Array(chunks.reduce((s, c) => s + c.length, 0)); let o = 0; for (const c of chunks) { this._wtri.set(c, o); o += c.length; } }
   }
 
   // True when (x, z) is inside the lake outline, at any height.
@@ -246,7 +254,7 @@ export class World {
       this.raycaster.set(_wo, _down);
       this.raycaster.near = 0;
       this.raycaster.far = far;
-      const wh = this.raycaster.intersectObject(this.water, false);
+      const wh = this.waters.length > 1 ? this.raycaster.intersectObjects(this.waters, false) : this.raycaster.intersectObject(this.water, false);
       if (wh.length) {
         const wy = y + maxUp - wh[0].distance;
         if (wy > landY) { landY = wy; water = true; }

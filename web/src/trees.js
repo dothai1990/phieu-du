@@ -85,6 +85,31 @@ export function buildTrees(list, { shadows = true } = {}) {
   return group;
 }
 
+// D18 (?stream=1) without a species library: the fallback trees per tile (same addTrees/removeTrees API as buildTreesFromModels).
+export function buildTreesFallbackStream() {
+  const group = new THREE.Group();
+  group.name = 'TreeInstances_json';
+  const per = new Map();
+  group.userData.whenReady = Promise.resolve();
+  group.userData.removeTrees = (key) => {
+    const g = per.get(key);
+    if (!g) return 0;
+    let n = 0;
+    g.traverse((o) => { if (o.isInstancedMesh) { n = Math.max(n, o.count); o.geometry.dispose(); o.material.dispose(); o.dispose(); } });
+    g.removeFromParent(); per.delete(key);
+    return n;
+  };
+  group.userData.addTrees = (key, list) => {
+    group.userData.removeTrees(key);
+    const g = buildTrees(list);
+    g.name = 'TreeInstances_' + key;
+    group.add(g); per.set(key, g);
+    return list.length;
+  };
+  group.userData.treeCount = (key) => { let n = 0; for (const [k, g] of per) if (key === undefined || k === key) g.traverse((o) => { if (o.isInstancedMesh && /^TreeTrunks/.test(o.name)) n += o.count; }); return n; };
+  return group;
+}
+
 // ---------------------------------------------------------------- species library
 const BASE = new URL('../assets/', import.meta.url).href;
 const urlParams = new URLSearchParams(location.search);
@@ -116,19 +141,21 @@ function instGeo(src, cap) {
   return g;
 }
 
-export function buildTreesFromModels(list, gltf, { shadows = true, renderer = null } = {}) {
+// D18 (?stream=1): pass an empty list, then group.userData.addTrees(key, list) / removeTrees(key) per streamed tile (after userData.whenReady).
+// Instance buffers per variant start small and double when a tile brings more trees; the impostors are baked once for the whole library.
+export function buildTreesFromModels(list, gltf, { shadows = true, renderer = null, stream = false } = {}) {
   const group = new THREE.Group();
   group.name = 'TreeInstances_models';
   let hasLib = false;
   gltf.scene.traverse((o) => { if (/^[a-z]+_v\d+$/.test(o.name)) hasLib = true; });
   if (!hasLib) return null;
-  const st = { ready: false, lod0: 0, lod1: 0, total: list.length, baked: false, variants: 0, error: null };
+  const st = { ready: false, lod0: 0, lod1: 0, total: list.length, baked: false, variants: 0, error: null, grown: 0 };
   group.userData.stats = st;
-  group.userData.whenReady = init(group, list, gltf, shadows, st, renderer).catch((e) => { st.error = String(e?.message || e); console.error('trees: library failed', e); });
+  group.userData.whenReady = init(group, list, gltf, shadows, st, renderer, stream).catch((e) => { st.error = String(e?.message || e); console.error('trees: library failed', e); });
   return group;
 }
 
-async function init(group, list, gltf, shadows, st, renderer) {
+async function init(group, list, gltf, shadows, st, renderer, stream) {
   const lib = await (await fetch(BASE + 'trees/lib.json', { cache: 'no-cache' })).json();
   const [atlas, ...barkTex] = await Promise.all([loadTex(BASE + lib.atlas, { srgb: true }),
     ...lib.species.flatMap((sp) => [loadTex(BASE + sp.bark, { srgb: true, repeat: true }), loadTex(BASE + sp.barkN, { srgb: false, repeat: true })])]);
@@ -153,21 +180,28 @@ async function init(group, list, gltf, shadows, st, renderer) {
 
   // species fallback by legacy v / unknown id
   const ids = lib.species.map((s) => s.id);
-  const items = [];
-  list.forEach((t, i) => {
-    let ent = t.s && spIndex.get(t.s);
-    if (!ent) ent = spIndex.get(ids[(Math.abs(Math.round(t.v)) + i) % ids.length]);
-    const vi = ent.first + (((Math.abs(Math.round(t.v)) || 0) + (t.s ? 0 : i)) % ent.n);
-    const V = vars[vi];
-    const r1 = rnd01(i, t.x, t.z), r2 = rnd01(i + 7, t.z, t.x);
-    const k = t.h / V.H;
-    items.push({
-      x: t.x, y: t.y, z: t.z, k, vi, yaw: t.yaw ?? r1 * 6.2831853, tint: 0.88 + r2 * 0.24, seed: r1,
-      rad: Math.max(V.R, V.H * 0.5) * k * 1.05, cy: V.H * 0.5 * k, mid: V.tris > MID_TRIS, r0: (LOD0_BASE + 0.35 * t.h * (V.H > 14 ? 1.6 : 1)) * (0.9 + 0.2 * Math.min(2, k)),
+  const makeItems = (arr, tile) => {
+    const out = [];
+    arr.forEach((t, i0) => {
+      const i = tile ? Math.floor(rnd01(0, t.x, t.z) * 1e6) : i0; // streamed tile: from the position (same look whatever the order in the tile file); v1: the index in trees.json
+      let ent = t.s && spIndex.get(t.s);
+      if (!ent) ent = spIndex.get(ids[(Math.abs(Math.round(t.v)) + i) % ids.length]);
+      const vi = ent.first + (((Math.abs(Math.round(t.v)) || 0) + (t.s ? 0 : i)) % ent.n);
+      const V = vars[vi];
+      const r1 = rnd01(i, t.x, t.z), r2 = rnd01(i + 7, t.z, t.x);
+      const k = t.h / V.H;
+      out.push({
+        x: t.x, y: t.y, z: t.z, k, vi, yaw: t.yaw ?? r1 * 6.2831853, tint: 0.88 + r2 * 0.24, seed: r1, tile,
+        rad: Math.max(V.R, V.H * 0.5) * k * 1.05, cy: V.H * 0.5 * k, mid: V.tris > MID_TRIS, r0: (LOD0_BASE + 0.35 * t.h * (V.H > 14 ? 1.6 : 1)) * (0.9 + 0.2 * Math.min(2, k)),
+      });
     });
-  });
-  const cap = vars.map(() => 0);
-  for (const it of items) cap[it.vi]++;
+    return out;
+  };
+  let items = makeItems(list, '');
+  const cap = vars.map(() => 0);   // instances each variant has room for (buffers)
+  const cnt = vars.map(() => 0);   // trees of each variant in `items`
+  for (const it of items) cnt[it.vi]++;
+  vars.forEach((V, vi) => { cap[vi] = stream ? Math.max(8, cnt[vi]) : cnt[vi]; });
 
   // ---- LOD0 meshes (bark + leaves) and LOD1 impostor meshes per variant
   const mk = (a) => new THREE.InstancedBufferAttribute(new Float32Array(a * 4), 4).setUsage(THREE.DynamicDrawUsage);
@@ -330,6 +364,42 @@ async function init(group, list, gltf, shadows, st, renderer) {
     },
   };
   group.add(ctl);
+
+  // ---- D18: trees per streamed tile. Buffers per variant double when a tile brings more trees; the geometry is disposed first so the old
+  //      instance buffers (and the VAOs holding them) are freed on the GPU — the shared vertex data re-uploads on the next draw.
+  const regrow = (vi) => {
+    const V = vars[vi];
+    let nc = Math.max(8, cap[vi]);
+    while (nc < cnt[vi]) nc *= 2;
+    if (nc === cap[vi]) return;
+    cap[vi] = nc; st.grown++;
+    const set = (me, a, b) => { if (me) { me.geometry.dispose(); me.geometry.setAttribute('iA', a); me.geometry.setAttribute('iB', b); } };
+    V.a0 = mk(nc); V.b0 = mk(nc); V.a1 = mk(nc); V.b1 = mk(nc); V.aR = mk(nc); V.bR = mk(nc);
+    for (const me of V.m0) set(me, V.a0, V.b0);
+    set(V.m1, V.a1, V.b1); set(V.mR, V.aR, V.bR);
+    if (V.aM) { V.aM = mk(nc); V.bM = mk(nc); for (const me of V.mM) set(me, V.aM, V.bM); }
+  };
+  const byTile = new Map(); // tile key -> its items
+  group.userData.addTrees = (key, arr) => {
+    group.userData.removeTrees(key);
+    const its = makeItems(arr, key);
+    byTile.set(key, its);
+    for (const it of its) { items.push(it); cnt[it.vi]++; }
+    for (let vi = 0; vi < vars.length; vi++) if (cnt[vi] > cap[vi]) regrow(vi);
+    st.total = items.length;
+    return its.length;
+  };
+  group.userData.removeTrees = (key) => {
+    const its = byTile.get(key);
+    if (!its) return 0;
+    const dead = new Set(its);
+    items = items.filter((it) => !dead.has(it));
+    for (const it of its) cnt[it.vi]--;
+    byTile.delete(key);
+    st.total = items.length;
+    return its.length;
+  };
+  group.userData.treeCount = (key) => (key === undefined ? items.length : (byTile.get(key)?.length || 0));
   if (renderer) bakeAll(renderer);
   st.ready = true;
 }

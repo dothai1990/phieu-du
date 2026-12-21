@@ -112,6 +112,11 @@ export class Lake {
     this.reflectionHide = []; // meshes main.js wants out of the mirror pass
     this.reflectionHooks = []; // {before(camera), after()}: swap content for the mirror pass (trees -> impostors)
     this.geom = geomXY;
+    { // xz box of the water (world metres): the mirror pass skips what is far from it (distToWater)
+      let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+      for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = -pos.getY(i); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+      this.box = x0 > x1 ? [0, 0, 0, 0] : [x0, z0, x1, z1];
+    }
     this.t = 0;
     stage.scene.add(this.group);
     this.group.updateMatrixWorld(true);
@@ -182,6 +187,12 @@ export class Lake {
     this.t += dt;
     this.lowTex.offset.set(this.t * 0.004, this.t * 0.0025);
     if (this.high) this.high.material.uniforms.time.value += dt * 0.12; // slow drift
+  }
+
+  // Distance (m, xz) from a point to the water's bounding box (0 inside): D18 mirror culling of tiles / meshes far from the water.
+  distToWater(x, z) {
+    const b = this.box;
+    return Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - z, 0, z - b[3]));
   }
 
   // Meshes usable for raycasts (surface height test)

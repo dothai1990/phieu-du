@@ -95,9 +95,10 @@ def fingerprint(paths, extra=""):
     return h.hexdigest()
 
 
-def osm_snapshot_id():
-    """sha8 of the OSM snapshot the cells were built from (data/raw/osm/*.json)."""
-    d = os.path.join(ROOT, "data", "raw", "osm")
+def osm_snapshot_id(rid=REGION_ID):
+    """sha8 of the OSM snapshot the cells were built from (the region's base snapshot <layer>.json files; same value as before the P2 move)."""
+    import region as R                            # lazy: region.py imports this module for the grid constants
+    d = R.load(rid).base_osm_dir()
     h = hashlib.sha256()
     for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
         if f.endswith(".json"):

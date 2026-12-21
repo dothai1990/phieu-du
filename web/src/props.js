@@ -11,13 +11,14 @@ const SHADOW = 110;                              // chunks nearer than this cast
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _y = new THREE.Vector3(0, 1, 0);
 
 export class RoofProps {
-  constructor(gltf, list) {
+  // v1: new RoofProps(gltf, list) = roofprops.json as one list. D18 (?stream=1): new RoofProps(gltf, null), then addTile(key, json) / removeTile(key) per streamed tile.
+  constructor(gltf, list = null) {
     this.root = new THREE.Group();
     this.root.name = 'RoofProps';
     this.far = FAR.high;
     this.chunks = [];
     this.count = 0;
-    // type -> parts [{geometry, material}] relative to the node
+    // type -> parts [{geometry, material}] relative to the node (shared by every tile's InstancedMeshes: never disposed with a tile)
     const parts = new Map();
     gltf.scene.updateMatrixWorld(true);
     gltf.scene.traverse((n) => {
@@ -33,6 +34,30 @@ export class RoofProps {
       });
       if (ps.length) parts.set(t[1], ps);
     });
+    this.parts = parts;
+    this.tiles = new Map(); // tile key -> { chunks, count }
+    if (list) this._add('', list);
+  }
+
+  // D18: the placements of one tile (props.json of the tile, {props:[...]}). One InstancedMesh per (type part, chunk) as in v1. Returns the instance count.
+  addTile(key, json) {
+    this.removeTile(key);
+    return this._add(key, json);
+  }
+
+  // Drops the tile's InstancedMeshes (instance buffers freed; the shared part geometry/materials stay).
+  removeTile(key) {
+    const t = this.tiles.get(key);
+    if (!t) return;
+    const dead = new Set(t.chunks);
+    for (const c of t.chunks) for (const im of c.meshes) { im.removeFromParent(); im.dispose(); }
+    this.chunks = this.chunks.filter((c) => !dead.has(c));
+    this.count -= t.count;
+    this.tiles.delete(key);
+  }
+
+  _add(key, list) {
+    const parts = this.parts;
     // group placements by type + chunk
     const groups = new Map();
     for (const it of list?.props ?? list ?? []) {
@@ -43,6 +68,8 @@ export class RoofProps {
       if (!g) groups.set(k, g = { t, cx: (Math.floor(it.x / CHUNK) + 0.5) * CHUNK, cz: (Math.floor(it.z / CHUNK) + 0.5) * CHUNK, items: [] });
       g.items.push(it);
     }
+    const mine = [];
+    let total = 0;
     for (const g of groups.values()) {
       const meshes = [];
       for (const part of parts.get(g.t)) {
@@ -61,9 +88,13 @@ export class RoofProps {
         this.root.add(im);
         meshes.push(im);
       }
-      this.chunks.push({ x: g.cx, z: g.cz, meshes, on: true, sh: false });
-      this.count += g.items.length;
+      const c = { x: g.cx, z: g.cz, meshes, on: true, sh: false };
+      this.chunks.push(c); mine.push(c);
+      total += g.items.length;
     }
+    this.count += total;
+    if (key) this.tiles.set(key, { chunks: mine, count: total });
+    return total;
   }
 
   setQuality(q) { this.far = FAR[q] || FAR.high; }

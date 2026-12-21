@@ -1,0 +1,44 @@
+{
+  "id": "ha-noi",
+  "name": "Hà Nội · Hồ Gươm",
+  "origin": {"lat": 21.0288, "lon": 105.8525},
+  "cell": 100,
+  "tile": 200,
+  "block": 800,
+  "style": "hanoi",
+  "areas": [
+    {"id": "core", "info": "bbox đã dựng ở v1 (khu hồ + phố quanh hồ); tile phủ bbox này dùng ảnh chụp base_20261217", "bbox": {"south": 21.0215, "west": 105.8455, "north": 21.0355, "east": 105.8585}}
+  ],
+  "osm": {
+    "margin": 100,
+    "tilesDir": "tiles",
+    "snapshots": {
+      "base_20261217": {
+        "dir": "base_20261217",
+        "fetched": "2026-12-17",
+        "info": "ảnh chụp toàn bbox v1 (6 lớp, mỗi lớp <lớp>.json); mọi tile giao với bbox này dùng nó và KHÔNG tải lại",
+        "bbox": {"south": 21.0215, "west": 105.8455, "north": 21.0355, "east": 105.8585},
+        "cover": "intersects"
+      }
+    },
+    "overrides": {}
+  },
+  "detailZones": [
+    {
+      "id": "lake-front",
+      "info": "luật cứng hiện ở zone.classify (P3a đọc từ đây): nhà có tâm gần hồ + cạnh mặt phố dựng bộ kit chi tiết (Detail_*), còn lại khối phẳng",
+      "kit": "facade-edges",
+      "within": {"maxAbsEast": 700, "maxAbsNorth": 800},
+      "nearWater": {"water": "lake", "maxDist": 110.0},
+      "edge": {"minLen": 3.0, "streetMaxDist": 20.0, "facingMin": 0.3}
+    }
+  ],
+  "landmarks": {
+    "module": "pipeline/landmarks/build_landmarks.py",
+    "nodes": ["ThapRua", "CauTheHuc", "DenNgocSon", "ThapBut"]
+  },
+  "spawns": [
+    {"id": "ho-guom", "name": "Hồ Gươm", "x": 0, "y": 28, "z": 330, "yaw": 0}
+  ],
+  "attribution": ["© OpenStreetMap contributors (ODbL)"]
+}
