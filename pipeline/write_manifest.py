@@ -62,7 +62,7 @@ def main():
                 seen.add(k); parts.append("%s (%s)" % k)
         m["attribution"].append("Ảnh cửa và mặt tiền (Wikimedia Commons, bản phái sinh CC BY-SA 4.0): " + "; ".join(parts) + ". Chi tiết từng ảnh: web/assets/facade_atlas/meta.json")
     tmp = os.path.join(ASSETS, "manifest.json.tmp")
-    json.dump(m, open(tmp, "w", encoding="utf8"), ensure_ascii=False, indent=1)
+    json.dump(m, open(tmp, "w", encoding="utf8", newline="\n"), ensure_ascii=False, indent=1)  # LF like the repo
     os.replace(tmp, os.path.join(ASSETS, "manifest.json"))
     print("manifest:", {k: v.get("bytes") for k, v in files.items() if v})
 

@@ -205,7 +205,8 @@ def main():
                     "swatches = small material patches in the same atlas (kind paint/louvre/iron/plaster/interior; m = metres covered by the full patch; sample a sub-rect, no tiling).",
             "licence": "Atlas is a derivative of CC BY / CC BY-SA photos from Wikimedia Commons: distribute under CC BY-SA 4.0 with the attribution list below.",
             "cells": meta_cells, "swatches": meta_sw, "attribution": attrib}
-    json.dump(meta, open(os.path.join(OUT, "meta.json"), "w", encoding="utf8"), indent=1, ensure_ascii=False)
+    # newline="\n": repo stores LF; a CRLF file on Windows breaks the manifest byte sizes
+    json.dump(meta, open(os.path.join(OUT, "meta.json"), "w", encoding="utf8", newline="\n"), indent=1, ensure_ascii=False)
     sheet(els, cells)
     sz = {f: os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT)}
     print("cells", len(meta_cells), "swatches", len(meta_sw), "scale %.2f" % scale, {k: round(v / 1e6, 2) for k, v in sz.items()}, "total MB %.2f" % (sum(sz.values()) / 1e6))

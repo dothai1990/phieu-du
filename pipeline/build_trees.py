@@ -31,7 +31,7 @@ def main():
     out = {"trees": [{k: v for k, v in t.items() if k not in ("src", "rule")} for t in lst],
            "info": "x,z scene metres (+X east, -Z north), y ground, h height m, r crown radius m, s species id, v variant index of that species, yaw rad (rotation about +Y; lean toward water already applied) in trees_models.glb nodes <s>_v<v>; scale = h / variant H (assets/trees/lib.json)"}
     tmp = os.path.join(ASSETS, "trees.json.tmp")
-    json.dump(out, open(tmp, "w"), separators=(",", ":"))
+    json.dump(out, open(tmp, "w", newline="\n"), separators=(",", ":"))  # LF like the repo
     os.replace(tmp, os.path.join(ASSETS, "trees.json"))
     json.dump([{"x": t["x"], "z": t["z"], "s": t["s"], "src": t["src"], "rule": t["rule"]} for t in lst],
               open(os.path.join(ROOT, "data", "work", "trees_debug.json"), "w"))
