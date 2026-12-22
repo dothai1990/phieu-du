@@ -399,6 +399,7 @@ async function init(group, list, gltf, shadows, st, renderer, stream) {
     st.total = items.length;
     return its.length;
   };
+  group.userData.debugItems = () => items; // tools/flick.js: per-tree state (dm = distance this frame)
   group.userData.treeCount = (key) => (key === undefined ? items.length : (byTile.get(key)?.length || 0));
   if (renderer) bakeAll(renderer);
   st.ready = true;

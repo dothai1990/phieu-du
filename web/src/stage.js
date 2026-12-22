@@ -403,7 +403,12 @@ export class Stage {
   render() {
     this.csmSun.update();
     if (this.godrays?.enabled) this._aimGodRays();
-    if (this.composer) { this.output.uniforms.uTime.value = performance.now() * 0.001; this.composer.render(); }
+    if (this.composer) {
+      this.output.uniforms.uTime.value = performance.now() * 0.001; this.composer.render();
+      // GTAO / god rays / DOF read the depth texture of renderTarget2 only; the scene must land in renderTarget2 EVERY frame. An odd number of
+      // swapping passes (AO + output + AA = 3) otherwise sends it to renderTarget1 on every other frame and the AO flips each frame (whole-screen flicker).
+      if (this.composer.readBuffer !== this.composer.renderTarget2 && this.params.get('parity') !== '0') this.composer.swapBuffers(); // ?parity=0: old behaviour (A/B)
+    }
     else this.renderer.render(this.scene, this.camera);
   }
 }
