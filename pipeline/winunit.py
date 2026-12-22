@@ -19,7 +19,7 @@ META = os.path.join(ROOT, "web", "assets", "facade_atlas", "meta.json")
 FALLBACK = {"window_modern": "window_tube", "window_french": "window_tube", "shopfront": "door", "door": "shopfront", "window_tube": "window_french"}
 _CELLS, _SW = {}, {}
 STATS = {}                      # (style, lod) -> [units, triangles]
-SLATS_PER_M = 5.0 if BH5.ON else 6.0               # louvre pitch at full detail (~6-10 per metre asked; lower end keeps near_detail inside its size budget)
+SLATS_PER_M = 4.0 if BH5.ON else 6.0               # louvre pitch at full detail (~6-10 per metre asked; lower end keeps near_detail inside its size budget)
 G = 0.035                       # glass plane: just outside the solid wall mesh
 PAL = {"green": ("paint_green", "louvre_teal"), "teal": ("paint_teal", "louvre_teal"), "brown": ("paint_brown", "louvre_wood"),
        "red": ("paint_red", "louvre_red"), "dark": ("louvre_dark", "louvre_dark")}
@@ -242,7 +242,7 @@ def unit(N, f, uc, v0, w, h, style, dep, rng, wallcol, palette, state, lod, bay=
     b.Q(plaster, [(u0, dep, v1), (u1, dep, v1), (u1, dep, top), (u0, dep, top)], (0, 1, 0), pc)
     b.Q(plaster, [(u0 - cw, dep, v0), (u0, dep, v0), (u0, dep, top), (u0 - cw, dep, top)], (0, 1, 0), pc)
     b.Q(plaster, [(u1, dep, v0), (u1 + cw, dep, v0), (u1 + cw, dep, top), (u1, dep, top)], (0, 1, 0), pc)
-    if BH5.ON:      # BH5: bevelled outer edges of the surround: sloped skirts from the front edge back to the wall (closes the open edge, reads as a rounded architrave)
+    if BH5.ON and lod == 0:      # BH5: bevelled outer edges (lod 0 only: at lod 1-2 the skirt was 30-40 % of the unit triangles) of the surround: sloped skirts from the front edge back to the wall (closes the open edge, reads as a rounded architrave)
         sk = max(0.05, dep * 0.45)
         sl = shade(pc, 0.9); sh = shade(pc, 1.04)
         b.Q(plaster, [(u0 - cw, dep, v0), (u0 - cw - sk, 0.0, v0), (u0 - cw - sk, 0.0, top), (u0 - cw, dep, top)], (-1, 1, 0), sl)
@@ -250,10 +250,6 @@ def unit(N, f, uc, v0, w, h, style, dep, rng, wallcol, palette, state, lod, bay=
         b.Q(plaster, [(u0 - cw, dep, top), (u1 + cw, dep, top), (u1 + cw + sk, 0.0, top + sk), (u0 - cw - sk, 0.0, top + sk)], (0, 1, 1), sh)
         b.Q(plaster, [(u0 - cw, dep, top), (u0 - cw - sk, 0.0, top), (u0 - cw - sk, 0.0, top + sk), (u0 - cw, dep, top)], (-1, 1, 0.5), sl)
         b.Q(plaster, [(u1 + cw, dep, top), (u1 + cw + sk, 0.0, top), (u1 + cw + sk, 0.0, top + sk), (u1 + cw, dep, top)], (1, 1, 0.5), sl)
-        if lod == 0:  # lintel moulding: a thin proud band with a top face above the hood
-            lw0, lw1, lz = u0 - cw - 0.05, u1 + cw + 0.05, top + sk * 0.5
-            b.Q(plaster, [(lw0, dep * 0.5 + 0.03, lz), (lw1, dep * 0.5 + 0.03, lz), (lw1, dep * 0.5 + 0.03, lz + 0.07), (lw0, dep * 0.5 + 0.03, lz + 0.07)], (0, 1, 0), sh)
-            b.Q(plaster, [(lw0, 0.0, lz + 0.07), (lw1, 0.0, lz + 0.07), (lw1, dep * 0.5 + 0.03, lz + 0.07), (lw0, dep * 0.5 + 0.03, lz + 0.07)], (0, 0, 1), shade(pc, 1.08))
     ci = shade(pc, 0.62)
     b.Q(plaster, [(u0, g, v0), (u0, dep, v0), (u0, dep, v1), (u0, g, v1)], (1, 0, 0), ci)                 # reveals (inner faces)
     b.Q(plaster, [(u1, dep, v0), (u1, g, v0), (u1, g, v1), (u1, dep, v1)], (-1, 0, 0), ci)

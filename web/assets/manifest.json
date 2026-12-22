@@ -22,7 +22,7 @@
  "files": {
   "city": {
    "file": "city.glb",
-   "bytes": 18423644,
+   "bytes": 28988184,
    "desc": "nền, đường, vỉa hè, nước hồ (Water), nhà Bldg_<ix>_<iz>, chi tiết không va chạm Detail_<ix>_<iz>_NoCol"
   },
   "trees": {
@@ -48,7 +48,7 @@
   "colliders": null,
   "nearDetail": {
    "file": "near_detail.glb",
-   "bytes": 30069152,
+   "bytes": 31945360,
    "desc": "chi tiết 3D gần camera: Near_<ix>_<iz>_NoCol (ban công, chuồng cọp, mái che, tầng lấn, tầng tum)"
   },
   "props": {
@@ -58,7 +58,7 @@
   },
   "roofProps": {
    "file": "roofprops.json",
-   "bytes": 918265,
+   "bytes": 919842,
    "desc": "vị trí đồ trên mái: {props:[{t,x,y,z,ry,s}]} tọa độ cảnh"
   },
   "facadeAtlas": {
@@ -217,11 +217,11 @@
   },
   "tree_lib.json": {
    "file": "trees/lib.json",
-   "bytes": 7974,
+   "bytes": 7483,
    "desc": "tree library asset"
   }
  },
- "totalBytes": 84219785,
+ "totalBytes": 96661619,
  "attribution": [
   "© OpenStreetMap contributors (ODbL)",
   "Textures + vỏ cây: ambientCG.com (CC0)",
@@ -373,10 +373,10 @@
    "id": "ha-noi",
    "name": "Hà Nội · Hồ Gươm",
    "file": "regions/ha-noi/region.json",
-   "bytes": 70688,
+   "bytes": 70752,
    "thumb": null,
    "tiles": 72,
-   "regionBytes": 53726117
+   "regionBytes": 66166986
   }
  ],
  "defaultRegion": "ha-noi"

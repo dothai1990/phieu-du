@@ -12,6 +12,7 @@ export const CFG = {
   envIntensity: 2.0,
   hemiIntensity: 0.25,
   skyBackgroundIntensity: 2.6,
+  skySunClip: 16, // cap of the HDRI sky texels (the sun disc is far brighter): keeps the disc, stops bloom / shafts washing out the frame
   hdri: 'env/DaySkyHDRI063B_2K.exr', // under assets/, CC0 ambientCG
   hdriYawOffset: 0,
   // Slightly hazy, warm Hanoi air
@@ -21,7 +22,7 @@ export const CFG = {
   fogDensity: 0.0010,
   shadowNear: 34, // shadow box half-size at ground level (m); grows with altitude
   ao: { radius: 0.55, intensity: 1.0 },
-  bloom: { strength: 0.12, radius: 0.5, threshold: 1.8 },
+  bloom: { strength: 0.1, radius: 0.45, threshold: 6 }, // threshold 6 (was 1.8): only the sun disc and its halo bloom; lit walls and clouds no longer spill a veil over the frame
   grade: { vignette: 0.22, warm: 1.0, saturation: 1.1 },
   camFov: 62,
   camNear: 0.06,
@@ -92,7 +93,7 @@ export const CFG = {
       anisotropy: 16,
       hires: true, // 4K HDRI + 2K ground set (pipeline/fetch_hires.py); falls back silently to the normal files
       csm: { on: true, cascades: 3, maxFar: 1400, mode: 'practical', margin: 300, bias: -0.0002, normalBias: 0.03, radius: 3, fade: true },
-      godrays: { on: true, scale: 0.5, samples: 40, intensity: 0.55, density: 0.9, decay: 0.965, threshold: 0.9, clamp: 5 },
+      godrays: { on: true, scale: 0.5, samples: 40, intensity: 0.42, density: 0.9, decay: 0.965, threshold: 0.9, clamp: 5 },
       dof: { on: false, focus: 6, range: 5, strength: 5 }, // depth of field: off by default; focus/range in metres, strength = max blur radius (px)
       hfog: { on: true, base: 0.78, boost: 1.9, scaleH: 38, y0: -0.6 }, // height fog: density x base everywhere, plus boost x exp(-(y-y0)/scaleH) near the ground
       water: { blur: 3.2, detail: 0.5, trees: true, grass: true }, // mirror blur (px), extra ripple detail, trees at LOD0 / grass in the mirror

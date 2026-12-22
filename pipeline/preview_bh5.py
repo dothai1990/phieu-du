@@ -157,17 +157,37 @@ def view_street(S, tag):
 
 
 def view_roof(S, tag, mid=None, d=None, n=None):
-    if mid is None:
-        L, a, b, nm = pick_street(S)
-        d = ((b[0] - a[0]) / L, (b[1] - a[1]) / L); n = (d[1], -d[0]); mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
-        clear(); S.link(mid, 1, 1)
-    # stand on the side of the street the houses face away from and look up at the opposite front, 17 m away at 2 m height
-    cam = (mid[0] - d[0] * 8 - n[0] * 7.0, mid[1] - d[1] * 8 - n[1] * 7.0, 5.0)
-    tgt = (mid[0] - d[0] * 4 + n[0] * 6, mid[1] - d[1] * 4 + n[1] * 6, 13.5)
-    PN.render("bh5_%s_roof.png" % tag, cam, tgt, lens=40)
-    cam = (mid[0] + d[0] * 6 + n[0] * 7.0, mid[1] + d[1] * 6 + n[1] * 7.0, 5.0)
-    tgt = (mid[0] + d[0] * 6 - n[0] * 6, mid[1] + d[1] * 6 - n[1] * 6, 13.5)
-    PN.render("bh5_%s_roof2.png" % tag, cam, tgt, lens=40)
+    """Roof-edge close-ups: camera hovers at roof height + 2.5 m over the street centre line and looks across at the roof line of a 3-5 floor lot
+    (8-10 m away, level), so cornice chips, gutters, curled tin, rebar and moss read in one frame."""
+    L, a, b, nm = pick_street(S)
+    d = ((b[0] - a[0]) / L, (b[1] - a[1]) / L); n = (d[1], -d[0]); mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+    clear(); S.link(mid, 1, 1)
+    cand = []
+    for c in S.by_cell.get(G.cell_of(*mid), []):
+        if c["typ"] not in (BG.T_TUBE, BG.T_OLD) or c.get("whole") or not (3 <= c["floors"] <= 5):
+            continue
+        t = ((c["c"][0] - a[0]) * d[0] + (c["c"][1] - a[1]) * d[1])
+        if not (4 < t < L - 4):
+            continue
+        P = (a[0] + d[0] * t, a[1] + d[1] * t)
+        off = (c["c"][0] - P[0]) * n[0] + (c["c"][1] - P[1]) * n[1]
+        if 5 < abs(off) < 20:
+            cand.append((abs(t - L / 2), c, P, off))
+    cand.sort(key=lambda x: x[0])
+    names = ["roof", "roof2"]
+    used = []
+    for _, c, P, off in cand:
+        if len(used) >= 2:
+            break
+        sg = 1.0 if off > 0 else -1.0
+        if any(math.hypot(c["c"][0] - u[0], c["c"][1] - u[1]) < 8 for u in used):
+            continue
+        H = c["H"]
+        cam = (P[0] - n[0] * sg * 4.5 - d[0] * 3.0, P[1] - n[1] * sg * 4.5 - d[1] * 3.0, H + 1.6)
+        tgt = (P[0] + n[0] * sg * 3.5 + d[0] * 1.0, P[1] + n[1] * sg * 3.5 + d[1] * 1.0, H - 0.3)
+        PN.render("bh5_%s_%s.png" % (tag, names[len(used)]), cam, tgt, lens=55)
+        used.append(c["c"])
+    print("[bh5] roof views", len(used), flush=True)
 
 
 def view_oblique(S, tag):

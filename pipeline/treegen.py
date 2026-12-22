@@ -555,7 +555,11 @@ def main():
         lib["species"].append(ent)
     mats = ["M_leaf"] + ["M_bark_" + sp["name"] for sp in SPECIES]
     write_glb(os.path.join(ASSETS, "trees_models.glb"), nodes, mats)
-    json.dump(lib, open(os.path.join(OUT, "lib.json"), "w", encoding="utf8"), ensure_ascii=False, indent=1)
+    _lp = os.path.join(OUT, "lib.json")
+    with open(_lp + ".tmp", "w", encoding="utf8", newline="
+") as _f:    # LF on every OS: manifest sizes must match the repo
+        json.dump(lib, _f, ensure_ascii=False, indent=1)
+    os.replace(_lp + ".tmp", _lp)
     print("done %.1fs, glb %.2f MB" % (time.time() - t0, os.path.getsize(os.path.join(ASSETS, "trees_models.glb")) / 1e6))
 
 

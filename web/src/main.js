@@ -15,7 +15,7 @@ import { buildPlaceholder } from './placeholder.js';
 import { scanFlat, nodePos, pickStreet, underName } from './probe.js';
 import { buildTrees, buildTreesFromModels, buildTreesFallbackStream, parseTrees } from './trees.js';
 import { GrassSystem } from './grass.js';
-import { loadGroundTextures, patchGroundMaterial, isGrassMaterial, buildWetField } from './groundmat.js';
+import { loadGroundTextures, patchGroundMaterial, isGrassMaterial, patchPavementMaterial, isPavementMaterial, buildWetField } from './groundmat.js';
 import { loadAssets, prepareStatic, mergeTiles, extractWater, attributionList, fetchManifest, loadRegion, loadRegionFeatures, createGltfLoader } from './assets.js';
 import { TileStream } from './stream.js';
 import { TileMaskBounds } from './bounds.js';
@@ -264,7 +264,7 @@ async function init() {
   if (groundOk) {
     scenery.traverse((o) => {
       if (!o.isMesh) return;
-      for (const mt of Array.isArray(o.material) ? o.material : [o.material]) if (isGrassMaterial(mt)) patchGroundMaterial(mt);
+      for (const mt of Array.isArray(o.material) ? o.material : [o.material]) { if (isGrassMaterial(mt)) patchGroundMaterial(mt); else if (isPavementMaterial(mt)) patchPavementMaterial(mt); }
     });
     const blades = [], cover = [];
     scenery.traverse(grassGather(blades, cover));

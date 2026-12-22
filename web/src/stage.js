@@ -218,6 +218,10 @@ export class Stage {
     const clipped = new Uint16Array(src); // half-float bits: for positive values the bit pattern orders like the value
     const MAXH = 0x4900; // 10.0
     for (let i = 0; i < clipped.length; i++) if ((clipped[i] & 0x7fff) > MAXH) clipped[i] = (clipped[i] & 0x8000) | MAXH;
+    // Sky picture itself: the sun disc is thousands of times brighter than the sky and bloom / light shafts smear that energy over half the frame.
+    // Cap the sky texels (CFG.skySunClip, linear before skyBackgroundIntensity): the disc stays the brightest thing on screen but its halo is soft.
+    const MAXB = Math.max(MAXH, THREE.DataUtils.toHalfFloat(CFG.skySunClip));
+    for (let i = 0; i < src.length; i++) if ((src[i] & 0x7fff) > MAXB) src[i] = (src[i] & 0x8000) | MAXB;
     const probe = tex.clone();
     probe.image = { data: clipped, width: tex.image.width, height: tex.image.height };
     probe.needsUpdate = true;

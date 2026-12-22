@@ -186,4 +186,144 @@ export function patchGroundMaterial(mat) {
   mat.needsUpdate = true;
 }
 
+// ---- Pavement (M_pavement: sidewalks, lakeside paths, plots) --------------------------------------------------------------------
+// Why: the glb pavement is one photo of large hexagon pavers, perfectly uniform: plastic at street height. Here it is drawn in the shader in
+// world space as real Hà Nội paving: 20-50 cm pavers (grey concrete tiles in the streets, stone / red brick near the lake), every paver with its
+// own tone and tilt (bump), joints with dirt or moss, replaced / cracked / missing pavers, poured-cement and tar repair patches, oil stains, worn
+// patches, grime at wall feet (baked _ao). Macro noise by world position removes repetition. Beyond ~0.05-0.16 m per pixel the detail fades to
+// the average colour (also saves fill cost). No texture is added: it reads the ground set already loaded (uGT dirt as fine grain, uWet lake distance).
+const PAVE_DECL = /* glsl */`
+varying vec3 vGW;
+uniform sampler2D uGT, uWet;
+uniform vec4 uWetBox;
+uniform vec3 uMeanT;
+float pH(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+vec2 pH2(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
+float pN(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(pH(i), pH(i + vec2(1.0, 0.0)), f.x), mix(pH(i + vec2(0.0, 1.0)), pH(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float pvH = 0.0, pvK = 0.0; // bump height (m) + strength, read by the normal pass
+`;
+
+const PAVE_MAP = (ao) => /* glsl */`
+{
+  vec2 p = vGW.xz;
+  vec3 fnw = cross(dFdx(vGW), dFdy(vGW));
+  float top = step(0.72 * length(fnw), abs(fnw.y));
+  float fw = max(fwidth(p.x), fwidth(p.y));
+  float dl = (1.0 - smoothstep(0.05, 0.16, fw)) * top;
+  float ao = ${ao};
+  float wd = texture2D(uWet, (p - uWetBox.xy) * uWetBox.zw).r * 16.0;
+  float lakeK = 1.0 - smoothstep(8.0, 16.0, wd);
+  // macro fields (world space, 3 cheap noises)
+  float z = pN(p * 0.028 + vec2(7.3, 3.1));
+  float mPatch = smoothstep(0.66, 0.70, pN(p * 0.12 + vec2(21.0, 5.0)));
+  float tone = pN(p * 0.045 + 2.0) * 0.6 + pN(p * 0.19 + 9.0) * 0.4;
+  float wall = clamp((0.92 - ao) * 2.2, 0.0, 1.0);
+  // kind of paving by zone: 0 concrete 40, 1 concrete 30, 2 slab 50, 3 stone 30 (lakeside), 4 red brick 22x11 running bond
+  float kind = (lakeK > 0.5 + 0.3 * (z - 0.5)) ? (z > 0.52 ? 4.0 : 3.0) : (z < 0.5 ? 0.0 : (z < 0.74 ? 1.0 : 2.0));
+  vec4 g = kind < 0.5 ? vec4(0.40, 0.40, 0.0, 0.0055) : kind < 1.5 ? vec4(0.30, 0.30, 0.0, 0.0055) : kind < 2.5 ? vec4(0.50, 0.50, 0.0, 0.006) : kind < 3.5 ? vec4(0.30, 0.30, 0.0, 0.0045) : vec4(0.22, 0.11, 1.0, 0.0035);
+  vec3 base = kind < 0.5 ? vec3(0.30, 0.275, 0.24) : kind < 1.5 ? vec3(0.31, 0.275, 0.225) : kind < 2.5 ? vec3(0.33, 0.31, 0.275) : kind < 3.5 ? vec3(0.32, 0.28, 0.225) : vec3(0.23, 0.08, 0.055);
+  base *= (0.82 + 0.36 * tone) * 0.95;
+  vec3 grain = texture2D(uGT, p * 2.3).rgb / uMeanT; // sampled outside the branch (derivatives)
+  vec3 col = base * 0.97; float h = 0.0;
+  if (dl > 0.001) {
+    float row = floor(p.y / g.y);
+    vec2 q = vec2(p.x / g.x + g.z * 0.5 * mod(row, 2.0), p.y / g.y);
+    vec2 id = floor(q), f = fract(q);
+    float d = min(min(f.x, 1.0 - f.x) * g.x, min(f.y, 1.0 - f.y) * g.y); // m to the joint line
+    vec2 r = pH2(id + kind * 37.0);
+    float r2 = pH(id + 11.7 + kind);
+    float jw = g.w;
+    // paver colour: own tone + slight hue drift; some pavers replaced by plain cement, some missing
+    vec3 pc = base * (0.58 + 0.8 * r.x) * vec3(1.0 + 0.2 * (r.y - 0.5), 1.0, 1.0 - 0.3 * (r.y - 0.5));
+    float repl = step(r2, 0.09);
+    pc = mix(pc, vec3(0.27, 0.26, 0.24) * (0.9 + 0.2 * r.y), repl);
+    float miss = step(0.985, r2);
+    // cracks: one meandering line per damaged paver (iso-line of a noise)
+    float dmg = step(0.09, r2) * step(r2, 0.26);
+    float cn = abs(pN((p + id * 1.7) * 4.5) - 0.5);
+    float crack = dmg * (1.0 - smoothstep(0.002, 0.011 + fw * 2.0, cn));
+    // joint: dirt, moss where damp (lakeside, wall feet) ; soil around the paver edge
+    float jq = 1.0 / (1.0 + fw / jw * 0.35); // thin joints melt into the paver colour with distance
+    float j = (1.0 - smoothstep(jw * 0.5, jw + fw * 0.8, d)) * jq;
+    float jh = (1.0 - smoothstep(0.0, jw * 2.0 + fw * 3.0, d)) * jq; // wider soft profile for the bump (a 5 mm step aliases into dots)
+    float moss = clamp(max(lakeK * 0.8, wall * 0.9) * smoothstep(0.35, 0.65, pN(p * 3.1 + 4.0)) + smoothstep(0.78, 0.9, pN(p * 0.6 + 13.0)), 0.0, 1.0);
+    vec3 jc = mix(vec3(0.115, 0.098, 0.08), vec3(0.05, 0.075, 0.022), moss);
+    float edgeDirt = (1.0 - smoothstep(0.0, 0.035, d)) * (0.15 + 0.35 * wall + 0.2 * tone);
+    pc *= 1.0 - edgeDirt;
+    pc *= 0.9 + 0.2 * pN(p * 11.0 + id);
+    pc = mix(pc, vec3(0.085, 0.07, 0.058), crack * 0.8);
+    vec3 soil = vec3(0.075, 0.06, 0.045) * (0.7 + 0.6 * pN(p * 17.0));
+    soil = mix(soil, vec3(0.05, 0.075, 0.025), moss * 0.7);
+    pc = mix(pc, soil, miss);
+    pc = mix(pc, jc, j * (1.0 - miss * 0.7));
+    // paver height: own offset + tilt, rounded edge, sunk joint, hole when missing
+    float bev = smoothstep(0.0, 0.012, d);
+    h = (r.x - 0.5) * 0.005 + dot(r - 0.5, (f - 0.5) * g.xy) * 0.025 - (1.0 - bev) * 0.0025 - jh * 0.004 - miss * 0.03 - crack * 0.002;
+    // poured cement patch over the tiles (expansion cuts every 1.4 m)
+    vec3 cem = vec3(0.25, 0.243, 0.225) * (0.88 + 0.24 * pN(p * 2.7 + 8.0));
+    vec2 cg = abs(fract(p / 1.4 + 0.5) - 0.5) * 1.4;
+    cem = mix(cem, vec3(0.13, 0.12, 0.11), (1.0 - smoothstep(0.002, 0.006 + fw, min(cg.x, cg.y))) * jq);
+    float pe = smoothstep(0.0, 0.03, abs(pN(p * 0.12 + vec2(21.0, 5.0)) - 0.68)); // dark seam where the patch meets the tiles
+    cem = mix(vec3(0.11, 0.1, 0.09), cem, 0.35 + 0.65 * pe);
+    col = mix(pc, cem, mPatch);
+    h *= 1.0 - mPatch * 0.8;
+    // grain from the dirt photo
+    col *= mix(1.0, clamp(dot(grain, vec3(0.3333)), 0.6, 1.5), 0.4);
+    col *= 0.93 + 0.14 * pN(p * 31.0);
+  }
+  // repair tar, oil stains, worn / bleached patches, grime at wall feet
+  float tar = smoothstep(0.80, 0.84, pN(p * 0.33 + pN(p * 1.7) * 0.8 + vec2(40.0, 12.0)));
+  col = mix(col, vec3(0.045, 0.045, 0.05) * (0.8 + 0.4 * pN(p * 9.0)), tar * 0.9);
+  float stain = smoothstep(0.52, 0.8, pN(p * 0.9 + 31.0) * 0.6 + pN(p * 0.27 + 5.0) * 0.4) * 0.45
+              + smoothstep(0.74, 0.8, pN(p * 2.2 + 3.0)) * smoothstep(0.5, 0.72, pN(p * 0.31)) * 0.4;
+  col *= 1.0 - stain * (0.5 + 0.5 * (1.0 - lakeK * 0.3));
+  float worn = smoothstep(0.58, 0.8, pN(p * 0.42 + 90.0));
+  col = mix(col, vec3(dot(col, vec3(0.3333))) * 1.12 + 0.01, worn * 0.35);
+  col *= 1.0 - 0.45 * wall;
+  col *= mix(vec3(1.0), vec3(0.85, 0.95, 0.7), wall * 0.25);
+  // vertical faces (kerbs, plinths): plain concrete, vertex colour still applies
+  col = mix(vec3(0.16, 0.155, 0.145) * (0.8 + 0.4 * pN(vec2(vGW.x + vGW.z, vGW.y) * 5.0)), col, top);
+  diffuseColor.rgb = col;
+  pvH = h; pvK = dl * (1.0 - smoothstep(0.012, 0.05, fw));
+}
+`;
+
+const PAVE_NOR = /* glsl */`
+#include <normal_fragment_maps>
+if (pvK > 0.0) {
+  vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition);
+  vec3 R1 = cross(dpy, normal), R2 = cross(normal, dpx);
+  float det = dot(dpx, R1);
+  vec3 grad = sign(det) * (dFdx(pvH) * R1 + dFdy(pvH) * R2);
+  normal = normalize(abs(det) * normal - grad * pvK);
+}
+`;
+
+export function patchPavementMaterial(mat) {
+  if (!GROUND.tex || mat.userData.pavePatched === mat.uuid) return; // a clone() copies userData but not onBeforeCompile: its uuid differs, so it gets patched again
+  mat.userData.pavePatched = mat.uuid;
+  mat.map = null; mat.normalMap = null; mat.roughnessMap = null; // the hexagon photo is replaced by the shader below
+  mat.roughness = 0.92; mat.metalness = 0;
+  const prevCompile = mat.onBeforeCompile;
+  mat.onBeforeCompile = function (sh, r) {
+    prevCompile?.call(this, sh, r);
+    Object.assign(sh.uniforms, { uGT: GROUND.uniforms.uGT, uWet: GROUND.uniforms.uWet, uWetBox: GROUND.uniforms.uWetBox, uMeanT: GROUND.uniforms.uMeanT });
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', 'varying vec3 vGW;\n#include <common>')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n vGW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\n' + PAVE_DECL)
+      .replace('#include <map_fragment>', PAVE_MAP(this.userData.aoWrapped ? 'clamp(vAOv, 0.0, 1.0)' : '1.0')) // vAOv = baked _ao (declared by setupAO, which wraps this function)
+      .replace('#include <normal_fragment_maps>', PAVE_NOR)
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.directSpecular *= 0.45; reflectedLight.indirectSpecular *= 0.5;');
+  };
+  mat.customProgramCacheKey = () => 'ground-pave-v1' + (mat.userData.aoWrapped ? 'a' : '');
+  mat.needsUpdate = true;
+}
+
+export const isPavementMaterial = (m) => !!m && m.name === 'M_pavement';
+
 export const isGrassMaterial = (m) => !!m && /grass/i.test(m.name || '');

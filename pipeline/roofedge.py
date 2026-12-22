@@ -162,9 +162,9 @@ def lot_roof_edges(N, lot):
             continue
         f = Fr(e["a"], e["b"])
         if rt == BG.RT_TON:
-            if rs.random() < 0.8:
+            if rs.random() < 0.55:
                 eave_runs(N, lot, e, f, rs, True)
-            if rs.random() < 0.3:
+            if rs.random() < 0.22:
                 gutter(N, lot, e, f, rs)
         else:
             gutter(N, lot, e, f, rs)

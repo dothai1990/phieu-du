@@ -13,25 +13,25 @@
   616.86,
   -9.0,
   -730.08,
-  630.42,
-  5.32,
+  630.43,
+  5.4,
   -715.23
  ],
- "gen": "914c4b57",
+ "gen": "48d7d883",
  "osm": "0e3032c1",
  "files": {
   "city": {
    "file": "tiles/3_-4/city.glb",
-   "bytes": 4840,
-   "sha256": "3788a931851226fe05a3197007fe8507ae5f8948dfd4b83f24b07ed2042fc262",
+   "bytes": 5208,
+   "sha256": "a9b79b9ee61e74ec7edf0f853bca192f7a46d66d0f3fd4f6344be71e518fd02a",
    "tris": 46,
-   "gpu": 7572,
+   "gpu": 9108,
    "nodes": 1
   },
   "near": {
    "file": "tiles/3_-4/near.glb",
-   "bytes": 3312,
-   "sha256": "9ba0797eece3bb37b8f32eec2d3acdeedfc2eb4237ec9a3be2bd5121206350b2",
+   "bytes": 3336,
+   "sha256": "dc5d7c2c089d165ec034c8867685deb166c245eb107e684da964ed15ce406620",
    "tris": 90,
    "gpu": 5468,
    "nodes": 1
