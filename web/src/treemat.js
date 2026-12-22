@@ -64,7 +64,12 @@ function patch(mat, { leaf, depth = false, key, mid = false }) {
     sh.vertexShader = HEAD + sh.vertexShader
       .replace('#include <beginnormal_vertex>', BEGIN_NORMAL)
       .replace('#include <begin_vertex>', BEGIN_VERTEX);
-    let f = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n  if ( treeNoise() > vFade ) discard;');
+    // LOD cross-fade dither only in the colour pass: the shadow pass draws both LODs whole (a dithered shadow map = speckled shadows on buildings).
+    // Leaf alpha is sharpened with its screen-space slope (the mipmapped atlas otherwise blurs the card edge and the canopy turns into a sieve
+    // at distance); the cut then sits at 0.5 of the sharpened value = 0.4 of the texture.
+    const fade = depth ? '' : mid ? '\n  ' + MID_DISCARD : '\n  if ( treeNoise() > vFade ) discard;'; // mid LOD: vFade is t in 0..2 (MID_DISCARD)
+    const sharp = leaf ? '\n  diffuseColor.a = clamp( ( diffuseColor.a - 0.4 ) / max( fwidth( diffuseColor.a ), 0.0001 ) * 0.6 + 0.5, 0.0, 1.0 );' : '';
+    let f = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>' + sharp + fade);
     if (!depth) {
       f = f.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb *= ' + (leaf ? '1.275 * vTint' : '1.275') + ';');
       if (leaf) {
@@ -80,9 +85,9 @@ function patch(mat, { leaf, depth = false, key, mid = false }) {
 
 export function leafMaterial(atlas, mid = false) {
   const sfx = mid ? 'Mid' : '';
-  const m = new THREE.MeshStandardMaterial({ map: atlas, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.82, metalness: 0, vertexColors: true });
+  const m = new THREE.MeshStandardMaterial({ map: atlas, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.82, metalness: 0, vertexColors: true });
   m.envMapIntensity = 0.9;
-  const d = patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: atlas, alphaTest: 0.4, side: THREE.DoubleSide }), { leaf: true, depth: true, mid, key: 'treeLeafDepth' + sfx });
+  const d = patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: atlas, alphaTest: 0.5, side: THREE.DoubleSide }), { leaf: true, depth: true, mid, key: 'treeLeafDepth' + sfx });
   return { mat: patch(m, { leaf: true, mid, key: 'treeLeaf' + sfx }), depth: d };
 }
 
@@ -163,7 +168,6 @@ vF0 = floor( fr ); vT = fract( fr ); vQ = position.xy + 0.5; vFade = iB.y;
 uniform sampler2D tAlb; varying float vFade; varying vec2 vQ; varying float vF0; varying float vT;
 float treeNoise() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); }
 ` + sh.fragmentShader.replace('void main() {', `void main() {
-  if ( treeNoise() <= vFade ) discard;
   vec2 q = vec2( clamp( vQ.x, 0.012, 0.988 ), vQ.y );
   float a0 = texture2D( tAlb, vec2( ( vF0 + q.x ) / ${nViews}.0, q.y ) ).a;
   float a1 = texture2D( tAlb, vec2( ( mod( vF0 + 1.0, ${nViews}.0 ) + q.x ) / ${nViews}.0, q.y ) ).a;

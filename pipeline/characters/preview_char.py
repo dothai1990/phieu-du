@@ -12,7 +12,7 @@ ROOT = C.ROOT
 PREV = os.path.join(ROOT, "data", "preview")
 ids = [a for a in sys.argv[sys.argv.index("--") + 1:] if not a.startswith("--")]
 C.lower_priority()
-POSES = [("Idle", 0, "side"), ("Walk", None, "side"), ("Flap", None, "side"), ("Flap", None, "front"), ("Glide", 0, "side"), ("Glide", 0, "top"), ("Land", 9, "side")]
+POSES = [("Idle", 0, "side"), ("Idle", 0, "front"), ("Idle", 0, "top"), ("Idle", 0, "back"), ("Walk", None, "side"), ("Flap", None, "side"), ("Flap", None, "front"), ("Glide", 0, "side"), ("Glide", 0, "front"), ("Glide", 0, "top"), ("Land", 9, "side")]
 DUR = {"Walk": 0.5, "Flap": 0.5}   # fraction of the clip for the "mid" frame
 
 
@@ -62,7 +62,7 @@ def run(cid):
         mid = (lo + hi) / 2
         size = max(hi.x - lo.x, hi.y - lo.y, hi.z - lo.z)
         dist = size * 2.1
-        off = {"side": (dist, 0, 0), "front": (0, dist, 0.1 * size), "top": (0.001, -0.01, dist)}[view]
+        off = {"side": (dist, 0, 0), "front": (0, dist, 0.1 * size), "back": (0, -dist, 0.1 * size), "top": (0.001, -0.01, dist)}[view]
         cam.location = mid + Vector(off)
         cam.rotation_euler = (mid - cam.location).to_track_quat("-Z", "Y").to_euler()
         sc.render.resolution_x, sc.render.resolution_y = 900, 600

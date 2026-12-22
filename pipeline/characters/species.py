@@ -32,25 +32,26 @@ def paint_chimlac(u, v, rng, N):
     neck = mix(neck, DARK, streak * smooth(v, 0.05, 0.3) * 0.8)
     neck = mix(neck, CRM, 0.5 * np.exp(-((u - 0.5) / 0.12) ** 2) * smooth(v, 0.55, 0.85))
     neck[v > 0.9] = np.array((0.60, 0.43, 0.20)) + rng.normal(0, 0.02, (int((v > 0.9).sum()), 1))
-    # wing: metres (plate ~0.7 m across the span, ~0.25 m chord)
-    x, y = u * 0.70, v * 0.25
+    # wing tile: u = shoulder -> tip (0.76 m), v 0..0.40 = cambered arm airfoil (coverts, ~0.084 m chord), v 0.40..1 = flight feathers (root -> tip)
+    x, y = u * 0.76, v * 0.21
     wing = fill(OCH, N, rng, 0.03)
-    cov = 1 - smooth(v, 0.36, 0.46)
-    wing = mix(wing, BRZ, cov * 0.8)
+    wing = mix(wing, BRZ, (1 - smooth(v, 0.36, 0.42)) * 0.8)
     ring = np.zeros_like(u)
-    for k in range(6):                                       # concentric rings (drum motif) in a row on the coverts
-        d = np.hypot(x - (0.10 + 0.105 * k), y - 0.055)
-        ring += ((d > 0.0155) & (d < 0.0205)) + ((d > 0.029) & (d < 0.033)) + (d < 0.0065)
+    for k in range(5):                                       # concentric rings (drum motif) in a row on the coverts
+        d = np.hypot(x - (0.085 + 0.092 * k), y - 0.040)
+        ring += ((d > 0.0125) & (d < 0.0165)) + ((d > 0.0235) & (d < 0.0270)) + (d < 0.0050)
     wing = mix(wing, DARK, np.clip(ring, 0, 1) * 0.5)
-    zz = np.abs(((x / 0.045) % 2) - 1) * 0.022 + 0.098      # zigzag line below the rings
-    wing = mix(wing, DARK, (np.abs(y - zz) < 0.0028) * 0.55)
-    sec = smooth(v, 0.45, 0.52)
+    zig = np.abs(((x / 0.045) % 2) - 1)                      # dark zigzag line across the feather roots
+    wing = mix(wing, DARK, (np.abs(v - (0.46 + 0.035 * zig)) < 0.013) * 0.5 * smooth(v, 0.40, 0.44))
+    sec = smooth(v, 0.44, 0.50)
     wing = mix(wing, (0.34, 0.22, 0.10), sec * 0.65)
     for c0 in (0.20, 0.42):                                  # pale bars across the secondaries
         wing = mix(wing, OCH, sec * np.exp(-((u - c0) / 0.045) ** 4) * 0.6)
-    prim = smooth(u, 0.58, 0.72) * smooth(v, 0.15, 0.4)
+    prim = smooth(u, 0.54, 0.62) * smooth(v, 0.38, 0.46)
     wing = mix(wing, DARK, prim * 0.8)
-    wing = mix(wing, DARK, smooth(v, 0.9, 1.0) * 0.5)
+    tip = 1 - prim * 0.6                                     # light sawtooth along the feather tips
+    wing = mix(wing, CRM, smooth(v - (0.86 + 0.07 * zig), 0, 0.02) * 0.65 * tip)
+    wing = mix(wing, DARK, smooth(v, 0.97, 1.0) * 0.4)
     tail = fill(OCH, N, rng, 0.02)
     for c0 in (0.34, 0.62):
         tail = mix(tail, DARK, np.exp(-(((u - c0) / 0.06) ** 4)) * 0.85)
@@ -70,7 +71,7 @@ def paint_hac(u, v, rng, N):
     neck = mix(neck, W, smooth(0.2 - v, 0, 0.2))           # base of the neck merges into the white chest
     neck[v > 0.9] = np.array((0.07, 0.07, 0.08))
     wing = fill(W, N, rng, 0.012)
-    sec = smooth(v, 0.40, 0.46) * (1 - smooth(u, 0.60, 0.68)) * smooth(u, 0.02, 0.1)
+    sec = smooth(v, 0.40, 0.46) * (1 - smooth(u, 0.54, 0.58)) * smooth(u, 0.02, 0.1)
     wing = mix(wing, K, sec * 0.97)
     wing = mix(wing, (0.62, 0.62, 0.6), smooth(v, 0.94, 1.0) * 0.25 * (1 - sec))
     wing = mix(wing, (0.70, 0.70, 0.68), 0.12 * (np.sin(u * 2 * np.pi * 22) > 0.5) * (1 - sec))
@@ -103,7 +104,7 @@ SPECS = {
         crest=[dict(x=0.0, y=-0.012, d=(0, -1, 0.35), L=0.13, w=0.02, droop=0.035),
                dict(x=-0.008, y=-0.002, d=(-0.25, -1, 0.3), L=0.105, w=0.018, droop=0.03),
                dict(x=0.008, y=-0.002, d=(0.25, -1, 0.3), L=0.105, w=0.018, droop=0.03)],
-        HS=0.80, S=0.066, chord=0.75, tooth=0.03,
+        HS=0.80, S=0.066, chord=0.75,
         tail=dict(n=7, L=0.30, spread=15, taper=0.45, slope=0.08, w0=0.02, w1=0.034, droop=0.035),
         leg=dict(lx=0.04, zk=0.22, r=0.0075, thigh=0.03, toe=0.07),
         col=dict(bill=(0.36, 0.26, 0.11), billtip=(0.14, 0.10, 0.06), cere=(0.55, 0.4, 0.15), eye=(0.65, 0.40, 0.04),
@@ -118,7 +119,7 @@ SPECS = {
         head=dict(r=(0.034, 0.060, 0.035), fwd=0.03, up=0.01),
         bill=dict(L=0.22, w0=0.021, h0=0.020, w1=0.004, h1=0.004, pitch=-8, tipfrac=0.15, curve=0.004), eye=0.009,
         crown=dict(y=-0.2, z=0.62, rx=0.75, ry=0.55, rz=0.5),
-        HS=1.10, S=0.105, chord=0.85, tooth=0.035,
+        HS=1.10, S=0.105, chord=0.855,
         tail=dict(n=9, L=0.22, spread=14, taper=0.3, slope=0.15, w0=0.02, w1=0.04, droop=0.08),
         leg=dict(lx=0.07, zk=0.40, r=0.011, thigh=0.045, toe=0.09),
         col=dict(bill=(0.62, 0.65, 0.40), billtip=(0.52, 0.54, 0.32), cere=(0.78, 0.06, 0.05), eye=(0.25, 0.12, 0.05),
@@ -137,7 +138,7 @@ SPECS = {
                 dict(x=0.02, y=-0.06, d=(0.05, -1, -0.08), L=0.38, w=0.012, droop=0.05, lift=0.03),
                 dict(x=-0.01, y=0.0, d=(-0.03, -1, -0.05), L=0.34, w=0.011, droop=0.04, lift=0.03),
                 dict(x=0.01, y=0.0, d=(0.03, -1, -0.05), L=0.34, w=0.011, droop=0.04, lift=0.03)],
-        HS=0.75, S=0.07, chord=0.8, tooth=0.03,
+        HS=0.75, S=0.07, chord=0.8,
         tail=dict(n=5, L=0.16, spread=12, taper=0.2, slope=0.12, w0=0.02, w1=0.03, droop=0.02),
         leg=dict(lx=0.035, zk=0.27, r=0.007, thigh=0.03, toe=0.085),
         col=dict(bill=(0.88, 0.70, 0.08), billtip=DARKC, cere=(0.8, 0.75, 0.15), eye=(0.9, 0.82, 0.15),

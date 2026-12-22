@@ -83,9 +83,14 @@ class Soup:
     def n_tris(self):
         return len(self.mat)
 
-    def save(self, path):
+    def save(self, path, warp=False):
+        """warp=True (Bldg/Near/Detail cells): BH5 world warp (lean / ripple / top-line undulation), see bh5.py."""
         tmp = path + ".tmp.npz"
-        np.savez_compressed(tmp, pos=np.asarray(self.pos, np.float32).reshape(-1, 3), uv=np.asarray(self.uv, np.float32).reshape(-1, 2),
+        pos = np.asarray(self.pos, np.float32).reshape(-1, 3)
+        if warp:
+            import bh5
+            pos = bh5.warp(pos)
+        np.savez_compressed(tmp, pos=pos, uv=np.asarray(self.uv, np.float32).reshape(-1, 2),
                             col=np.asarray(self.col, np.uint8).reshape(-1, 4), mat=np.asarray(self.mat, np.int16),
                             ex=np.asarray(self.ex, np.float32).reshape(-1, 4))
         import os

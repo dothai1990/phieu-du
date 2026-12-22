@@ -195,8 +195,10 @@ def leafify(T, rng, P):
                 T.leaf.card(c, right2, up2, w * sz / 2, h * sz / 2, TX.tile_uv(tid), (ao,) * 3, snr, flutter=1.0, phase=rng.random())
 
 
-def strands(T, rng, P, count, tile, w, lens, ground_clear=1.0, sources=None, flutter=0.3):
-    """Hanging curtains (willow twigs, aerial roots, flower racemes): two crossed vertical cards from points on branches."""
+def strands(T, rng, P, count, tile, w, lens, ground_clear=1.0, sources=None, flutter=0.3, trunk=None, keep=(0.0, 0.0), ragged=0.0):
+    """Hanging curtains (willow twigs, aerial roots, flower racemes): two crossed vertical cards from points on branches.
+    trunk/keep=(radius, floor): strands rooted within `radius` m (horizontal) of the trunk path stay above `floor` m, so the trunk and the
+    first forks read through the curtain instead of being cut by its flat lower edge; ragged = random extra clearance (m) per strand."""
     cand = []
     for pts, rad, lv in (sources or T.branch_pts):
         if lv < P.get("strand_lv", 1):
@@ -205,9 +207,15 @@ def strands(T, rng, P, count, tile, w, lens, ground_clear=1.0, sources=None, flu
             cand.append(pts[i])
     if not cand:
         return
+    tpx = np.array([[q[0], q[2]] for q in trunk]) if trunk is not None else None
     for k in range(count):
         p = cand[rng.integers(len(cand))] + rng.normal(0, 0.12, 3)
-        room = p[1] - ground_clear
+        gc = ground_clear + (rng.random() ** 1.5) * ragged
+        if tpx is not None and keep[0] > 0:
+            dmin = np.min(np.hypot(tpx[:, 0] - p[0], tpx[:, 1] - p[2]))
+            if dmin < keep[0]:
+                gc = max(gc, keep[1] * (1 - 0.5 * dmin / keep[0]))
+        room = p[1] - gc
         if room < 0.6:
             continue
         L = min(rng.uniform(*lens), room)
@@ -249,7 +257,7 @@ def S(name, latin, bark, **kw):
 def build_lieu(rng, v):
     H = [10.0, 11.5, 8.5][v]; Rc = [5.8, 6.4, 5.0][v]
     T = Tree(rng, H); T.cx = 0.0; T.Rc = Rc; T.crown_c = np.array([0.6, H * 0.62, 0]); T.crown_r = np.array([Rc, H * 0.42, Rc])
-    lean = [0.9, 1.4, 0.4][v]; th = [2.4, 2.8, 2.0][v]
+    lean = [0.9, 1.4, 0.4][v]; th = [3.1, 3.5, 2.7][v]
     tp = trunk_path(rng, th, lean, 0.05)
     T.bark.tube(tp, [0.34 * (1 - 0.25 * i / 10) for i in range(11)], 10, flute=(4, 0.12), windk=0.2)
     top = tp[-1]
@@ -259,9 +267,9 @@ def build_lieu(rng, v):
               dict(n=3, ang=(0.4, 0.9), len=0.6, rad=0.5, trop=-0.7, sides=4, t=(0.3, 0.95), tip=0.4)]
     for k in range(6):
         d = tilt(Y * 0.9 + np.array([lean, 0, 0]) * 0.1, rng.uniform(0.55, 0.95), T.golden())
-        limb(T, rng, top - Y * rng.uniform(0, 0.4), d, Rc * 1.25, 0.2, 0, levels, P)
+        limb(T, rng, top - Y * rng.uniform(0, 0.4), d, Rc * 1.25, 0.23, 0, levels, P)
     leafify(T, rng, P)
-    strands(T, rng, P, 150, "lieu_strand", 0.9, (1.6, 4.4), ground_clear=0.9, flutter=0.25)
+    strands(T, rng, P, 150, "lieu_strand", 0.9, (1.6, 4.4), ground_clear=0.9, flutter=0.25, trunk=tp, keep=(3.2, th + 0.6), ragged=2.2)
     return T, 0.34
 
 
@@ -438,15 +446,15 @@ def build_banglang(rng, v):
 
 
 SPECIES = [
-    S("lieu", "Salix babylonica", "Bark001", builder=build_lieu, nv=3, tint=(0.80, 0.78, 0.72), bright=2.3, vn="Liễu rủ"),
-    S("locvung", "Barringtonia acutangula", "Bark002", builder=build_locvung, nv=2, tint=(0.95, 0.85, 0.78), vn="Lộc vừng"),
-    S("si", "Ficus microcarpa / F. virens", "Bark011", builder=build_si, nv=3, tint=(0.85, 0.80, 0.74), vn="Si, đa"),
-    S("sau", "Dracontomelon duperreanum", "Bark004", builder=build_sau, nv=2, tint=(0.75, 0.72, 0.68), bright=1.7, vn="Sấu"),
-    S("xacu", "Khaya senegalensis", "Bark006", builder=build_xacu, nv=2, tint=(0.80, 0.78, 0.74), vn="Xà cừ"),
-    S("phuong", "Delonix regia", "Bark003", builder=build_phuong, nv=2, tint=(0.80, 0.76, 0.70), vn="Phượng vĩ"),
-    S("bang", "Terminalia catappa", "Bark012", builder=build_bang, nv=2, tint=(0.75, 0.70, 0.64), vn="Bàng"),
-    S("sua", "Dalbergia tonkinensis", "Bark007", builder=build_sua, nv=2, tint=(0.88, 0.85, 0.80), vn="Sưa"),
-    S("banglang", "Lagerstroemia speciosa", "Bark009", builder=build_banglang, nv=2, tint=(0.88, 0.85, 0.80), vn="Bằng lăng"),
+    S("lieu", "Salix babylonica", "Bark001", builder=build_lieu, nv=3, albedo=(0.115, 0.095, 0.077), vn="Liễu rủ"),
+    S("locvung", "Barringtonia acutangula", "Bark002", builder=build_locvung, nv=2, albedo=(0.136, 0.102, 0.076), vn="Lộc vừng"),
+    S("si", "Ficus microcarpa / F. virens", "Bark011", builder=build_si, nv=3, albedo=(0.162, 0.140, 0.119), vn="Si, đa"),
+    S("sau", "Dracontomelon duperreanum", "Bark004", builder=build_sau, nv=2, albedo=(0.145, 0.119, 0.098), vn="Sấu"),
+    S("xacu", "Khaya senegalensis", "Bark006", builder=build_xacu, nv=2, albedo=(0.136, 0.115, 0.093), vn="Xà cừ"),
+    S("phuong", "Delonix regia", "Bark003", builder=build_phuong, nv=2, albedo=(0.145, 0.115, 0.085), vn="Phượng vĩ"),
+    S("bang", "Terminalia catappa", "Bark012", builder=build_bang, nv=2, albedo=(0.128, 0.098, 0.072), vn="Bàng"),
+    S("sua", "Dalbergia tonkinensis", "Bark007", builder=build_sua, nv=2, albedo=(0.170, 0.136, 0.102), vn="Sưa"),
+    S("banglang", "Lagerstroemia speciosa", "Bark009", builder=build_banglang, nv=2, albedo=(0.204, 0.162, 0.128), vn="Bằng lăng"),
 ]
 
 
@@ -525,8 +533,12 @@ def main():
         if only and sp["name"] not in only and sp["bark"] not in only:
             pass
         prep_bark(sp["bark"], "bark_" + sp["name"])
+        # bark colour: the shader/bake multiply albedo (sRGB texture, linear mean) by tint * 1.275; solve tint so the lit bark lands on the species' grey-brown
+        tex = np.asarray(Image.open(os.path.join(OUT, "bark_%s.jpg" % sp["name"])).convert("RGB"), float) / 255.0
+        lin = np.where(tex <= 0.04045, tex / 12.92, ((tex + 0.055) / 1.055) ** 2.4).reshape(-1, 3).mean(0)
+        sp["tint"] = tuple(np.clip(np.array(sp["albedo"]) / lin / 1.275, 0.2, 2.2))
         ent = {"id": sp["name"], "vn": sp["vn"], "latin": sp["latin"], "bark": "trees/bark_%s.jpg" % sp["name"], "barkN": "trees/bark_%s_n.jpg" % sp["name"],
-               "tint": [round(min(2.2, c * sp.get("bright", 1.45)), 3) for c in sp["tint"]], "variants": []}
+               "tint": [round(float(c), 3) for c in sp["tint"]], "variants": []}
         for v in range(sp["nv"]):
             rng = np.random.default_rng(1000 * (si + 1) + v)
             T, trunk_r = sp["builder"](rng, v)

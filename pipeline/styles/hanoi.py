@@ -2,8 +2,10 @@
 Pure data + one position function; the numbers are exactly the constants that used to sit in bldg.py / trees.py (no visual change).
 Typology ids: 0 tube house, 1 old house, 2 French colonial, 3 modern, 4 collective housing (bldg.T_TUBE .. T_TT).
 Not here (other owners): kit.py / neardetail.py / texgen.py palettes (sign + facade agents)."""
+import os
+BH5 = os.environ.get("BH5", "1") != "0"
 NAME = "hanoi"
-VERSION = 1            # bump when a number below changes
+VERSION = 2            # bump when a number below changes
 T_TUBE, T_OLD, T_FR, T_MOD, T_TT = 0, 1, 2, 3, 4
 
 # ---------------------------------------------------------------- buildings (bldg.py)
@@ -24,6 +26,21 @@ WALL_PAL = {
             ((180, 150, 120), 5), ((84, 96, 112), 8)],
     T_TT: [((222, 212, 160), 28), ((178, 188, 170), 20), ((205, 196, 182), 16), ((226, 190, 176), 8), ((190, 196, 200), 14), ((232, 226, 200), 8)],
 }
+# 2026-12-22 BH5: modern blocks get a wider, less grey range of tones (warm stone, terracotta, charcoal, glass teal / blue, off-white, sand)
+MOD_EXTRA = [((214, 196, 168), 9), ((190, 128, 100), 6), ((70, 78, 90), 7), ((92, 140, 150), 7), ((236, 232, 222), 8), ((170, 160, 140), 8),
+             ((128, 156, 120), 4), ((150, 120, 100), 4), ((120, 150, 190), 6), ((200, 180, 140), 6)]
+SAT = {T_TUBE: 0.82, T_OLD: 0.84, T_FR: 0.84, T_MOD: 0.88, T_TT: 0.82}   # BH5: street-house wall palette saturation x0.82-0.88 (anh: "hoi qua sat", -15..20 %)
+
+
+def desat(c, k):
+    g = 0.30 * c[0] + 0.59 * c[1] + 0.11 * c[2]
+    return tuple(max(0, min(255, int(round(g + (v - g) * k)))) for v in c)
+
+
+if BH5:
+    WALL_PAL[T_MOD] = WALL_PAL[T_MOD] + MOD_EXTRA
+    WALL_PAL = {t: [(desat(c, SAT[t]), w) for c, w in lst] for t, lst in WALL_PAL.items()}
+
 # 2026-12-18 realism: weathered corrugated iron (rusty red, faded green, grey zinc), greyer concrete, duller tile (docs/research/buildings.md, refs oq_aerial)
 TON_COLS = [((158, 72, 50), 26), ((132, 64, 46), 14), ((176, 90, 60), 8), ((66, 116, 84), 20), ((88, 130, 98), 6), ((120, 126, 124), 10),
             ((150, 154, 152), 6), ((62, 96, 140), 5), ((110, 78, 60), 5)]

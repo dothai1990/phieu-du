@@ -58,16 +58,16 @@
    "sha256": "e6da37ba5b9a5757d2177e6fe8773cc66c06518c93bdf4132634db96d1c16d43"
   },
   "characters/chimlac/atlas.png": {
-   "size": 820928,
-   "sha256": "29cd5f31976de568ccf8cb2b966be798d9ae7d25d07b18089f420d0c7b61f593"
+   "size": 814105,
+   "sha256": "906d21441ff6d61042ebe5e9ac6c5418e95619ce9dd50fcd94c4e79fd9b91411"
   },
   "characters/co/atlas.png": {
    "size": 643426,
    "sha256": "fe95716ec56230ebee8c0f7f5b08d6bf8a13590b5aec09ca9f9bace23af06810"
   },
   "characters/hac/atlas.png": {
-   "size": 605590,
-   "sha256": "7b158e3d704c90450c84e32c62402724bfb0d3317d13e4e067b1cc4ec3c5c5b3"
+   "size": 609043,
+   "sha256": "e9c0b2a2a9c81219548e751d3918b86693a128486b5707506816c83b03bfbe2a"
   },
   "facade_refs/refs.json": {
    "size": 58948,

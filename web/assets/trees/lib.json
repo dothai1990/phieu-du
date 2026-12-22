@@ -9,41 +9,41 @@
    "bark": "trees/bark_lieu.jpg",
    "barkN": "trees/bark_lieu_n.jpg",
    "tint": [
-    1.84,
-    1.794,
-    1.656
+    0.395,
+    0.336,
+    0.302
    ],
    "variants": [
     {
      "node": "lieu_v0",
-     "H": 9.28,
+     "H": 9.99,
      "R": 6.75,
-     "minY": -0.03,
+     "minY": -0.02,
      "bbox": [
-      -6.0,
-      -0.03,
-      -8.18,
-      5.07,
-      9.28,
-      7.75
+      -6.05,
+      -0.02,
+      -8.17,
+      5.06,
+      9.99,
+      7.76
      ],
      "trunkR": 0.34,
      "trunkH": 2.0,
-     "tris": 5274,
-     "cards": 948
+     "tris": 5270,
+     "cards": 946
     },
     {
      "node": "lieu_v1",
-     "H": 11.37,
+     "H": 12.07,
      "R": 6.49,
-     "minY": -0.03,
+     "minY": -0.02,
      "bbox": [
       -6.81,
-      -0.03,
-      -7.57,
-      6.03,
-      11.37,
-      6.65
+      -0.02,
+      -7.6,
+      6.05,
+      12.07,
+      6.68
      ],
      "trunkR": 0.34,
      "trunkH": 2.3,
@@ -52,21 +52,21 @@
     },
     {
      "node": "lieu_v2",
-     "H": 9.09,
-     "R": 6.14,
+     "H": 9.78,
+     "R": 6.19,
      "minY": -0.01,
      "bbox": [
-      -5.13,
+      -5.12,
       -0.01,
-      -7.25,
-      4.9,
-      9.09,
-      4.75
+      -7.23,
+      4.91,
+      9.78,
+      4.76
      ],
      "trunkR": 0.34,
      "trunkH": 1.7,
-     "tris": 5010,
-     "cards": 948
+     "tris": 5002,
+     "cards": 944
     }
    ]
   },
@@ -77,9 +77,9 @@
    "bark": "trees/bark_locvung.jpg",
    "barkN": "trees/bark_locvung_n.jpg",
    "tint": [
-    1.377,
-    1.232,
-    1.131
+    0.486,
+    0.437,
+    0.488
    ],
    "variants": [
     {
@@ -115,8 +115,8 @@
      ],
      "trunkR": 0.3,
      "trunkH": 2.47,
-     "tris": 6822,
-     "cards": 1510
+     "tris": 6794,
+     "cards": 1496
     }
    ]
   },
@@ -127,9 +127,9 @@
    "bark": "trees/bark_si.jpg",
    "barkN": "trees/bark_si_n.jpg",
    "tint": [
-    1.232,
-    1.16,
-    1.073
+    0.367,
+    0.316,
+    0.361
    ],
    "variants": [
     {
@@ -147,8 +147,8 @@
      ],
      "trunkR": 0.78,
      "trunkH": 6.84,
-     "tris": 26948,
-     "cards": 6545
+     "tris": 26944,
+     "cards": 6543
     },
     {
      "node": "si_v1",
@@ -165,13 +165,13 @@
      ],
      "trunkR": 0.6,
      "trunkH": 5.51,
-     "tris": 24386,
-     "cards": 6184
+     "tris": 24382,
+     "cards": 6182
     },
     {
      "node": "si_v2",
      "H": 20.16,
-     "R": 13.86,
+     "R": 13.89,
      "minY": -1.74,
      "bbox": [
       -14.99,
@@ -183,8 +183,8 @@
      ],
      "trunkR": 0.95,
      "trunkH": 7.98,
-     "tris": 28262,
-     "cards": 6563
+     "tris": 28254,
+     "cards": 6559
     }
    ]
   },
@@ -195,9 +195,9 @@
    "bark": "trees/bark_sau.jpg",
    "barkN": "trees/bark_sau_n.jpg",
    "tint": [
-    1.275,
-    1.224,
-    1.156
+    0.343,
+    0.331,
+    0.311
    ],
    "variants": [
     {
@@ -245,9 +245,9 @@
    "bark": "trees/bark_xacu.jpg",
    "barkN": "trees/bark_xacu_n.jpg",
    "tint": [
-    1.16,
-    1.131,
-    1.073
+    0.351,
+    0.323,
+    0.291
    ],
    "variants": [
     {
@@ -295,9 +295,9 @@
    "bark": "trees/bark_phuong.jpg",
    "barkN": "trees/bark_phuong_n.jpg",
    "tint": [
-    1.16,
-    1.102,
-    1.015
+    0.433,
+    0.469,
+    0.615
    ],
    "variants": [
     {
@@ -345,9 +345,9 @@
    "bark": "trees/bark_bang.jpg",
    "barkN": "trees/bark_bang_n.jpg",
    "tint": [
-    1.087,
-    1.015,
-    0.928
+    0.385,
+    0.385,
+    0.645
    ],
    "variants": [
     {
@@ -395,9 +395,9 @@
    "bark": "trees/bark_sua.jpg",
    "barkN": "trees/bark_sua_n.jpg",
    "tint": [
-    1.276,
-    1.232,
-    1.16
+    0.358,
+    0.299,
+    0.325
    ],
    "variants": [
     {
@@ -445,9 +445,9 @@
    "bark": "trees/bark_banglang.jpg",
    "barkN": "trees/bark_banglang_n.jpg",
    "tint": [
-    1.276,
-    1.232,
-    1.16
+    0.259,
+    0.21,
+    0.238
    ],
    "variants": [
     {

@@ -32,7 +32,7 @@
   },
   "treeModels": {
    "file": "trees_models.glb",
-   "bytes": 8602364,
+   "bytes": 8598884,
    "desc": "thư viện cây theo loài (nodes <loài>_v<k>; texture/lib.json ở trees/)"
   },
   "landmarks": {
@@ -94,22 +94,22 @@
   },
   "characters": {
    "file": "characters/chimlac.glb",
-   "bytes": 425260,
-   "total": 1144132,
+   "bytes": 431956,
+   "total": 1200740,
    "list": {
     "chimlac": {
      "file": "characters/chimlac.glb",
-     "bytes": 425260,
+     "bytes": 431956,
      "name": "Chim Lạc"
     },
     "hac": {
      "file": "characters/hac.glb",
-     "bytes": 355360,
+     "bytes": 380916,
      "name": "Hạc"
     },
     "co": {
      "file": "characters/co.glb",
-     "bytes": 363512,
+     "bytes": 387868,
      "name": "Cò trắng"
     },
     "bocau": {
@@ -217,11 +217,11 @@
   },
   "tree_lib.json": {
    "file": "trees/lib.json",
-   "bytes": 7477,
+   "bytes": 7974,
    "desc": "tree library asset"
   }
  },
- "totalBytes": 84166160,
+ "totalBytes": 84219785,
  "attribution": [
   "© OpenStreetMap contributors (ODbL)",
   "Textures + vỏ cây: ambientCG.com (CC0)",
@@ -232,7 +232,7 @@
  "shared": {
   "treeModels": {
    "file": "trees_models.glb",
-   "bytes": 8602364,
+   "bytes": 8598884,
    "desc": "thư viện cây theo loài (nodes <loài>_v<k>; texture/lib.json ở trees/)"
   },
   "props": {
@@ -349,17 +349,17 @@
  "characters": {
   "chimlac": {
    "file": "characters/chimlac.glb",
-   "bytes": 425260,
+   "bytes": 431956,
    "name": "Chim Lạc"
   },
   "hac": {
    "file": "characters/hac.glb",
-   "bytes": 355360,
+   "bytes": 380916,
    "name": "Hạc"
   },
   "co": {
    "file": "characters/co.glb",
-   "bytes": 363512,
+   "bytes": 387868,
    "name": "Cò trắng"
   },
   "bocau": {

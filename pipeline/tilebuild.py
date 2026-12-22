@@ -13,7 +13,7 @@ import json, os, pickle, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import osmdata as O, zone as Z, groundgen as G, citygen as C, bldg as BG, ao as AO, neardetail as ND, rooftop as RP, signage as SG, wires as W, tiles as TL, trees as T  # noqa: E402
+import bh5 as BH5, osmdata as O, zone as Z, groundgen as G, citygen as C, bldg as BG, ao as AO, neardetail as ND, rooftop as RP, signage as SG, wires as W, tiles as TL, trees as T  # noqa: E402
 
 CTX = 64.0                 # context margin (m): AO probes 48 m, facade/street search 18 m, party-wall gaps 3 m
 WIRE_PAD = 42.0            # wires are computed this much beyond the rect (a span is <= 48 m, its far pole needs facades within 22 m: 42 + 22 = 64 = CTX), then filtered by span-start owner
@@ -180,16 +180,16 @@ def step_cells(rc, t, wd):
             else:
                 BG.gen_lot(S, l, grid, rg)
                 ND.lot_detail(NS, l, grid, rg)
-                props += RP.place(l)
+                props += BH5.warp_props(RP.place(l))
         if NS.n_tris():
-            NS.save(os.path.join(cdir, G.cell_name("Near", c) + "_NoCol.npz"))
+            NS.save(os.path.join(cdir, G.cell_name("Near", c) + "_NoCol.npz"), warp=True)
         if props:
             with open(os.path.join(cdir, G.cell_name("RoofProps", c) + ".json"), "w", newline="\n") as fp:
                 json.dump(props, fp, separators=(",", ":"))
         BG.pin_range(S, *ll[0]["c"])
-        S.save(os.path.join(cdir, G.cell_name("Bldg", c) + ".npz"))
+        S.save(os.path.join(cdir, G.cell_name("Bldg", c) + ".npz"), warp=True)
         if D.n_tris():
-            D.save(os.path.join(cdir, G.cell_name("Detail", c) + "_NoCol.npz"))
+            D.save(os.path.join(cdir, G.cell_name("Detail", c) + "_NoCol.npz"), warp=True)
     TL.write_atomic(os.path.join(wd, "lots_debug.json"), TL.dump_json({"buildings": sorted({l["b"]["id"] for v in by_cell.values() for l in v}),
                                                                         "cells": {"%d_%d" % c: len(v) for c, v in sorted(by_cell.items())}}))      # for seam_check: only owned lots written
     log(TL.tkey(t), "lots", len(lots), "owned lots", sum(len(v) for v in by_cell.values()), "cells", len(by_cell))

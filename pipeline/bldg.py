@@ -10,6 +10,7 @@ import numpy as np
 import osmdata as O
 import citygen as C
 import styles
+import bh5 as BH5
 
 T_TUBE, T_OLD, T_FR, T_MOD, T_TT = 0, 1, 2, 3, 4
 STYLE_UTIL = 5  # rooftop rooms, plain walls
@@ -528,6 +529,8 @@ def lot_walls(S, lot, grid, rg):
         wall_rows(S, p0, p1, v0, H, e0["L"] - bd, e0["L"], col, e0["ex"])
     coping(S, lot, col)
     floor_ledges(S, lot, col)
+    tower_bands(S, lot, col, [e for e in lot["edges"] if e["segs"]], 0.0, H)
+    apartment_balconies(S, lot, col)
     return expo
 
 
@@ -627,9 +630,13 @@ def parapet(S, lot, expo, ph):
             f0, f1 = k / nrun, (k + 1) / nrun
             pa = (a[0] + (b[0] - a[0]) * f0, a[1] + (b[1] - a[1]) * f0); pb = (a[0] + (b[0] - a[0]) * f1, a[1] + (b[1] - a[1]) * f1)
             hh = hs[k]
-            wall_quad(S, pa, pb, H, H + hh, f0 * L, L, col, ex)
-            wall_quad(S, pb, pa, H, H + hh, f0 * L, L, col, ex)
-            S.quad("bfacade", (pa[0], pa[1], H + hh), (pb[0], pb[1], H + hh), (pb[0] - nx * w, pb[1] - ny * w, H + hh), (pa[0] - nx * w, pa[1] - ny * w, H + hh),
+            ta, tb = (rr.uniform(-0.04, 0.04), rr.uniform(-0.04, 0.04)) if BH5.ON else (0.0, 0.0)      # BH5: cap tilted per run (uneven top)
+            ha, hb = max(0.15, hh + ta), max(0.15, hh + tb)
+            S.quad("bfacade", (pa[0], pa[1], H), (pb[0], pb[1], H), (pb[0], pb[1], H + hb), (pa[0], pa[1], H + ha), (nx, ny, 0),
+                   [(f0 * L, H), (f1 * L, H), (f1 * L, H + hb), (f0 * L, H + ha)], col, ex=ex)
+            S.quad("bfacade", (pb[0], pb[1], H), (pa[0], pa[1], H), (pa[0], pa[1], H + ha), (pb[0], pb[1], H + hb), (-nx, -ny, 0),
+                   [(f0 * L, H), (f1 * L, H), (f1 * L, H + ha), (f0 * L, H + hb)], col, ex=ex)
+            S.quad("bfacade", (pa[0], pa[1], H + ha), (pb[0], pb[1], H + hb), (pb[0] - nx * w, pb[1] - ny * w, H + hb), (pa[0] - nx * w, pa[1] - ny * w, H + ha),
                    (0, 0, 1), [(0, 0), (L / nrun, 0), (L / nrun, w), (0, w)], col, ex=ex)
             if k + 1 < nrun and abs(hs[k + 1] - hh) > 0.02:
                 lo, hi = H + min(hh, hs[k + 1]), H + max(hh, hs[k + 1])
@@ -692,18 +699,19 @@ def pitched(S, lot, rtype, col, slope_deg, hip, H):
             S.quad("broof", pa, pb, rb, ra, hint, uvs([pa, pb, rb, ra], pa, pb), cl, ex=ex)
 
 
-def rooftop_room(S, lot, H, rng, rt_col):
+def rooftop_room(S, lot, H, rng, rt_col, k=1.0):
+    """k scales the room (BH5: lift / plant rooms of towers are 1.4-2x)."""
     cx, cy, ux, uy, L, W = lot["obb"]
     if W < 3.2 or L < 5.5:
         return 0.0
-    rw = min(W - 1.0, rng.uniform(2.2, 3.2)); rl = rng.uniform(2.4, 3.6)
+    rw = min(W - 1.0, rng.uniform(2.2, 3.2) * k); rl = min(L - 1.5, rng.uniform(2.4, 3.6) * k)
     t = rng.choice([-1, 1]) * (L / 2 - rl / 2 - 0.4)
     vx, vy = -uy, ux
     px, py = cx + ux * t, cy + uy * t
     cs = [(px + ux * a + vx * b, py + uy * a + vy * b) for a, b in ((-rl / 2, -rw / 2), (rl / 2, -rw / 2), (rl / 2, rw / 2), (-rl / 2, rw / 2))]
     if not all(O.pip(c, lot["ring"]) for c in cs):
         return 0.0
-    h = rng.uniform(2.3, 2.7)
+    h = rng.uniform(2.3, 2.7) * (1.0 + 0.3 * (k - 1.0))
     lot["room"] = {"cs": cs, "h": h, "u": (ux, uy)}
     lot.setdefault("occ", []).append((px, py, math.hypot(rl, rw) / 2 + 0.3))
     col = (*lot["col"], 255)
@@ -752,7 +760,7 @@ def addon_room(S, lot, H, rng):
     return False
 
 
-def tank(S, lot, H, rng):
+def tank(S, lot, H, rng, k=1.0):
     cx, cy, ux, uy, L, W = lot["obb"]
     for _ in range(6):
         t = rng.uniform(-L / 2 + 1, L / 2 - 1); s = rng.uniform(-W / 2 + 0.8, W / 2 - 0.8)
@@ -762,9 +770,9 @@ def tank(S, lot, H, rng):
     else:
         return
     col = rng.choice([(200, 205, 210, 255), (70, 110, 175, 255), (190, 195, 198, 255), (235, 235, 230, 255)])
-    r, h = rng.uniform(0.45, 0.62), rng.uniform(0.9, 1.3)
-    lot.setdefault("occ", []).append((p[0], p[1], 1.0))
-    nseg = 6
+    r, h = rng.uniform(0.45, 0.62) * k, rng.uniform(0.9, 1.3) * k
+    lot.setdefault("occ", []).append((p[0], p[1], 1.0 * k))
+    nseg = 6 if k <= 1.0 else 8
     ang = [2 * math.pi * k / nseg for k in range(nseg)]
     top = [(p[0] + r * math.cos(a), p[1] + r * math.sin(a), H + 0.5 + h) for a in ang]
     bot = [(q[0], q[1], H + 0.5) for q in top]
@@ -786,21 +794,32 @@ def lot_roof(S, lot, expo):
     if rt == RT_TILE:
         col = jit(wch(rng, TILE_COLS), rng, 0.05)
         slope = rng.uniform(28, 34) if typ in (T_FR, T_OLD) else rng.uniform(24, 30)
+        lot["_rcol"], lot["_slope"] = col, slope
         pitched(S, lot, RT_TILE, col, slope, typ == T_FR or rng.random() < 0.4, H)
         return
     if rt == RT_TON:
         col = jit(wch(rng, TON_COLS), rng, 0.06)
-        pitched(S, lot, RT_TON, col, rng.uniform(10, 22), rng.random() < 0.3, H)
+        slope = rng.uniform(10, 22)
+        lot["_rcol"], lot["_slope"] = col, slope
+        pitched(S, lot, RT_TON, col, slope, rng.random() < 0.3, H)
         return
     # flat roof (concrete / garden): parapet on exposed fronts, clutter
     ph = 0.0
-    if rng.random() < 0.55 and typ != T_OLD:
+    if (rng.random() < 0.55 or (BH5.ON and typ == T_MOD and lot["floors"] >= 8)) and typ != T_OLD:
         ph = rng.uniform(0.4, 1.3) if typ != T_MOD else 1.1
         parapet(S, lot, expo, ph)
     roof_poly(S, lot, H, rt, jit(wch(rng, FLAT_COLS), rng, 0.05))
     if lot["area"] < 40:
         return
     if typ == T_MOD:
+        if BH5.ON and lot["floors"] >= 5 and lot["area"] > 110:      # BH5: lift/plant room + water tank(s) on every tower roof
+            big = 1.0 + min(0.9, max(0.0, (lot["floors"] - 6) / 14.0)) + min(0.3, lot["area"] / 3000.0)
+            if rng.random() < 0.8:
+                rooftop_room(S, lot, H, rng, (170, 168, 162), big)
+            for _ in range(1 + (lot["area"] > 400)):
+                if rng.random() < 0.65:
+                    tank(S, lot, H, rng, 1.0 + 0.6 * (big - 1.0))
+            return
         if lot["area"] > 120:
             for _ in range(rng.randint(1, 2)):
                 tank(S, lot, H, rng) if rng.random() < 0.3 else None
@@ -837,12 +856,154 @@ def lot_cornice(S, lot):
         S.quad("bfacade", (a[0], a[1], h0), (b[0], b[1], h0), (pb[0], pb[1], h0), (pa[0], pa[1], h0), (0, 0, -1), [(0, 0), (L, 0), (L, w), (0, w)], col, ex=ex)
 
 
+# ------------------------------------------------------------------ BH5: structure for modern towers and apartment blocks (cheap far geometry)
+def _pseudo_edges(ring, v0):
+    n = len(ring); out = []
+    for i in range(n):
+        a, b = ring[i], ring[(i + 1) % n]
+        L = math.hypot(b[0] - a[0], b[1] - a[1])
+        if L < 0.5:
+            continue
+        t = ((b[0] - a[0]) / L, (b[1] - a[1]) / L)
+        out.append({"i": i, "a": a, "b": b, "L": L, "t": t, "nrm": (t[1], -t[0]), "kind": K_FRONT, "segs": [(0.0, 1.0, v0)]})
+    return out
+
+
+def tower_bands(S, lot, col, edges, zlo, zhi):
+    """Slab-edge bands at the floor lines of a modern block (6-14 cm proud, 0.4-0.7 m high, own tint) between zlo and zhi: the window strips read as
+    recessed between them. 4 triangles per band and wall run; every 2nd floor on very tall blocks."""
+    typ, seed, fh = lot["typ"], lot["seed"], lot["floorH"]
+    if not BH5.ON or typ != T_MOD or lot.get("whole") or lot["floors"] < 5:
+        return
+    rr = random.Random(int(seed * 1000) + 88)
+    step = 1 if lot["floors"] <= 14 else 2
+    dep = rr.uniform(0.07, 0.14); bh = rr.uniform(0.38, 0.62)
+    tone = rr.choice((1.10, 0.62, 1.22, 0.85, 1.0))
+    bc = tuple(max(0, min(255, int(c * tone))) for c in col[:3]) + (255,)
+    gh = GHT[typ]
+    k0 = rr.randrange(step)
+    for e in edges:
+        a, t, nrm, L = e["a"], e["t"], e["nrm"], e["L"]
+        if L < 2.0:
+            continue
+        ex = (seed, typ + 8 * K_TRIM, fh, min(L, 63.0))
+        P = lambda u, ww, v: (a[0] + t[0] * u + nrm[0] * ww, a[1] + t[1] * u + nrm[1] * ww, v)
+        i = k0
+        while True:
+            z = gh + i * fh
+            i += step
+            if z + 0.1 > zhi - 0.3:
+                break
+            if z < max(zlo, gh * 0.9):
+                continue
+            for f0, f1, v0 in e["segs"]:
+                if v0 > z - bh:
+                    continue
+                u0, u1 = f0 * L, f1 * L
+                S.quad("bfacade", P(u0, dep, z - bh), P(u1, dep, z - bh), P(u1, dep, z + 0.08), P(u0, dep, z + 0.08), (nrm[0], nrm[1], 0),
+                       [(u0, 0), (u1, 0), (u1, bh + .08), (u0, bh + .08)], bc, ex=ex)
+                S.quad("bfacade", P(u0, 0, z + 0.08), P(u1, 0, z + 0.08), P(u1, dep, z + 0.08), P(u0, dep, z + 0.08), (0, 0, 1),
+                       [(u0, 0), (u1, 0), (u1, dep), (u0, dep)], bc, ex=ex)
+
+
+def apartment_balconies(S, lot, col):
+    """Balcony slabs with a solid front rail on apartment blocks (collective housing; modern blocks of 5-14 floors with the balcony variant): one slab per
+    chosen bay and floor, 1.0-1.3 m deep. 6 triangles per balcony."""
+    typ, H, seed, fh = lot["typ"], lot["H"], lot["seed"], lot["floorH"]
+    if not BH5.ON or lot.get("whole") or lot["floors"] < 4:
+        return
+    if not (typ == T_TT or (typ == T_MOD and 5 <= lot["floors"] <= 14 and fvar_of(seed) > 0.5)):
+        return
+    rr = random.Random(int(seed * 1000) + 99)
+    gh = GHT[typ]; dep = rr.uniform(1.0, 1.3)
+    sc = tuple(max(0, min(255, int(c * 0.9))) for c in col[:3]) + (255,)
+    rc = tuple(max(0, min(255, int(c * rr.choice((0.7, 1.12, 0.5))))) for c in col[:3]) + (255,)
+    nfl = 0
+    for e in lot["edges"]:
+        if e["kind"] != K_FRONT or e["L"] < 5.0:
+            continue
+        a, t, nrm, L = e["a"], e["t"], e["nrm"], e["L"]
+        ex = (seed, typ + 8 * K_TRIM, fh, min(L, 63.0))
+        P = lambda u, ww, v: (a[0] + t[0] * u + nrm[0] * ww, a[1] + t[1] * u + nrm[1] * ww, v)
+        nb = max(2, int(L / 3.3)); bw = L / nb
+        pick = [rr.random() < 0.55 for _ in range(nb)]
+        k = 0
+        z = gh
+        while z + fh * 0.6 < H:
+            for j in range(nb):
+                if not pick[(j + k) % nb] or (j + k) % 2:
+                    continue
+                u0, u1 = j * bw + bw * 0.14, (j + 1) * bw - bw * 0.14
+                if not any(f0 * L <= u0 and u1 <= f1 * L and v0 <= z for f0, f1, v0 in e["segs"]):
+                    continue
+                S.quad("bfacade", P(u0, 0, z), P(u1, 0, z), P(u1, dep, z), P(u0, dep, z), (0, 0, -1), [(u0, 0), (u1, 0), (u1, dep), (u0, dep)], sc, ex=ex)
+                S.quad("bfacade", P(u0, dep, z - 0.16), P(u1, dep, z - 0.16), P(u1, dep, z + 0.04), P(u0, dep, z + 0.04), (nrm[0], nrm[1], 0),
+                       [(u0, 0), (u1, 0), (u1, .2), (u0, .2)], sc, ex=ex)
+                S.quad("bfacade", P(u0, dep - 0.03, z + 0.04), P(u1, dep - 0.03, z + 0.04), P(u1, dep - 0.03, z + 0.95), P(u0, dep - 0.03, z + 0.95), (nrm[0], nrm[1], 0),
+                       [(u0, 0), (u1, 0), (u1, .9), (u0, .9)], rc, ex=ex)
+                nfl += 1
+            z += fh; k += 1
+
+
+def tower_setback(lot):
+    """Crown of a tall convex modern block: the top 2-3 floors are set back 1.5-3 m. -> (ring2, H1) or None."""
+    if not BH5.ON or lot["typ"] != T_MOD or lot.get("whole") or lot["floors"] < 10 or not lot["convex"] or lot["rtype"] != RT_FLAT or lot["area"] < 160:
+        return None
+    rr = random.Random(int(lot["seed"] * 1000) + 123)
+    if rr.random() > 0.6:
+        return None
+    cx, cy, ux, uy, L, W = lot["obb"]
+    if min(L, W) < 11.0:
+        return None
+    nup = 3 if lot["floors"] >= 18 else 2
+    inset = rr.uniform(1.5, min(3.0, min(L, W) * 0.2))
+    sl, sw = 1.0 - 2 * inset / L, 1.0 - 2 * inset / W
+    vx, vy = -uy, ux
+    ring2 = []
+    for p in lot["ring"]:
+        a = (p[0] - cx) * ux + (p[1] - cy) * uy; b = (p[0] - cx) * vx + (p[1] - cy) * vy
+        a *= sl; b *= sw
+        ring2.append((cx + ux * a + vx * b, cy + uy * a + vy * b))
+    return ring2, lot["H"] - nup * lot["floorH"]
+
+
+def crown(S, lot, ring2, H1, Htop, expo):
+    """Upper block of a set-back tower on ring2 from H1 to Htop: walls (same facade shader attributes, continuing floors), bands, roof."""
+    col = (*lot["col"], 255); seed, typ, fh = lot["seed"], lot["typ"], lot["floorH"]
+    n = len(ring2)
+    for i in range(n):
+        a, b = ring2[i], ring2[(i + 1) % n]
+        L = math.hypot(b[0] - a[0], b[1] - a[1])
+        if L < 0.3:
+            continue
+        wall_rows(S, a, b, H1, Htop, 0.0, L, col, (seed, typ + 8 * K_FRONT, fh, min(L, 63.0)))
+    ed = _pseudo_edges(ring2, H1)
+    tower_bands(S, lot, col, ed, H1, Htop)
+    r0, o0, h0 = lot["ring"], lot["obb"], lot["H"]
+    lot["ring"], lot["obb"], lot["H"] = ring2, obb(ring2), Htop
+    lot["_sbring"], lot["_sbobb"] = ring2, lot["obb"]
+    lot_roof(S, lot, [True] * n)
+    lot["ring"], lot["obb"], lot["H"] = r0, o0, h0
+
+
+
 def gen_lot(S, lot, grid, rg):
     lot["_grid"] = grid
     if lot["typ"] == T_TUBE and not lot.get("whole") and lot["floors"] >= 3 and fvar_of(lot["seed"]) < 0.45:
         lot["_feat"] = random.Random(int(lot["seed"] * 1000) + 4242).choices(["cant", "step", "encl", None], [30, 18, 34, 18])[0]
         if lot["_feat"] == "step" and lot["floors"] < 4:
             lot["_feat"] = "encl"
+    sb = tower_setback(lot)
+    if sb:                                   # BH5: crown set back; the lower block is lot_walls up to H1, the crown follows
+        ring2, H1 = sb
+        Htop = lot["H"]; lot["H"] = H1
+        expo = lot_walls(S, lot, grid, rg)
+        rr = random.Random(int(lot["seed"] * 1000) + 5)
+        parapet(S, lot, expo, 0.9)
+        roof_poly(S, lot, H1, RT_FLAT, jit(wch(rr, FLAT_COLS), rr, 0.05))
+        lot["H"] = Htop
+        crown(S, lot, ring2, H1, Htop, expo)
+        return
     expo = lot_walls(S, lot, grid, rg)
     mod = lot.get("_mod")
     if mod and mod["k"] == "step":     # roof + roof parts sit on the set-back plan

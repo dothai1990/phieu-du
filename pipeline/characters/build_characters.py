@@ -347,10 +347,6 @@ def interp(p, xx):
     return p[-1][1]
 
 
-LE = [(0.125, 0.097), (0.32, 0.106), (0.556, 0.094), (0.78, 0.061), (0.93, 0.0), (1.0, -0.056)]
-TE = [(0.125, -0.153), (0.32, -0.183), (0.5, -0.217), (0.65, -0.206), (0.8, -0.144), (0.93, -0.083), (1.0, -0.072)]
-
-
 def wing_weights(xf, m):
     side = "L" if m < 0 else "R"
     a, b, c = ("Wing%d.%s" % (i, side) for i in (1, 2, 3))
@@ -359,37 +355,134 @@ def wing_weights(xf, m):
         else {b: 1 - (xf - 0.514) / 0.083, c: (xf - 0.514) / 0.083} if xf < 0.597 else {c: 1.0})
 
 
+# Wing (rest pose: spread along +-X, chord along Y, leading edge on the bone axis). Units of the tables: HS (half span) / HS*chord.
+DLE = [(0.0, 0.0), (0.5, 0.0), (0.6, 0.004), (0.75, -0.02), (0.9, -0.05), (1.0, -0.075)]    # leading-edge sweep: forward bulge at the wrist, back at the tip
+CB = [(0.0, 0.055), (0.08, 0.095), (0.18, 0.135), (0.3, 0.140), (0.56, 0.11), (0.75, 0.08), (0.9, 0.05), (1.0, 0.02)]      # chord of the cambered "arm" airfoil (coverts)
+ARM_V = 0.40                                                                                  # wing-tile v: 0..ARM_V = arm airfoil, ARM_V..1 = flight feathers
+RING_S = [0.0, 0.08, 0.30, 0.65, 1.0, 0.65, 0.30, 0.08]                                       # airfoil ring: LE, upper x3, TE, lower x3 (chord fraction)
+N_SEC, N_PRIM = 10, 8
+
+
+def smoothstep(x, a, b):
+    t = min(max((x - a) / (b - a), 0.0), 1.0)
+    return t * t * (3 - 2 * t)
+
+
+def oriented(K, vs, uvs, ref, mat="PlumageDS", smooth=False):
+    """Add a face whose normal points along `ref` (outward / up); vs are bmesh verts."""
+    p = [v.co for v in vs]
+    n = (p[2] - p[0]).cross(p[3] - p[1]) if len(vs) == 4 else (p[1] - p[0]).cross(p[2] - p[0])
+    if n.dot(ref) < 0:
+        vs, uvs = vs[::-1], uvs[::-1]
+    return K.f(list(vs), list(uvs), mat, smooth)
+
+
 def build_wing(K, sp, g, m):
-    HS, S, WZ = sp["HS"], sp["S"], g["WZ"]
+    """Cambered airfoil 'arm' (rounded leading edge, thins to the trailing edge, coverts texture) + separate secondary blades (scalloped
+    trailing edge) + fanned primary 'fingers' that continue the hand outward/back. Bones Wing1-3 along X; m = -1 left, +1 right."""
+    HS, WZ = sp["HS"], g["WZ"]
     xs0 = sp["bw"] * 0.6
-    NX, NC = 38, 6
     k_ = sp["chord"]
     by = sp["bl"] * 0.1
-    grid = []
-    for i in range(NX):
-        t = i / (NX - 1)
-        x = xs0 + (HS - xs0) * t
-        xf = 0.125 + 0.875 * t
-        le, te = interp(LE, xf) * HS * k_, interp(TE, xf) * HS * k_
-        tooth = 0.0
-        if xf > 0.25:
-            tooth = sp["tooth"] * HS * (0.6 + 0.8 * max(0.0, xf - 0.6)) * (1 if i % 2 == 0 else 0)
-        row = []
-        for c in range(NC):
-            tt = c / (NC - 1)
-            y = by + (le - 0.097 * HS * k_) + (te - le) * tt - (tooth if c == NC - 1 else 0.0)
-            cam = (0.006 * (1 - tt) - 0.012 * tt * tt) * HS / 0.36
-            z = WZ + cam + (0.0012 if i % 2 else 0.0)
-            row.append((K.v((m * x, y, z), wing_weights(x / HS, m)), (t, tt)))
-        grid.append(row)
-    for i in range(NX - 1):
-        for c in range(NC - 1):
-            a, b, cc, d = grid[i][c], grid[i + 1][c], grid[i + 1][c + 1], grid[i][c + 1]
-            vs = [a[0], b[0], cc[0], d[0]]
-            uvs = [tuv("wing", *a[1]), tuv("wing", *b[1]), tuv("wing", *cc[1]), tuv("wing", *d[1])]
-            if m > 0:
-                vs.reverse(); uvs.reverse()
-            K.f(vs, uvs, "PlumageDS", False)
+    span = HS - xs0
+    uu = lambda x: (abs(x) - xs0) / span
+    le = lambda f: by + HS * interp(DLE, f)
+    cb = lambda f: HS * k_ * interp(CB, f)
+    zc = lambda s: math.sin(math.pi * s ** 0.75)                                  # mean camber line, 0 at LE and TE
+    cam = lambda f: 0.09 * cb(f)                                                  # camber height
+    W = lambda f: wing_weights(f, m)
+    up = Vector((0, 0, 1))
+
+    # ---- arm airfoil: stations along the span, closed ring per station
+    NS = 14
+    rings = []
+    for i in range(NS):
+        t = i / (NS - 1)
+        x = xs0 + (0.985 * HS - xs0) * t
+        f = x / HS
+        c, T = cb(f), 0.18 - 0.07 * t                                             # thickness ratio 18% at the root -> 11% at the tip
+        ring = []
+        for j, s in enumerate(RING_S):
+            half = 5 * T * (0.2969 * math.sqrt(s) - 0.126 * s - 0.3516 * s * s + 0.2843 * s ** 3 - 0.1015 * s ** 4)
+            sgn = 1 if j <= 4 else -1
+            y = le(f) - s * c
+            z = WZ + cam(f) * zc(s) + sgn * half * c
+            ring.append((K.v((m * x, y, z), W(f)), (uu(x), ARM_V * s)))
+        rings.append(ring)
+    n = len(RING_S)
+    for i in range(NS - 1):
+        for j in range(n):
+            a, b = rings[i][j], rings[i][(j + 1) % n]
+            c_, d = rings[i + 1][(j + 1) % n], rings[i + 1][j]
+            cen = (a[0].co + c_[0].co) * 0.5
+            mid = sum((r[0].co for r in rings[i]), Vector()) / n
+            oriented(K, [a[0], b[0], c_[0], d[0]], [tuv("wing", *r[1]) for r in (a, b, c_, d)], cen - mid, smooth=True)
+    last = rings[-1]
+    cv = K.v(sum((r[0].co for r in last), Vector()) / n + Vector((m * 0.004, 0, 0)), W(0.985))
+    for j in range(n):
+        a, b = last[j], last[(j + 1) % n]
+        oriented(K, [a[0], b[0], cv], [tuv("wing", *a[1]), tuv("wing", *b[1]), tuv("wing", uu(0.99 * HS), 0.2)], Vector((m, 0, 0)), smooth=True)
+
+    # ---- feather blade: root -> tip, rounded tapering tip, drooping/curling z curve, slight crown + bank so neighbours shingle
+    TS = [0.0, 0.3, 0.6, 0.8, 0.9, 0.96, 1.0]
+    WS = [1.0, 1.0, 0.96, 0.86, 0.68, 0.42, 0.0]
+
+    def feather(root, tip, w0, wts, curve, zoff, bank=0.18, crown=0.12):
+        root, tip = Vector(root), Vector(tip)
+        dv = tip - root
+        dh = Vector((dv.x, dv.y, 0)).normalized()
+        side = Vector((-dh.y, dh.x, 0))
+        rootx = abs(root.x)
+        rows = []
+        for t, wf in zip(TS, WS):
+            c = root + dv * t + Vector((0, 0, curve * t ** 1.7 + zoff))
+            hw = 0.5 * w0 * wf
+            vt = 0.34 + 0.66 * t
+            if wf == 0.0:
+                rows.append([(K.v(c, wts), (uu(rootx), vt))] * 3)
+                continue
+            row = []
+            for q in (-1, 0, 1):
+                off = side * (q * hw)
+                z = hw * (-crown * abs(q) + bank * q)
+                row.append((K.v(c + off + Vector((0, 0, z)), wts), (uu(rootx + m * off.x), vt)))
+            rows.append(row)
+        for r in range(len(rows) - 1):
+            for q in range(2):
+                vs = [rows[r][q], rows[r][q + 1], rows[r + 1][q + 1], rows[r + 1][q]]
+                seen, vv, uv = [], [], []
+                for (v_, u_) in vs:                                               # collapse the tip point (repeated vertex)
+                    if v_ not in seen:
+                        seen.append(v_); vv.append(v_); uv.append(tuv("wing", *u_))
+                if len(vv) >= 3:
+                    oriented(K, vv, uv, up)
+
+    # ---- secondaries: along the arm trailing edge, pointing back, fanning slightly outward
+    f0, f1 = 0.11, 0.575
+    sec_len = 0.17 * HS * k_
+    w_sec = 1.16 * HS * (f1 - f0) / (N_SEC - 1)
+    for k in range(N_SEC):
+        kk = k / (N_SEC - 1)
+        f = f0 + (f1 - f0) * kk
+        L = sec_len * (0.72 + 0.28 * smoothstep(kk, 0.0, 0.35)) * (1 - 0.12 * kk * kk)
+        s0 = 0.82
+        x = f * HS
+        root = (m * x, le(f) - s0 * cb(f), WZ + cam(f) * zc(s0) + 0.0015)
+        tip = (m * (x + L * (0.22 + 0.30 * kk)), root[1] - L, root[2])   # lean outward: tucks backwards along the flank when folded
+        feather(root, tip, w_sec, W(f), -0.22 * L, 0.0015 * k)
+
+    # ---- primaries: fanned fingers continuing the hand, outer ones nearly spanwise, inner ones pointing back; tips curl up
+    w_prim = 0.045 * HS
+    c3 = {"Wing3." + ("L" if m < 0 else "R"): 1.0}
+    for i in range(N_PRIM):
+        f = 0.74 - 0.026 * i
+        x = f * HS
+        s0 = 0.7
+        root = (m * x, le(f) - s0 * cb(f), WZ + cam(f) * zc(s0) + 0.0015)
+        dx, dy = HS * (0.25 - 0.035 * i), -HS * (0.04 + 0.029 * i)
+        tip = (m * (x + dx), root[1] + dy, root[2])
+        L = math.hypot(dx, dy)
+        feather(root, tip, w_prim, c3, L * (0.07 - 0.04 * i / (N_PRIM - 1)), 0.0015 * (i + 1), bank=0.15)
 
 
 def build_tail(K, sp, g):
@@ -498,7 +591,7 @@ def make_actions(arm, sp):
     an = sp["anim"]
     act = {}
     bw = sp["bw"]
-    dfold = 0.17 * bw
+    dfold = -0.1 * bw                                   # folded wing hugs the flank
 
     def fold(a=1.0):
         for side in ("L", "R"):

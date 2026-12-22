@@ -183,7 +183,8 @@ def place(lot):
     items = list(wts.items())
     if lot["rtype"] == BG.RT_GARDEN:
         items = [(k, v * (4 if k == "plant" else 0.3)) for k, v in items]
-    cx, cy, ux, uy, L, Wd = lot["obb"]
+    cx, cy, ux, uy, L, Wd = lot.get("_sbobb") or lot["obb"]        # BH5: a tower with a set-back crown carries props on the crown roof only
+    ring_ = lot.get("_sbring") or lot["ring"]
     vx, vy = -uy, ux
     occ = list(lot.get("occ", []))
     out = []
@@ -194,7 +195,7 @@ def place(lot):
         for _try in range(14):
             a = rng.uniform(-L / 2, L / 2); b = rng.uniform(-Wd / 2, Wd / 2)
             p = (cx + ux * a + vx * b, cy + uy * a + vy * b)
-            if not O.pip(p, lot["ring"]) or O.ring_dist(p, lot["ring"]) < min(r, 1.0) + 0.25:
+            if not O.pip(p, ring_) or O.ring_dist(p, ring_) < min(r, 1.0) + 0.25:
                 continue
             if any(math.hypot(p[0] - ox, p[1] - oy) < orr + r * 0.8 for ox, oy, orr in occ):
                 continue

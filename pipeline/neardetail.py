@@ -13,6 +13,7 @@ import bldg as BG
 import wlayout as WL
 import winunit as WU
 import signage as SG
+import roofedge as RE
 from prim import Fr, wquad, squad, hquad, wbox, obox, strip, shade, col4, cyl
 
 
@@ -580,3 +581,4 @@ def lot_detail(N, lot, grid, rg):
             room_details(N, lot, rng)
         elif rng.random() < 0.3:
             stair_box(N, lot, rng)
+    RE.lot_roof_edges(N, lot)                               # BH5: gutters / tin eaves / chips / streaks / rebar stubs (own rng stream)

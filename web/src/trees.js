@@ -118,7 +118,7 @@ const LOD_FAR = Number(urlParams.get('tfar') || 1300);    // trees beyond this a
 const MID_TRIS = Number(urlParams.get('tmidtris') || 8000); // variants heavier than this get a mid LOD (tmidtris=1e9: off)
 const MID_AT = Number(urlParams.get('tmid') || 0.5);        // LOD0 -> mid switch at this fraction of the LOD0 radius
 const REFL_FAR = Number(urlParams.get('trefl') || 650);     // trees drawn (as impostors) in the lake reflection
-const BAND = 7;                                          // half-width of the dithered cross-fade (m)
+const BAND = Number(urlParams.get('tband') || 2.5);       // half-width of the dithered cross-fade (m); wide bands stipple whole canopies
 
 function rnd01(i, a, b) { return ((Math.sin(i * 91.7 + a * 3.1 + b * 7.9) * 43758.5453) % 1 + 1) % 1; }
 

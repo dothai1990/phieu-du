@@ -13,7 +13,7 @@ sys.path.insert(0, HERE)
 import bpy, mathutils, numpy as np  # noqa: E402
 from mathutils import Vector  # noqa: E402
 import geo, osmdata as O, zone as Z, citygen as C, groundgen as G, trees as T, wires as W, bldg as BG  # noqa: E402
-import ao as AO, neardetail as ND, rooftop as RP, signage as SG, tiles as TL, tilebuild as TB  # noqa: E402
+import bh5 as BH5, ao as AO, neardetail as ND, rooftop as RP, signage as SG, tiles as TL, tilebuild as TB  # noqa: E402
 
 ROOT = os.path.dirname(HERE)
 WORK = os.path.join(ROOT, "data", "work")
@@ -174,16 +174,16 @@ def step_cells():
             else:
                 BG.gen_lot(S, l, grid, rg)
                 ND.lot_detail(NS, l, grid, rg)          # near-camera real parts (balconies, cages, awnings ...) -> Near_<cell>_NoCol
-                props += RP.place(l)                    # rooftop clutter instances -> RoofProps_<cell>.json
+                props += BH5.warp_props(RP.place(l))    # rooftop clutter instances -> RoofProps_<cell>.json
         if NS.n_tris():
-            NS.save(os.path.join(CELLS, G.cell_name("Near", c) + "_NoCol.npz"))
+            NS.save(os.path.join(CELLS, G.cell_name("Near", c) + "_NoCol.npz"), warp=True)
         if props:
             with open(os.path.join(CELLS, G.cell_name("RoofProps", c) + ".json"), "w") as fp:
                 json.dump(props, fp, separators=(",", ":"))
         BG.pin_range(S, *ll[0]["c"])                    # exact Draco quantisation of seeds (see bldg.pin_range)
-        S.save(path)                                    # written last: its existence marks the cell done
+        S.save(path, warp=True)                         # BH5 warp; written last: its existence marks the cell done
         if D.n_tris():
-            D.save(os.path.join(CELLS, G.cell_name("Detail", c) + "_NoCol.npz"))
+            D.save(os.path.join(CELLS, G.cell_name("Detail", c) + "_NoCol.npz"), warp=True)
         if k % 20 == 0:
             log("cell", c, len(ll), "lots", S.n_tris(), "tris", "%.0fs" % (time.time() - t0))
     for c, S in buckets.items():
@@ -218,7 +218,7 @@ def step_nearcells():
                 ND.lot_detail(NS, l, grid, rg)
         npz = os.path.join(CELLS, nm + "_NoCol.npz")
         if NS.n_tris():
-            NS.save(npz); nn += 1
+            NS.save(npz, warp=True); nn += 1
         elif os.path.exists(npz):
             os.remove(npz)   # cell lost all units: don't ship a stale npz on export
         if k % 20 == 0:
@@ -666,7 +666,7 @@ def _opt(argv, name, default=None):
     return argv[argv.index(name) + 1] if name in argv else default
 
 
-GEN_FILES = ("ao.py", "bldg.py", "build_city.py", "citygen.py", "geo.py", "glb_patch.py", "groundgen.py", "kit.py", "neardetail.py", "osmdata.py", "prim.py", "region.py",
+GEN_FILES = ("ao.py", "bh5.py", "bldg.py", "build_city.py", "citygen.py", "geo.py", "glb_patch.py", "groundgen.py", "kit.py", "neardetail.py", "osmdata.py", "prim.py", "region.py", "roofedge.py",
              "rooftop.py", "signage.py", "tilebuild.py", "tiles.py", "trees.py", "wires.py", "winunit.py", "wlayout.py", "zone.py",
              "styles/__init__.py", "styles/hanoi.py")     # sources that shape tile content (not previews/checks)
 
