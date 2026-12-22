@@ -102,7 +102,10 @@ export async function streamChecks(app, check) {
     const tileFiles = res.filter((n) => /\/tiles\/[-\d]+_[-\d]+\/(near\.glb|props\.json|trees\.json)/.test(n)).length;
     check('w1b-no-global-files', !glob.length && !a.nearDetail && !a.trees && !a.roofProps, `global files fetched: ${glob.map((n) => n.split('/').pop()).join(',') || 'none'}; per-tile near/props/trees files fetched: ${tileFiles}`);
     check('w1b-counts-per-tile', !w.badTile?.length && w.tiles === w.all, `${w.tiles}/${w.all} tiles attached; trees ${w.trees}, props ${w.props}, near cells ${w.nearCells} (region.json: ${w.wantTrees} / ${w.wantProps} / ${w.wantNear}); mismatches: ${(w.badTile || []).slice(0, 4).join(' | ') || 'none'}`);
-    check('w1b-totals-vs-v1', w.trees === 1012 && w.props === 13848 && w.nearCells === 234, `stream ${w.trees} trees, ${w.props} props, ${w.nearCells} near cells; v1 file totals 1012 / 13848 / 234`);
+    // v1 totals come from the v1 files themselves (trees.json / roofprops.json / near_detail node count in the manifest-era 234), so a rebuild cannot leave a stale number here
+    const v1 = {};
+    try { v1.trees = (await (await fetch(new URL('../assets/trees.json', import.meta.url))).json()).trees.length; v1.props = (await (await fetch(new URL('../assets/roofprops.json', import.meta.url))).json()).props.length; } catch (e) { v1.err = String(e); }
+    check('w1b-totals-vs-v1', !v1.err && w.trees === v1.trees && w.props === v1.props && w.nearCells === 234, `stream ${w.trees} trees, ${w.props} props, ${w.nearCells} near cells; v1 file totals ${v1.trees} / ${v1.props} / 234 ${v1.err || ''}`);
     check('w1b-near-lookup', w.lit === w.on, `lookup cells lit ${w.lit} = cells drawn ${w.on} (at the load-all moment)`);
   }
 

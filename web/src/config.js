@@ -74,10 +74,10 @@ export const CFG = {
   stream: {
     range: { phone: 450, low: 700, high: 1000, max: 1400 }, hysteresis: 1.25, unloadDelay: 4, concurrent: 3, attachMs: 4, bvhMs: 3,
     batch: 2, // tiles per group side that share one merged mesh per material (batch.js): 2 = 400 m groups; 1 = one mesh per tile (URL: ?batch=N)
-    // budgetMB (D18 S3): GPU bytes (region.json `gpu`: city + near of the tile) the loaded tiles may add up to. Measured on ha-noi: all 72 tiles = 278 MB, the
-    // worst ring of tiles inside the visible range = 251 MB (low, 700 m) / 278 MB (high, 1000 m). Low = 1.2 x its ring; phone is for the Android build (D21) and
+    // budgetMB (D18 S3): GPU bytes (region.json `gpu`: city + near of the tile) the loaded tiles may add up to. Measured on ha-noi: all 72 tiles = 341 MB (was 278 before the
+    // 2026-12-22 'bỏ hoàn hảo' rebuild, x1,23), the worst ring of tiles inside the visible range = ~308 MB (low, 700 m; was 251) / 341 MB (high, 1000 m). Low = 1.2 x its ring; phone is for the Android build (D21) and
     // is smaller than the low ring on purpose (it then shortens the range). Over budget: the least recently needed tile outside the needed ring goes first.
-    collideR: 250, collideHyst: 60, budgetMB: { phone: 200, low: 300, high: 420, max: 600 }, lookAhead: 3, viewBias: 0.35, spawnR: 300, planMs: 120,
+    collideR: 250, collideHyst: 60, budgetMB: { phone: 245, low: 370, high: 520, max: 740 }, lookAhead: 3, viewBias: 0.35, spawnR: 300, planMs: 120,
   },
   quality: {
     low: { pixelRatio: 1, shadowSize: 1024, reflection: false, waterRes: 256, ao: { on: true, scale: 0.5, samples: 8 }, bloom: false, aa: 'fxaa', grain: 0.02 },

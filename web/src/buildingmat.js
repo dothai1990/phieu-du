@@ -10,6 +10,7 @@ const Q = new URLSearchParams(location.search);
 const qnum = (k, d) => (Q.has(k) && Number.isFinite(parseFloat(Q.get(k))) ? parseFloat(Q.get(k)) : d);
 const U = {
   uBQ: { value: 0 },                          // 0 low, 1 high, 2 max (stage quality; richer detail only when affordable)
+  uSoft: { value: qnum('soft', 1) },            // far soft corners + parapet grime (soft=0 off, for A/B)
   uWx: { value: qnum('wx', 1) },              // weathering strength (wx=0 off, for A/B)
   uNear: { value: 0 },                        // 1 when real near-detail geometry exists: painted balconies/cages are off wherever its 100 m cell is drawn
   uNearG: { value: new THREE.Vector4(0, 0, 1, 1) }, // cell grid of the near-detail visibility texture: (ix0, iz0, nx, nz)
@@ -24,7 +25,7 @@ const U = {
 
 const COMMON = /* glsl */`
 varying vec2 vBP; varying vec4 vBA; varying float vEL; varying vec2 vWXZ;
-uniform float uBQ, uWx, uNear, uRP; uniform vec2 uRPD; uniform vec4 uNearG; uniform sampler2D uNearTex;
+uniform float uBQ, uWx, uSoft, uNear, uRP; uniform vec2 uRPD; uniform vec4 uNearG; uniform sampler2D uNearTex;
 uniform sampler2D uAT, uATN, uATM; uniform float uATOn, uATDelight, uATNOn, uNearWin; uniform vec4 uCntA; uniform vec2 uCntB;
 float gPF = 1.0; float gRP = 1.0; float gH = 0.0; // painted-feature fades (near geometry / roof props), set per pixel in main
 float gPW = 1.0; float gPWw = 1.0; float gPK1 = 0.0;                                   // photo windows: 0 where real near-detail window units are drawn
@@ -576,7 +577,7 @@ function patch(mat, kind) {
   mat.userData.bldgPatched = true;
   mat.roughness = 0.9; mat.metalness = 0;
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uAT: U.uAT, uATN: U.uATN, uATM: U.uATM, uATOn: U.uATOn, uATDelight: U.uATDelight, uATNOn: U.uATNOn, uNearWin: U.uNearWin, uCntA: U.uCntA, uCntB: U.uCntB, uBQ: U.uBQ, uWx: U.uWx, uNear: U.uNear, uNearG: U.uNearG, uNearTex: U.uNearTex, uRP: U.uRP, uRPD: U.uRPD });
+    Object.assign(sh.uniforms, { uAT: U.uAT, uATN: U.uATN, uATM: U.uATM, uATOn: U.uATOn, uATDelight: U.uATDelight, uATNOn: U.uATNOn, uNearWin: U.uNearWin, uCntA: U.uCntA, uCntB: U.uCntB, uBQ: U.uBQ, uWx: U.uWx, uSoft: U.uSoft, uNear: U.uNear, uNearG: U.uNearG, uNearTex: U.uNearTex, uRP: U.uRP, uRPD: U.uRPD });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 _ba; attribute float _bl; attribute float _el;\nvarying vec2 vBP; varying vec4 vBA; varying float vEL; varying vec2 vWXZ;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n vBP = vec2(uv.x, 1.0 - uv.y); vBA = vec4(_ba, _bl); vEL = _el; vWXZ = (modelMatrix * vec4(transformed, 1.0)).xz;');
@@ -599,6 +600,18 @@ function patch(mat, kind) {
       gH = wallBump(bp, vBA.x, sty, kd, max(vBA.z, 2.5), aa);
       float fade = smoothstep(0.25, 1.1, aa);
       cc = mix(cc, facadeFar(wc, sty, kd), fade); gGl *= 1.0 - fade;
+      if (uSoft > 0.0) {   // soft corners at any distance: the band widens with the pixel size so a far corner keeps a ~2 px dark/rounded edge
+        float cdc = bp.x > Lw + 0.1 ? 99.0 : max(min(bp.x, Lw - bp.x), 0.0);   // u past _EL (walls cut at 63 m) is not a corner
+        float rS = max(0.28, aa * 1.8);
+        float tS = (1.0 - smoothstep(0.0, rS, cdc)) * (1.0 - step(1.5, kd)); tS *= tS;   // walls only (kind 0/1)
+        float nzS = 0.45 + 0.9 * bn(vec2(bp.y * 0.3 + vBA.x * 7.0, 3.0));   // irregular along the height
+        float chS = smoothstep(0.62, 0.74, bn(vec2(bp.y * 1.3 + vBA.x * 3.0, 9.0))) * (1.0 - smoothstep(0.0, 0.45, tS));   // chipped, lighter patch inside the band
+        cc *= 1.0 - 0.34 * uSoft * tS * nzS;
+        cc = mix(cc, cc * 1.22 + 0.02, chS * tS * uSoft * (1.0 - step(1.5, kd)));
+        gH -= 0.5 * rS * tS * uSoft;              // bent normal at the arris (bump path)
+        float tr = step(1.5, kd) * (1.0 - step(2.5, kd));                  // slabs / parapet trim: soot + rain grime
+        cc *= 1.0 - 0.2 * uSoft * tr * (0.35 + 0.65 * bn(vec2(bp.x * 0.7 + vBA.x * 5.0, 1.0 + bp.y * 0.5)));
+      }
       gGlR *= 1.0 - fade; gNW *= 1.0 - fade; gEm *= 1.0 - fade;
       gGl = max(gGl, gGlR);
       diffuseColor.rgb = cc;` : `
@@ -632,7 +645,7 @@ function patch(mat, kind) {
     if (Q.get('atn') === '0') sh.fragmentShader = sh.fragmentShader.replaceAll('uATNOn > 0.5', 'false');
     if (Q.has('atcode')) { let i = 0; const m = parseInt(Q.get('atcode')); sh.fragmentShader = sh.fragmentShader.replaceAll('uATOn > 0.5', () => ((m >> i++) & 1 ? 'uATOn > 0.5' : 'false')); }   // debug: bitmask of photo-window sites kept
   };
-  mat.customProgramCacheKey = () => 'bldg-' + kind + '-v5';
+  mat.customProgramCacheKey = () => 'bldg-' + kind + '-v6';
   mat.needsUpdate = true;
 }
 
