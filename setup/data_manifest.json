@@ -70,24 +70,24 @@
    "sha256": "e9c0b2a2a9c81219548e751d3918b86693a128486b5707506816c83b03bfbe2a"
   },
   "facade_refs/refs.json": {
-   "size": 58948,
-   "sha256": "a74359469985c96641dc4296ae414accbd35a23bbf1bd04e43e7d7ce478a30f2"
+   "size": 57862,
+   "sha256": "47cc03d9258fbd7caf9845c7816f3aed89dd93a03d75e9d20bcb7d711fd82341"
   },
   "geocode_cache/nominatim.json": {
-   "size": 64957,
-   "sha256": "9a2988937b88a3195d91783378a8cdd61b54a80c0da2e12ade3b6364b803358c"
+   "size": 62040,
+   "sha256": "a5555b5876eec790d885a6d8d8ba7e8a18b7fbf49b614615d9920e028930dc55"
   },
   "geocode_cache/overpass.json": {
-   "size": 2315,
-   "sha256": "76890cd2cf5283757a5f56750f8a31ac83cd5e1f4e02a4fa92af5142d768cc8c"
+   "size": 2243,
+   "sha256": "7c9dad6c6193fb764d229b4328022f941c85bcdd1494cd624318dae2a33a41c7"
   },
   "geocode_cache/wikipedia.json": {
-   "size": 289,
-   "sha256": "c329ae0c370a4128ca1d73c66c643a5e3128f4e5bd7c6b0610dde93a8b62e2e3"
+   "size": 269,
+   "sha256": "a855e5a579c8ecfc9381c015695ffed2d5a6263eee35ffb96328849eea32e69a"
   },
   "heights/calib_hanoi.json": {
-   "size": 120229,
-   "sha256": "12d85abdd7512ad86587f98c16d45384471f236fc430172305b5327fdeb8e39f"
+   "size": 114127,
+   "sha256": "40ffd477b013508f314aafee4a4aeeb252c1ca370a94f4e66cddfbdf67be98e8"
   },
   "heights/ha-noi.json": {
    "size": 423336,
