@@ -34,6 +34,14 @@ PYTHONUTF8=1 python pipeline/fetch_osm.py --region ha-noi --tiles 4_0       # ho
 Tile nằm trong bbox v1 dùng ảnh chụp nền `base_20261217` và KHÔNG tải lại; sổ `data/raw/osm/<vùng>/ledger.json` ghi nguồn từng tile. Chi tiết: `pipeline/README.md` mục "Vùng + tải OSM theo tile".
 POST tới `https://overpass-api.de/api/interpreter`, rồi `https://overpass.private.coffee/api/interpreter`, `https://maps.mail.ru/osm/tools/overpass/api/interpreter` (mirror này lỗi chuỗi chứng chỉ, bỏ qua); header `User-Agent` bắt buộc; thử lại 6 vòng, nghỉ 10·n giây. bbox `21.0215,105.8455,21.0355,105.8585`. Lớp (truy vấn nằm trong `fetch_osm.py`): `buildings` (way+relation `building`, `building:part`), `highways` (+railway), `water`, `green` (park/garden/pitch/grass/forest/wood/tường rào/embankment/pier/tree_row), `trees` (node `natural=tree`), `landmarks` (tourism/historic/place_of_worship/bridge/man_made). **Bắt buộc `out geom;`** (không phải `out geom tags;` — dạng này làm relation mất `members`) và `out;` cho node cây (không có `tags` thì mất lat/lon).
 
+## 2b. Chiều cao nhà theo dữ liệu (D30) — Cập nhật: 2026-12-23
+`data/raw/heights/<vùng>.json` đã có trong git → dựng KHÔNG cần bước này. Chỉ chạy khi đổi OSM/vùng/hiệu chỉnh:
+```
+python pipeline/heights_sidecar.py ha-noi           # Google 2.5D (ô 1,6 GB, tải theo đoạn, tiếp tục được) → GBA dự phòng → ghi sidecar
+python pipeline/heights_sidecar.py ha-noi --check   # dry-run: tỉ lệ nguồn, tầng trước/sau, MAE bộ giữ riêng, kiểm bất thường
+```
+Cache `data/raw/heights/google/`, `gba/` chỉ trên máy (ô có sẵn ở `experiments/realdata/cache/gt_tile/` được hard link, không tải lại). Bật/tắt theo vùng: khóa `heightsSidecar` trong `pipeline/regions/<id>.json`. Chi tiết: `pipeline/_docs/heights_sidecar.py.md`.
+
 ## 3. Texture (cache `data/raw/textures/<alias>/{diff,nor}.jpg`)
 ```
 PYTHONUTF8=1 python pipeline/fetch_textures.py
@@ -106,3 +114,14 @@ Lệnh (đủ, ~12 phút ở `-t 3`, có thể chạy lại từng bước): `PY
 **Khôi phục ảnh gốc atlas cửa + cây (Cập nhật: 2026-12-21)**: ảnh Wikimedia `data/raw/facade_refs/*.jpg` nằm ngoài git (chỉ `refs.json`). Muốn cắt lại atlas sau khi clone: `python -I pipeline/facade_atlas/restore_refs.py` (tải lại ảnh còn thiếu theo `url`, ≥2,2 s/yêu cầu, lùi khi 429, ghi nguyên tử, chạy lại được) rồi `rectify.py` -> `pack_atlas.py` (xem `pipeline/facade_atlas/README.md`). Chỉ chạy web/dựng lại near thì KHÔNG cần ảnh gốc (đã có `web/assets/facade_atlas/`). `meta.json["exclude"]` = ô có chữ (winunit.py đọc từ đó). Kiểm cây: `python pipeline/build_trees.py && python pipeline/check_trees.py` (cây chèn thêm cách mặt nhà >= 2,6 m, cách nhau >= 12 m; quét 3x3 ô nhà 20 m).
 
 **D18 P3a: dựng theo tile (staging)**: `PYTHONHASHSEED=0 PYTHONUTF8=1 "$(python setup/blender_path.py)" -b -t 3 --python pipeline/build_city.py -- --region ha-noi --tiles missing|all|tx_tz,...` (ra `data/work/ha-noi/stage/`, KHÔNG ghi `web/assets/`; chạy lại cùng lệnh = làm tiếp, `--force` dựng lại). Kiểm: `python pipeline/seam_check.py --tiles <các tile>`, `python pipeline/check_tiles.py --stage data/work/ha-noi/stage`; ảnh: `blender -b -t 2 --python pipeline/preview_p3a.py -- --stage data/work/ha-noi/stage --tiles … --out data/preview/p3a_tiles.png`. Chi tiết: `pipeline/README.md` mục "D18 P3a".
+
+## D29 resolver (tên địa điểm → vùng đề xuất) — Cập nhật: 2026-12-23
+Không cần Blender; Python 3.10+ thư viện chuẩn; chạy từ gốc repo. Chi tiết: `pipeline/regionsetup/README.md`.
+```
+python -m pipeline.regionsetup "ho guom"                       # ứng viên đã xếp hạng + đề xuất vùng cho #1
+python -m pipeline.regionsetup "tay ho" --pick 4 --json --out data/work/regionsetup/x.json
+python -m unittest pipeline.regionsetup.tests.test_resolver     # offline từ cassette data/raw/geocode_cache/ (30 truy vấn)
+```
+- Chuỗi: Nominatim (chuỗi gốc + biệt danh/viết tắt/sửa chính tả/tên Hán-Việt) → nếu yếu: Wikipedia suggestion (vi/en; ja/zh khi chữ CJK) → bỏ dần từ cuối. Nominatim ≤ 1 req/s, cache mọi phản hồi, chỉ gọi khi bấm.
+- Đề xuất = config `pipeline/regions/<id>.json` (kiểm bằng `region.RegionConfig`) + số tile + gợi ý phủ (Overpass `out count`, Google 2.5D theo nước, GBA toàn cầu, Mapillary cần token, cờ Trung Quốc GCJ-02). Không tự ghi vào `pipeline/regions/`.
+- Thêm truy vấn thử: sửa `CASES` trong `pipeline/regionsetup/tests/test_resolver.py`, chạy `python -m pipeline.regionsetup.tests.test_resolver --record` (online) một lần.

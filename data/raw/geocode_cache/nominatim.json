@@ -1,0 +1,2917 @@
+{
+"chua mot cot||8": {
+"body": [
+{
+"address": {
+"city": "Hà Nội",
+"country": "Việt Nam",
+"country_code": "vn",
+"suburb": "Phường Ba Đình"
+},
+"addresstype": "amenity",
+"boundingbox": [
+"21.0358243",
+"21.0358868",
+"105.8335813",
+"105.8336474"
+],
+"category": "amenity",
+"display_name": "Chùa Một Cột, Phố Ông Ích Khiêm, Xuân Biểu, Phường Ba Đình, Hà Nội, 11120, Việt Nam",
+"importance": 0.4175037806385018,
+"lat": "21.0358555",
+"lon": "105.8336143",
+"name": "Chùa Một Cột",
+"namedetails": {
+"alt_name": "Chùa Mật;Diên Hựu tự;Liên Hoa Đài;Chùa Diên Hựu",
+"name": "Chùa Một Cột",
+"name:en": "One Pillar Pagoda",
+"name:ja": "一柱寺",
+"name:vi": "Chùa Một Cột",
+"name:zh": "延祐寺"
+},
+"osm_id": 697326496,
+"osm_type": "way",
+"place_rank": 30,
+"type": "place_of_worship"
+},
+{
+"address": {
+"city": "Thành phố Hồ Chí Minh",
+"country": "Việt Nam",
+"country_code": "vn",
+"suburb": "Phường Thủ Đức"
+},
+"addresstype": "amenity",
+"boundingbox": [
+"10.8434085",
+"10.8435085",
+"106.7627367",
+"106.7628367"
+],
+"category": "amenity",
+"display_name": "Chùa Một Cột, 511, Đặng Văn Bi, Khu phố 31, Phường Thủ Đức, Thành phố Hồ Chí Minh, 71319, Việt Nam",
+"importance": 0.3436304091577327,
+"lat": "10.8434585",
+"lon": "106.7627867",
+"name": "Chùa Một Cột",
+"namedetails": {
+"name": "Nam Thiên Nhất Trụ",
+"name:vi": "Chùa Một Cột"
+},
+"osm_id": 3230436393,
+"osm_type": "node",
+"place_rank": 30,
+"type": "place_of_worship"
+},
+{
+"address": {
+"city": "Thành phố Hồ Chí Minh",
+"country": "Việt Nam",
+"country_code": "vn",
+"suburb": "Phường Thủ Đức"
+},
+"addresstype": "amenity",
+"boundingbox": [
+"10.8434507",
+"10.8435175",
+"106.7629697",
+"106.7630374"
+],
+"category": "amenity",
+"display_name": "Chùa Một Cột, Đường Dân Chủ, Khu phố 28, Phường Thủ Đức, Thành phố Hồ Chí Minh, 71319, Việt Nam",
+"importance": 6.703364614323671e-05,
+"lat": "10.8434842",
+"lon": "106.7630035",
+"name": "Chùa Một Cột",
+"namedetails": {
+"name": "Chùa Một Cột"
+},
+"osm_id": 589315585,
+"osm_type": "way",
+"place_rank": 30,
+"type": "place_of_worship"
+},
+{
+"address": {
+"city": "Khon Kaen City Municipality",
+"city_district": "Nai Mueang Subdistrict",
+"country": "Thái Lan",
+"country_code": "th",
+"county": "Mueang Khon Kaen District",
+"municipality": "Mueang Kao",
+"province": "Khon Kaen"
+},
+"addresstype": "amenity",
+"boundingbox": [
+"16.4138426",
+"16.4139426",
+"102.8407065",
+"102.8408065"
+],
+"category": "amenity",
+"display_name": "Chùa Một Cột, Rop Bueng Road, Ban Ganyarat, Nai Mueang Subdistrict, Khon Kaen City Municipality, Mueang Kao, Mueang Khon Kaen District, Khon Kaen, 40000, Thái Lan",
+"importance": 5.000152590214416e-05,
+"lat": "16.4138926",
+"lon": "102.8407565",
+"name": "Chùa Một Cột",
+"namedetails": {
+"name": "อาคารปฏิมากรรมวัดเสาเดียว",
+"name:en": "One Pillar Pagoda",
+"name:vi": "Chùa Một Cột"
+},
+"osm_id": 4147055113,
+"osm_type": "node",
+"place_rank": 30,
+"type": "place_of_worship"
+},
+{
+"address": {
+"city": "Phường Uông Bí",
+"country": "Việt Nam",
+"country_code": "vn"
+},
+"addresstype": "amenity",
+"boundingbox": [
+"21.0673661",
+"21.0674661",
+"106.7645033",
+"106.7646033"
+],
+"category": "amenity",
+"display_name": "Chùa Một Cột, Bảo Quang, Phường Uông Bí, Thành phố Quảng Ninh, 02306, Việt Nam",
+"importance": 4.881132219420184e-05,
+"lat": "21.0674161",
+"lon": "106.7645533",
+"name": "Chùa Một Cột",
+"namedetails": {
+"name": "Chùa Một Cột",
+"name:en": "One-Pillar Pagoda",
+"name:vi": "Chùa Một Cột"
+},
+"osm_id": 9824036894,
+"osm_type": "node",
+"place_rank": 30,
+"type": "place_of_worship"
+},
+{
+"address": {
+"country": "Việt Nam",
+"country_code": "vn",
+"quarter": "Tổ dân phố Kế Môn",
+"state": "Thành phố Huế",
+"suburb": "Phường Phong Phú"
+},
+"addresstype": "building",
+"boundingbox": [
+"16.6879023",
+"16.6879603",
+"107.4075208",
+"107.4075881"
+],
+"category": "building",
+"display_name": "Chùa Một Cột, Đường Xóm 26, Tổ dân phố Kế Môn, Phường Phong Phú, Thành phố Huế, Việt Nam",
+"importance": 4.0000762951049326e-05,
+"lat": "16.6879313",
+"lon": "107.4075545",
+"name": "Chùa Một Cột",
+"namedetails": {
+"name": "Chùa Một Cột"
+},
+"osm_id": 888964911,
+"osm_type": "way",
+"place_rank": 30,
+"type": "yes"
+},
+{
+"address": {
+"city": "Varanasi",
+"country": "Ấn Độ",
+"country_code": "in",
+"county": "Sadar",
+"state": "Uttar Pradesh",
+"suburb": "Paharia"
+},
+"addresstype": "amenity",
+"boundingbox": [
+"25.3861788",
+"25.3862454",
+"83.0333658",
+"83.0334447"
+],
+"category": "amenity",
+"display_name": "One Pillar Pagoda, Gautam Buddha Rajpath Road, Paharia, Varanasi, Sadar, Varanasi, Uttar Pradesh, 221001, Ấn Độ",
+"importance": 6.819790951395464e-05,
+"lat": "25.3862122",
+"lon": "83.0334053",
+"name": "One Pillar Pagoda",
+"namedetails": {
+"name": "Chùa Một Cột",
+"name:en": "One Pillar Pagoda"
+},
+"osm_id": 481421956,
+"osm_type": "way",
+"place_rank": 30,
+"type": "place_of_worship"
+}
+],
+"status": 200
+},
+"chua tran quoc||8": {
+"body": [
+{
+"address": {
+"city": "Hà Nội",
+"country": "Việt Nam",
+"country_code": "vn",
+"suburb": "Phường Tây Hồ"
+},
+"addresstype": "amenity",
+"boundingbox": [
+"21.0475914",
+"21.0482084",
+"105.8362408",
+"105.8372624"
+],
+"category": "amenity",
+"display_name": "Chùa Trấn Quốc, Đường Thanh Niên, Yên Phụ, Phường Tây Hồ, Hà Nội, 11214, Việt Nam",
+"importance": 0.40580843572923003,
+"lat": "21.0478837",
+"lon": "105.8368375",
+"name": "Chùa Trấn Quốc",
+"namedetails": {
+"name": "Chùa Trấn Quốc",
+"name:en": "Tran Quoc Pagoda",
+"name:ja": "ティンクオック寺",
+"name:vi": "Chùa Trấn Quốc",
+"name:zh": "鎮國寺"
+},
+"osm_id": 220302249,
+"osm_type": "way",
+"place_rank": 30,
+"type": "place_of_worship"
+},
+{
+"address": {
+"city": "Hà Nội",
+"country": "Việt Nam",
+"country_code": "vn",
+"suburb": "Phường Tây Hồ"
+},
+"addresstype": "building",
+"boundingbox": [
+"21.0476349",
+"21.0480621",
+"105.8365246",
+"105.8369940"
+],
+"category": "building",
+"display_name": "Chùa Trấn Quốc, Đường Thanh Niên, Yên Phụ, Phường Tây Hồ, Hà Nội, 11214, Việt Nam",
+"importance": 7.283054856179167e-05,
+"lat": "21.0478302",
+"lon": "105.8367340",
+"name": "Chùa Trấn Quốc",
+"namedetails": {
+"name": "Chùa Trấn Quốc"
+},
+"osm_id": 1230498818,
+"osm_type": "way",
+"place_rank": 30,
+"type": "house"
+},
+{
+"address": {
+"city": "Hà Nội",
+"country": "Việt Nam",
+"country_code": "vn",
+"suburb": "Phường Tây Hồ"
+},
+"addresstype": "highway",
+"boundingbox": [
+"21.0479198",
+"21.0480198",
+"105.8376770",
+"105.8377770"
+],
+"category": "highway",
+"display_name": "Chùa Trấn Quốc, Đường Thanh Niên, Yên Phụ, Phường Tây Hồ, Hà Nội, 11214, Việt Nam",
+"importance": 7.283054856179167e-05,
+"lat": "21.0479698",
+"lon": "105.8377270",
+"name": "Chùa Trấn Quốc",
+"namedetails": {
+"name": "Chùa Trấn Quốc"
+},
+"osm_id": 738815384,
+"osm_type": "node",
+"place_rank": 30,
+"type": "bus_stop"
+}
+],
+"status": 200
+},
+"dalat||8": {
+"body": [
+{
+"address": {
+"country": "Malaysia",
+"country_code": "my",
+"county": "Dalat",
+"region": "Mukah Division",
+"state": "Sarawak"
+},
+"addresstype": "county",
+"boundingbox": [
+"2.5161539",
+"2.8863033",
+"111.7678294",
+"112.2116535"
+],
+"category": "boundary",
+"display_name": "Dalat, Mukah Division, Sarawak, Malaysia",
+"importance": 0.4635643709063584,
+"lat": "2.7010790",
+"lon": "111.9608950",
+"name": "Dalat",
+"namedetails": {
+"name": "Dalat",
+"name:zh": "拉叻"
+},
+"osm_id": 15974652,
+"osm_type": "relation",
+"place_rank": 12,
+"type": "administrative"
+},
+{
+"address": {
+"country": "Việt Nam",
+"country_code": "vn",
+"county": "Phường Xuân Trường - Đà Lạt",
+"state": "Tỉnh Lâm Đồng"
+},
+"addresstype": "historic",
+"boundingbox": [
+"11.8079789",
+"12.0085517",
+"108.3152058",
+"108.5946125"
+],
+"category": "boundary",
+"display_name": "Thành phố Đà Lạt, Phường Xuân Trường - Đà Lạt, Tỉnh Lâm Đồng, Việt Nam",
+"importance": 0.5165129058143839,
+"lat": "11.9082632",
+"lon": "108.4572089",
+"name": "Thành phố Đà Lạt",
+"namedetails": {
+"name": "Thành phố Đà Lạt",
+"name:en": "Đà Lạt",
+"name:vi": "Thành phố Đà Lạt",
+"name:zh": "大叻市"
+},
+"osm_id": 19394120,
+"osm_type": "relation",
+"place_rank": 25,
+"type": "historic"
+},
+{
+"address": {
+"city": "Đà Lạt",
+"country": "Việt Nam",
+"country_code": "vn",
+"state": "Tỉnh Lâm Đồng"
+},
+"addresstype": "city",
+"boundingbox": [
+"11.7802416",
+"12.1002416",
+"108.2775758",
+"108.5975758"
+],
+"category": "place",
+"display_name": "Đà Lạt, Tỉnh Lâm Đồng, 02633, Việt Nam",
+"importance": 0.5165129058143839,
+"lat": "11.9402416",
+"lon": "108.4375758",
+"name": "Đà Lạt",
+"namedetails": {
+"name": "Đà Lạt",
+"name:en": "Da Lat",
+"name:ja": "ダラット",
+"name:vi": "Đà Lạt",
+"name:zh": "大叻市"
+},
+"osm_id": 369486906,
+"osm_type": "node",
+"place_rank": 16,
+"type": "city"
+},
+{
+"address": {
+"city": "Dalad Banner",
+"country": "Trung Quốc",
+"country_code": "cn",
+"region": "Ordos City",
+"state": "Nội Mông"
+},
+"addresstype": "city",
+"boundingbox": [
+"39.8084702",
+"40.5533664",
+"108.9942093",
+"110.7171163"
+],
+"category": "boundary",
+"display_name": "Dalad Banner, Ordos City, Nội Mông, 014300, Trung Quốc",
+"importance": 0.43502000867299523,
+"lat": "40.4092417",
+"lon": "110.0258985",
+"name": "Dalad Banner",
+"namedetails": {
+"alt_name": "达拉特;Dalad;Dalat;Далт",
+"name": "达拉特旗 ᠳᠠᠯᠠᠳ ᠬᠣᠰᠢᠭᠤ",
+"name:en": "Dalad Banner",
+"name:zh": "达拉特旗"
+},
+"osm_id": 2752774,
+"osm_type": "relation",
+"place_rank": 12,
+"type": "administrative"
+},
+{
+"address": {
+"country": "Trung Quốc",
+"country_code": "cn",
+"county": "Dalat",
+"region": "Ordos City",
+"state": "Nội Mông"
+},
+"addresstype": "county",
+"boundingbox": [
+"39.5192006",
+"40.9192006",
+"109.1914298",
+"110.5914298"
+],
+"category": "place",
+"display_name": "Dalat, Ordos City, Nội Mông, Trung Quốc",
+"importance": 0.24005056763561453,
+"lat": "40.2192006",
+"lon": "109.8914298",
+"name": "Dalat",
+"namedetails": {
+"alt_name": "达拉特;Dalad;Dalat;Далт;Dalad Qi",
+"name": "达拉特旗 ᠳᠠᠯᠠᠳ ᠬᠣᠰᠢᠭᠤ",
+"name:en": "Dalad",
+"name:ja": "達拉特旗",
+"name:vi": "Dalat",
+"name:zh": "达拉特旗"
+},
+"osm_id": 244077948,
+"osm_type": "node",
+"place_rank": 12,
+"type": "county"
+},
+{
+"address": {
+"country": "Malaysia",
+"country_code": "my",
+"county": "Dalat",
+"region": "Mukah Division",
+"state": "Sarawak",
+"town": "Dalat"
+},
+"addresstype": "town",
+"boundingbox": [
+"2.7011523",
+"2.7811523",
+"111.8987742",
+"111.9787742"
+],
+"category": "place",
+"display_name": "Dalat, Mukah Division, Sarawak, Malaysia",
+"importance": 0.1600495086594949,
+"lat": "2.7411523",
+"lon": "111.9387742",
+"name": "Dalat",
+"namedetails": {
+"name": "Dalat",
+"name:zh": "拉叻"
+},
+"osm_id": 2463527258,
+"osm_type": "node",
+"place_rank": 18,
+"type": "town"
+}
+],
+"status": 200
+},
+"dinh tien hoang ha noi||8": {
+"body": [
+{
+"address": {
+"city": "Hà Nội",
+"city_district": "Phường Sơn Tây",
+"country": "Việt Nam",
+"country_code": "vn"
+},
+"addresstype": "residential",
+"boundingbox": [
+"21.1426175",
+"21.1433260",
+"105.5026369",
+"105.5055404"
+],
+"category": "highway",
+"display_name": "Phố Đinh Tiên Hoàng, Hậu Ninh, Phường Sơn Tây, Hà Nội, 12721, Việt Nam",
+"importance": 0.05340616388189513,
+"lat": "21.1431962",
+"lon": "105.5040215",
+"name": "Phố Đinh Tiên Hoàng",
+"namedetails": {
+"name": "Phố Đinh Tiên Hoàng"
+},
+"osm_id": 159011993,
+"osm_type": "way",
+"place_rank": 26,
+"type": "residential"
+},
+{
+"address": {
+"city": "Hà Nội",
+"country": "Việt Nam",
+"country_code": "vn",
+"suburb": "Phường Hoàn Kiếm"
+},
+"addresstype": "secondary",
+"boundingbox": [
+"21.0273332",
+"21.0287636",
+"105.8535709",
+"105.8538048"
+],
+"category": "highway",
+"display_name": "Phố Đinh Tiên Hoàng, Tổ dân phố Tràng Tiền, Phường Hoàn Kiếm, Hà Nội, 11024, Việt Nam",
+"importance": 0.05340616388189513,
+"lat": "21.0280475",
+"lon": "105.8536936",
+"name": "Phố Đinh Tiên Hoàng",
+"namedetails": {
+"name": "Phố Đinh Tiên Hoàng",
+"name:en": "Dinh Tien Hoang Street",
+"name:vi": "Phố Đinh Tiên Hoàng",
+"name:zh": "丁先皇街"
+},
+"osm_id": 599200595,
+"osm_type": "way",
+"place_rank": 26,
+"type": "secondary"
+},
+{
+"address": {
+"city": "Hà Nội",
+"country": "Việt Nam",
+"country_code": "vn",
+"suburb": "Phường Hoàn Kiếm"
+},
+"addresstype": "secondary",
+"boundingbox": [
+"21.0288812",
+"21.0303709",
+"105.8538160",
+"105.8538890"
+],
+"category": "highway",
+"display_name": "Phố Đinh Tiên Hoàng, Tổ dân phố Lý Thái Tổ 2, Phường Hoàn Kiếm, Hà Nội, 11024, Việt Nam",
+"importance": 0.05340616388189513,
+"lat": "21.0296259",
+"lon": "105.8538559",
+"name": "Phố Đinh Tiên Hoàng",
+"namedetails": {
+"name": "Phố Đinh Tiên Hoàng",
+"name:en": "Dinh Tien Hoang Street",
+"name:vi": "Phố Đinh Tiên Hoàng",
+"name:zh": "丁先皇街"
+},
+"osm_id": 707035045,
+"osm_type": "way",
+"place_rank": 26,
+"type": "secondary"
+},
+{
+"address": {
+"city": "Hà Nội",
+"country": "Việt Nam",
+"country_code": "vn",
+"suburb": "Phường Hoàn Kiếm"
+},
+"addresstype": "secondary",
+"boundingbox": [
+"21.0313092",
+"21.0315942",
+"105.8531643",
+"105.8533432"
+],
+"category": "highway",
+"display_name": "Phố Đinh Tiên Hoàng, Tổ dân phố Hàng Bạc 1, Phường Hoàn Kiếm, Hà Nội, 11024, Việt Nam",
+"importance": 0.05340616388189513,
+"lat": "21.0314535",
+"lon": "105.8532568",
+"name": "Phố Đinh Tiên Hoàng",
+"namedetails": {
+"name": "Phố Đinh Tiên Hoàng",
+"name:en": "Dinh Tien Hoang Street",
+"name:vi": "Phố Đinh Tiên Hoàng",
+"name:zh": "丁先皇街"
+},
+"osm_id": 1419307559,
+"osm_type": "way",
+"place_rank": 26,
+"type": "secondary"
+},
+{
+"address": {
+"city": "Hà Nội",
+"country": "Việt Nam",
+"country_code": "vn",
+"suburb": "Phường Hoàn Kiếm"
+},
+"addresstype": "secondary",
+"boundingbox": [
+"21.0317980",
+"21.0318199",
+"105.8513576",
+"105.8514596"
+],
+"category": "highway",
+"display_name": "Phố Đinh Tiên Hoàng, Tổ dân phố Hàng Trống 1, Phường Hoàn Kiếm, Hà Nội, 11024, Việt Nam",
+"importance": 0.05340616388189513,
+"lat": "21.0318089",
+"lon": "105.8514086",
+"name": "Phố Đinh Tiên Hoàng",
+"namedetails": {
+"name": "Phố Đinh Tiên Hoàng",
+"name:en": "Dinh Tien Hoang Street",
+"name:vi": "Phố Đinh Tiên Hoàng",
+"name:zh": "丁先皇街"
+},
+"osm_id": 1564631512,
+"osm_type": "way",
+"place_rank": 26,
+"type": "secondary"
+}
+],
+"status": 200
+},
+"eifel towr||8": {
+"body": [],
+"status": 200
+},
+"eiffel tower||8": {
+"body": [
+{
+"address": {
+"city": "Paris",
+"city_district": "Paris",
+"country": "Pháp",
+"country_code": "fr",
+"quarter": "Quartier du Gros-Caillou",
+"region": "Chính quốc Pháp",
+"state": "Ile-de-France",
+"suburb": "7th Arrondissement"
+},
+"addresstype": "man_made",
+"boundingbox": [
+"48.8574753",
+"48.8590453",
+"2.2933119",
+"2.2956897"
+],
+"category": "man_made",
+"display_name": "Tháp Eiffel, 5, Avenue Anatole France, Quartier du Gros-Caillou, 7th Arrondissement, Paris, Ile-de-France, Chính quốc Pháp, 75007, Pháp",
+"importance": 0.6205937724353116,
+"lat": "48.8582599",
+"lon": "2.2945006",
+"name": "Tháp Eiffel",
+"namedetails": {
+"name": "Tour Eiffel",
+"name:en": "Eiffel Tower",
+"name:ja": "エッフェル塔",
+"name:vi": "Tháp Eiffel",
+"name:zh": "艾菲爾鐵塔"
+},
+"osm_id": 5013364,
+"osm_type": "way",
+"place_rank": 30,
+"type": "tower"
+}
+],
+"status": 200
+},
+"fushimi inari taisha||8": {
+"body": [
+{
+"address": {
+"city": "Kyōto",
+"country": "Nhật Bản",
+"country_code": "jp",
+"province": "Kyoto Prefecture",
+"suburb": "Fushimi Ward"
+},
+"addresstype": "religious",
+"boundingbox": [
+"34.9636974",
+"34.9713882",
+"135.7709778",
+"135.7878962"
+],
+"category": "landuse",
+"display_name": "Fushimi Inari-taisha, Fushimi Ward, Kyōto, Kyoto Prefecture, 612-0882, Nhật Bản",
+"importance": 0.48756610772805115,
+"lat": "34.9675192",
+"lon": "135.7797101",
+"name": "Fushimi Inari-taisha",
+"namedetails": {
+"name": "伏見稲荷大社",
+"name:en": "Fushimi Inari-taisha",
+"name:ja": "伏見稲荷大社",
+"name:vi": "Fushimi Inari-taisha",
+"name:zh": "伏见稻荷大社"
+},
+"osm_id": 96291583,
+"osm_type": "way",
+"place_rank": 24,
+"type": "religious"
+}
+],
+"status": 200
+},
+"fushimi inary taisha||8": {
+"body": [],
+"status": 200
+},
+"hang chau tay ho||8": {
+"body": [
+{
+"address": {
+"city": "Tây Hồ",
+"country": "Trung Quốc",
+"country_code": "cn",
+"state": "Chiết Giang"
+},
+"addresstype": "city",
+"boundingbox": [
+"30.0777045",
+"30.3576070",
+"119.9931817",
+"120.1767994"
+],
+"category": "boundary",
+"display_name": "Tây Hồ, Hàng Châu, Chiết Giang, Trung Quốc",
+"importance": 0.46361956731429915,
+"lat": "30.2616958",
+"lon": "120.1256628",
+"name": "Tây Hồ",
+"namedetails": {
+"alt_name": "Xihu;西湖",
+"name": "西湖区",
+"name:en": "Xihu District",
+"name:ja": "西湖区",
+"name:vi": "Tây Hồ",
+"name:zh": "西湖区"
+},
+"osm_id": 4591410,
+"osm_type": "relation",
+"place_rank": 12,
+"type": "administrative"
+}
+],
+"status": 200
+},
+"hangzhou west lake||8": {
+"body": [
+{
+"address": {
+"city": "Tây Hồ",
+"country": "Trung Quốc",
+"country_code": "cn",
+"state": "Chiết Giang"
+},
+"addresstype": "lake",
+"boundingbox": [
+"30.2292786",
+"30.2626789",
+"120.1189926",
+"120.1579072"
+],
+"category": "water",
+"display_name": "West Lake, Tây Hồ, Hàng Châu, Chiết Giang, Trung Quốc",
+"importance": 0.5339483818136931,
+"lat": "30.2459837",
+"lon": "120.1431317",
+"name": "West Lake",
+"namedetails": {
+"alt_name": "West Lake",
+"name": "西湖",
+"name:en": "West Lake",
+"name:zh": "西湖"
+},
+"osm_id": 2308774,
+"osm_type": "relation",
+"place_rank": 20,
+"type": "lake"
+}
+],
+"status": 200
+},
+"ho guom||8": {
+"body": [
+{
+"address": {
+"city": "Ottawa",
+"city_district": "Kitchissippi",
+"country": "Canada",
+"country_code": "ca",
+"state": "Ontario",
+"suburb": "Westboro"
+},
+"addresstype": "amenity",
+"boundingbox": [
+"45.3920504",
+"45.3921504",
+"-75.7535928",
+"-75.7534928"
+],
+"category": "amenity",
+"display_name": "Ho Guom, 334, Richmond Road, Westboro Beach, Westboro, Kitchissippi, Ottawa, Eastern Ontario, Ontario, K1Z 6X6, Canada",
+"importance": 8.719386587315202e-05,
+"lat": "45.3921004",
+"lon": "-75.7535428",
+"name": "Ho Guom",
+"namedetails": {
+"name": "Hồ Gươm",
+"name:en": "Ho Guom"
+},
+"osm_id": 6714638172,
+"osm_type": "node",
+"place_rank": 30,
+"type": "restaurant"
+},
+{
+"address": {
+"city": "München",
+"country": "Đức",
+"country_code": "de",
+"state": "Bavaria",
+"suburb": "Schwabing"
+},
+"addresstype": "amenity",
+"boundingbox": [
+"48.1618109",
+"48.1619109",
+"11.5633784",
+"11.5634784"
+],
+"category": "amenity",
+"display_name": "Ho Guom, 121, Schleißheimer Straße, Schwabing-West, Schwabing, München, Bavaria, 80797, Đức",
+"importance": 8.462272068355866e-05,
+"lat": "48.1618609",
+"lon": "11.5634284",
+"name": "Ho Guom",
+"namedetails": {
+"name": "Ho Guom"
+},
+"osm_id": 427540552,
+"osm_type": "node",
+"place_rank": 30,
+"type": "restaurant"
+},
+{
+"address": {
+"country": "Đức",
+"country_code": "de",
+"county": "Lake Constance district",
+"municipality": "VVG der Stadt Überlingen",
+"state": "Baden-Württemberg",
+"suburb": "Goldbach",
+"town": "Überlingen"
+},
+"addresstype": "amenity",
+"boundingbox": [
+"47.7654982",
+"47.7655982",
+"9.1623063",
+"9.1624063"
+],
+"category": "amenity",
+"display_name": "Ho Guom, Hafenstraße, Goldbach, Überlingen, VVG der Stadt Überlingen, Lake Constance district, Baden-Württemberg, 88662, Đức",
+"importance": 3.750133516437045e-05,
+"lat": "47.7655482",
+"lon": "9.1623563",
+"name": "Ho Guom",
+"namedetails": {
+"name": "Ho Guom"
+},
+"osm_id": 2298546181,
+"osm_type": "node",
+"place_rank": 30,
+"type": "restaurant"
+},
+{
+"address": {
+"city": "Hà Nội",
+"country": "Việt Nam",
+"country_code": "vn",
+"suburb": "Phường Hoàn Kiếm"
+},
+"addresstype": "lake",
+"boundingbox": [
+"21.0259534",
+"21.0316445",
+"105.8511725",
+"105.8535692"
+],
+"category": "water",
+"display_name": "Hồ Hoàn Kiếm, Phường Hoàn Kiếm, Hà Nội, 11024, Việt Nam",
+"importance": 0.44650336583499306,
+"lat": "21.0288313",
+"lon": "105.8525357",
+"name": "Hồ Hoàn Kiếm",
+"namedetails": {
+"alt_name": "Hồ Gươm",
+"name": "Hồ Hoàn Kiếm",
+"name:en": "Hoàn Kiếm Lake",
+"name:ja": "ホアンキエム湖",
+"name:vi": "Hồ Hoàn Kiếm",
+"name:zh": "还剑湖",
+"old_name": "Hồ Lục Thủy"
+},
+"osm_id": 198437,
+"osm_type": "relation",
+"place_rank": 20,
+"type": "lake"
+}
+],
+"status": 200
+},
+"ho hoam kiem||8": {
+"body": [],
+"status": 200
+},
+"ho hoan kiem||8": {
+"body": [
+{
+"address": {
+"city": "Hà Nội",
+"country": "Việt Nam",
+"country_code": "vn",
+"suburb": "Phường Hoàn Kiếm"
+},
+"addresstype": "lake",
+"boundingbox": [
+"21.0259534",
+"21.0316445",
+"105.8511725",
+"105.8535692"
+],
+"category": "water",
+"display_name": "Hồ Hoàn Kiếm, Phường Hoàn Kiếm, Hà Nội, 11024, Việt Nam",
+"importance": 0.44650336583499306,
+"lat": "21.0288313",
+"lon": "105.8525357",
+"name": "Hồ Hoàn Kiếm",
+"namedetails": {
+"alt_name": "Hồ Gươm",
+"name": "Hồ Hoàn Kiếm",
+"name:en": "Hoàn Kiếm Lake",
+"name:ja": "ホアンキエム湖",
+"name:vi": "Hồ Hoàn Kiếm",
+"name:zh": "还剑湖",
+"old_name": "Hồ Lục Thủy"
+},
+"osm_id": 198437,
+"osm_type": "relation",
+"place_rank": 20,
+"type": "lake"
+}
+],
+"status": 200
+},
+"ho tay ha noi||8": {
+"body": [
+{
+"address": {
+"city": "Hà Nội",
+"country": "Việt Nam",
+"country_code": "vn"
+},
+"addresstype": "lake",
+"boundingbox": [
+"21.0420892",
+"21.0740146",
+"105.8089718",
+"105.8386937"
+],
+"category": "water",
+"display_name": "Hồ Tây, Hà Nội, 11214, Việt Nam",
+"importance": 0.4155791147609246,
+"lat": "21.0580419",
+"lon": "105.8139655",
+"name": "Hồ Tây",
+"namedetails": {
+"name": "Hồ Tây",
+"name:en": "West Lake",
+"name:ja": "タイ湖",
+"name:vi": "Hồ Tây",
+"name:zh": "西湖",
+"old_name": "Hồ Lãng Bạc;Hồ Dâm Đàm"
+},
+"osm_id": 9635863,
+"osm_type": "way",
+"place_rank": 20,
+"type": "lake"
+}
+],
+"status": 200
+},
+"ho tay hanoi||8": {
+"body": [
+{
+"address": {
+"city": "Hà Nội",
+"country": "Việt Nam",
+"country_code": "vn"
+},
+"addresstype": "lake",
+"boundingbox": [
+"21.0420892",
+"21.0740146",
+"105.8089718",
+"105.8386937"
+],
+"category": "water",
+"display_name": "Hồ Tây, Hà Nội, 11214, Việt Nam",
+"importance": 0.4155791147609246,
+"lat": "21.0580419",
+"lon": "105.8139655",
+"name": "Hồ Tây",
+"namedetails": {
+"name": "Hồ Tây",
+"name:en": "West Lake",
+"name:ja": "タイ湖",
+"name:vi": "Hồ Tây",
+"name:zh": "西湖",
+"old_name": "Hồ Lãng Bạc;Hồ Dâm Đàm"
+},
+"osm_id": 9635863,
+"osm_type": "way",
+"place_rank": 20,
+"type": "lake"
+}
+],
+"status": 200
+},
+"hoan kiem lake||8": {
+"body": [
+{
+"address": {
+"city": "Hà Nội",
+"country": "Việt Nam",
+"country_code": "vn",
+"suburb": "Phường Hoàn Kiếm"
+},
+"addresstype": "lake",
+"boundingbox": [
+"21.0259534",
+"21.0316445",
+"105.8511725",
+"105.8535692"
+],
+"category": "water",
+"display_name": "Hồ Hoàn Kiếm, Phường Hoàn Kiếm, Hà Nội, 11024, Việt Nam",
+"importance": 0.44650336583499306,
+"lat": "21.0288313",
+"lon": "105.8525357",
+"name": "Hồ Hoàn Kiếm",
+"namedetails": {
+"alt_name": "Hồ Gươm",
+"name": "Hồ Hoàn Kiếm",
+"name:en": "Hoàn Kiếm Lake",
+"name:ja": "ホアンキエム湖",
+"name:vi": "Hồ Hoàn Kiếm",
+"name:zh": "还剑湖",
+"old_name": "Hồ Lục Thủy"
+},
+"osm_id": 198437,
+"osm_type": "relation",
+"place_rank": 20,
+"type": "lake"
+}
+],
+"status": 200
+},
+"hoan kiem lak||8": {
+"body": [],
+"status": 200
+},
+"hoi an ancient town||8": {
+"body": [
+{
+"address": {
+"city": "Hội An",
+"country": "Việt Nam",
+"country_code": "vn",
+"suburb": "Phường Hội An"
+},
+"addresstype": "tourism",
+"boundingbox": [
+"15.8779009",
+"15.8780009",
+"108.3239398",
+"108.3240398"
+],
+"category": "tourism",
+"display_name": "Hoi An Ancient Town, Nguyễn Thị Minh Khai, Phường Hội An, Hội An, Thành phố Đà Nẵng, 51319, Việt Nam, Phố cổ Hội An",
+"importance": 4.934386205839654e-05,
+"lat": "15.8779509",
+"lon": "108.3239898",
+"name": "Hoi An Ancient Town",
+"namedetails": {
+"name": "Hoi An Old Town",
+"name:vi": "Hoi An Ancient Town"
+},
+"osm_id": 4611306993,
+"osm_type": "node",
+"place_rank": 30,
+"type": "artwork"
+}
+],
+"status": 200
+},
+"hoi an||8": {
+"body": [
+{
+"address": {
+"city": "Thành phố Đà Nẵng",
+"country": "Việt Nam",
+"country_code": "vn"
+},
+"addresstype": "historic",
+"boundingbox": [
+"15.8112127",
+"15.9810386",
+"108.2896384",
+"108.6980241"
+],
+"category": "boundary",
+"display_name": "Thành phố Hội An, Thành phố Đà Nẵng, Hòn Cụ, Việt Nam",
+"importance": 0.48889225584380797,
+"lat": "15.8880397",
+"lon": "108.3367883",
+"name": "Thành phố Hội An",
+"namedetails": {
+"name": "Thành phố Hội An",
+"name:en": "Hội An",
+"name:ja": "ホイアン",
+"name:vi": "Thành phố Hội An",
+"name:zh": "会安市",
+"old_name": "Fai-Fo;Faifoo;Faifo"
+},
+"osm_id": 7062047,
+"osm_type": "relation",
+"place_rank": 25,
+"type": "historic"
+},
+{
+"address": {
+"city": "Hội An",
+"country": "Việt Nam",
+"country_code": "vn"
+},
+"addresstype": "city",
+"boundingbox": [
+"15.7195863",
+"16.0395863",
+"108.1719406",
+"108.4919406"
+],
+"category": "place",
+"display_name": "Hội An, Thành phố Đà Nẵng, 51319, Việt Nam",
+"importance": 0.48889225584380797,
+"lat": "15.8795863",
+"lon": "108.3319406",
+"name": "Hội An",
+"namedetails": {
+"name": "Hội An",
+"name:en": "Hoi An",
+"name:ja": "ホイアン",
+"name:vi": "Hội An",
+"name:zh": "會安市",
+"old_name": "Faifo"
+},
+"osm_id": 110506070,
+"osm_type": "node",
+"place_rank": 16,
+"type": "city"
+},
+{
+"address": {
+"country": "Việt Nam",
+"country_code": "vn",
+"county": "Xã Hội An",
+"state": "Tỉnh An Giang",
+"town": "Hội An"
+},
+"addresstype": "town",
+"boundingbox": [
+"10.3919196",
+"10.4719196",
+"105.5104686",
+"105.5904686"
+],
+"category": "place",
+"display_name": "Hội An, Xã Hội An, Tỉnh An Giang, 90221, Việt Nam",
+"importance": 0.3623846332493779,
+"lat": "10.4319196",
+"lon": "105.5504686",
+"name": "Hội An",
+"namedetails": {
+"alt_name": "Cái Tàu Thượng",
+"name": "Hội An",
+"name:vi": "Hội An"
+},
+"osm_id": 6539106498,
+"osm_type": "node",
+"place_rank": 18,
+"type": "town"
+},
+{
+"address": {
+"city": "Hội An",
+"country": "Việt Nam",
+"country_code": "vn",
+"suburb": "Phường Hội An"
+},
+"addresstype": "suburb",
+"boundingbox": [
+"15.8545820",
+"15.8860890",
+"108.3036750",
+"108.3611960"
+],
+"category": "boundary",
+"display_name": "Phường Hội An, Hội An, Thành phố Đà Nẵng, 51319, Việt Nam",
+"importance": 0.2924747081334101,
+"lat": "15.8794260",
+"lon": "108.3325425",
+"name": "Phường Hội An",
+"namedetails": {
+"name": "Phường Hội An",
+"name:en": "Hội An Ward",
+"name:vi": "Phường Hội An"
+},
+"osm_id": 19337535,
+"osm_type": "relation",
+"place_rank": 12,
+"type": "administrative"
+}
+],
+"status": 200
+},
+"hồ hoàn kiếm||8": {
+"body": [
+{
+"address": {
+"city": "Hà Nội",
+"country": "Việt Nam",
+"country_code": "vn",
+"suburb": "Phường Hoàn Kiếm"
+},
+"addresstype": "lake",
+"boundingbox": [
+"21.0259534",
+"21.0316445",
+"105.8511725",
+"105.8535692"
+],
+"category": "water",
+"display_name": "Hồ Hoàn Kiếm, Phường Hoàn Kiếm, Hà Nội, 11024, Việt Nam",
+"importance": 0.44650336583499306,
+"lat": "21.0288313",
+"lon": "105.8525357",
+"name": "Hồ Hoàn Kiếm",
+"namedetails": {
+"alt_name": "Hồ Gươm",
+"name": "Hồ Hoàn Kiếm",
+"name:en": "Hoàn Kiếm Lake",
+"name:ja": "ホアンキエム湖",
+"name:vi": "Hồ Hoàn Kiếm",
+"name:zh": "还剑湖",
+"old_name": "Hồ Lục Thủy"
+},
+"osm_id": 198437,
+"osm_type": "relation",
+"place_rank": 20,
+"type": "lake"
+}
+],
+"status": 200
+},
+"kinh thanh hue||8": {
+"body": [
+{
+"address": {
+"city": "Huế",
+"country": "Việt Nam",
+"country_code": "vn",
+"quarter": "Tổ dân phố Dương Xuân",
+"state": "Thành phố Huế",
+"suburb": "Phường Hương An"
+},
+"addresstype": "historic",
+"boundingbox": [
+"16.4617362",
+"16.4902078",
+"107.5579233",
+"107.5874629"
+],
+"category": "historic",
+"display_name": "Kinh thành Huế, Đường Hoa Lư 2, Tổ dân phố Dương Xuân, Phường Hương An, Huế, Thành phố Huế, 54000, Việt Nam",
+"importance": 0.3602803386784236,
+"lat": "16.4760713",
+"lon": "107.5726453",
+"name": "Kinh thành Huế",
+"namedetails": {
+"name": "Kinh thành Huế",
+"name:en": "Hue Citadel",
+"name:vi": "Kinh thành Huế"
+},
+"osm_id": 21657722,
+"osm_type": "relation",
+"place_rank": 30,
+"type": "castle"
+}
+],
+"status": 200
+},
+"kyoto fushimi inari||8": {
+"body": [
+{
+"address": {
+"city": "Kyōto",
+"country": "Nhật Bản",
+"country_code": "jp",
+"province": "Kyoto Prefecture",
+"suburb": "Fushimi Ward"
+},
+"addresstype": "railway",
+"boundingbox": [
+"34.9638922",
+"34.9738922",
+"135.7642574",
+"135.7742574"
+],
+"category": "railway",
+"display_name": "Fushimi-Inari, Inari Station Line, Fukakusa-Ichinotsubocho, Fushimi Ward, Kyōto, Kyoto Prefecture, 612-0007, Nhật Bản",
+"importance": 0.38037835405938786,
+"lat": "34.9688922",
+"lon": "135.7692574",
+"name": "Fushimi-Inari",
+"namedetails": {
+"name": "伏見稲荷",
+"name:en": "Fushimi-Inari",
+"name:ja": "伏見稲荷",
+"name:zh": "伏见稻荷"
+},
+"osm_id": 4918216766,
+"osm_type": "node",
+"place_rank": 30,
+"type": "station"
+},
+{
+"address": {
+"city": "Kyōto",
+"country": "Nhật Bản",
+"country_code": "jp",
+"province": "Kyoto Prefecture",
+"suburb": "Fushimi Ward"
+},
+"addresstype": "railway",
+"boundingbox": [
+"34.9618055",
+"34.9718055",
+"135.7656700",
+"135.7756700"
+],
+"category": "railway",
+"display_name": "Inari, Hommachi street, Fukakusa-Inarionmaecho, Fushimi Ward, Kyōto, Kyoto Prefecture, 612-0807, Nhật Bản",
+"importance": 0.40125193550449295,
+"lat": "34.9668055",
+"lon": "135.7706700",
+"name": "Inari",
+"namedetails": {
+"name": "稲荷",
+"name:en": "Inari",
+"name:ja": "稲荷"
+},
+"osm_id": 3644796532,
+"osm_type": "node",
+"place_rank": 30,
+"type": "station"
+},
+{
+"address": {
+"city": "Kyōto",
+"country": "Nhật Bản",
+"country_code": "jp",
+"province": "Kyoto Prefecture",
+"suburb": "Fushimi Ward"
+},
+"addresstype": "railway",
+"boundingbox": [
+"34.9688424",
+"34.9689424",
+"135.7691889",
+"135.7692889"
+],
+"category": "railway",
+"display_name": "Fushimi-Inari, Inari Station Line, Fukakusa-Ichinotsubocho, Fushimi Ward, Kyōto, Kyoto Prefecture, 612-0007, Nhật Bản",
+"importance": 7.531471732657385e-05,
+"lat": "34.9688924",
+"lon": "135.7692389",
+"name": "Fushimi-Inari",
+"namedetails": {
+"name": "伏見稲荷",
+"name:en": "Fushimi-Inari",
+"name:ja": "伏見稲荷",
+"name:zh": "伏见稻荷"
+},
+"osm_id": 4037712822,
+"osm_type": "node",
+"place_rank": 30,
+"type": "stop"
+},
+{
+"address": {
+"city": "Kyōto",
+"country": "Nhật Bản",
+"country_code": "jp",
+"province": "Kyoto Prefecture",
+"suburb": "Fushimi Ward"
+},
+"addresstype": "railway",
+"boundingbox": [
+"34.9667806",
+"34.9668806",
+"135.7705813",
+"135.7706813"
+],
+"category": "railway",
+"display_name": "Inari, Hommachi street, Fukakusa-Inarionmaecho, Fushimi Ward, Kyōto, Kyoto Prefecture, 612-0807, Nhật Bản",
+"importance": 7.531471732657385e-05,
+"lat": "34.9668306",
+"lon": "135.7706313",
+"name": "Inari",
+"namedetails": {
+"name": "稲荷",
+"name:en": "Inari",
+"name:ja": "稲荷"
+},
+"osm_id": 267316708,
+"osm_type": "node",
+"place_rank": 30,
+"type": "stop"
+},
+{
+"address": {
+"city": "Kyōto",
+"country": "Nhật Bản",
+"country_code": "jp",
+"province": "Kyoto Prefecture",
+"suburb": "Fushimi Ward"
+},
+"addresstype": "religious",
+"boundingbox": [
+"34.9636974",
+"34.9713882",
+"135.7709778",
+"135.7878962"
+],
+"category": "landuse",
+"display_name": "Fushimi Inari-taisha, Fushimi Ward, Kyōto, Kyoto Prefecture, 612-0882, Nhật Bản",
+"importance": 0.48756610772805115,
+"lat": "34.9675192",
+"lon": "135.7797101",
+"name": "Fushimi Inari-taisha",
+"namedetails": {
+"name": "伏見稲荷大社",
+"name:en": "Fushimi Inari-taisha",
+"name:ja": "伏見稲荷大社",
+"name:vi": "Fushimi Inari-taisha",
+"name:zh": "伏见稻荷大社"
+},
+"osm_id": 96291583,
+"osm_type": "way",
+"place_rank": 24,
+"type": "religious"
+}
+],
+"status": 200
+},
+"kyoto fushimi inri||8": {
+"body": [],
+"status": 200
+},
+"nha tho duc ba sai gon||8": {
+"body": [],
+"status": 200
+},
+"nha tho duc ba thanh pho ho chi minh||8": {
+"body": [
+{
+"address": {
+"city": "Thành phố Hồ Chí Minh",
+"country": "Việt Nam",
+"country_code": "vn",
+"suburb": "Phường Sài Gòn"
+},
+"addresstype": "highway",
+"boundingbox": [
+"10.7791874",
+"10.7792874",
+"106.6991014",
+"106.6992014"
+],
+"category": "highway",
+"display_name": "Nhà thờ Đức Bà, Công trường Công xã Paris, Khu phố 3, Phường Sài Gòn, Thành phố Hồ Chí Minh, 71016, Việt Nam",
+"importance": 6.703364614323671e-05,
+"lat": "10.7792374",
+"lon": "106.6991514",
+"name": "Nhà thờ Đức Bà",
+"namedetails": {
+"name": "Nhà thờ Đức Bà"
+},
+"osm_id": 11774744262,
+"osm_type": "node",
+"place_rank": 30,
+"type": "bus_stop"
+}
+],
+"status": 200
+},
+"nha tho lon ha noi||8": {
+"body": [],
+"status": 200
+},
+"notre dame paris||8": {
+"body": [
+{
+"address": {
+"city": "Paris",
+"city_district": "Paris",
+"country": "Pháp",
+"country_code": "fr",
+"region": "Chính quốc Pháp",
+"state": "Ile-de-France",
+"suburb": "4th Arrondissement"
+},
+"addresstype": "amenity",
+"boundingbox": [
+"48.8524230",
+"48.8534513",
+"2.3489587",
+"2.3507815"
+],
+"category": "amenity",
+"display_name": "Cathedral of Notre Dame, 6, Parvis Notre-Dame - Place Jean-Paul II, Quartier Les Îles, 4th Arrondissement, Paris, Ile-de-France, Chính quốc Pháp, 75004, Pháp",
+"importance": 0.6112868730397327,
+"lat": "48.8529371",
+"lon": "2.3500501",
+"name": "Cathedral of Notre Dame",
+"namedetails": {
+"alt_name": "Notre-Dame de Paris",
+"name": "Cathédrale Notre-Dame de Paris",
+"name:en": "Cathedral of Notre Dame",
+"name:ja": "ノートルダム寺院",
+"name:zh": "巴黎聖母院"
+},
+"osm_id": 201611261,
+"osm_type": "way",
+"place_rank": 30,
+"type": "place_of_worship"
+}
+],
+"status": 200
+},
+"pho co ha noi||8": {
+"body": [
+{
+"address": {
+"city": "Hà Nội",
+"country": "Việt Nam",
+"country_code": "vn",
+"suburb": "Phường Láng"
+},
+"addresstype": "amenity",
+"boundingbox": [
+"21.0228790",
+"21.0229790",
+"105.8008340",
+"105.8009340"
+],
+"category": "amenity",
+"display_name": "Phở Cồ, Phố Chùa Láng, Tổ dân phố 7, Phường Láng, Hà Nội, 11528, Việt Nam",
+"importance": 7.283054856179167e-05,
+"lat": "21.0229290",
+"lon": "105.8008840",
+"name": "Phở Cồ",
+"namedetails": {
+"name": "Phở Cồ"
+},
+"osm_id": 5485723847,
+"osm_type": "node",
+"place_rank": 30,
+"type": "restaurant"
+},
+{
+"address": {
+"city": "Hà Nội",
+"country": "Việt Nam",
+"country_code": "vn",
+"suburb": "Phường Nghĩa Đô"
+},
+"addresstype": "amenity",
+"boundingbox": [
+"21.0456414",
+"21.0457414",
+"105.7861859",
+"105.7862859"
+],
+"category": "amenity",
+"display_name": "Phở Cồ, 77, Phố Phạm Tuấn Tài, Phường Nghĩa Đô, Hà Nội, 11307, Việt Nam",
+"importance": 7.283054856179167e-05,
+"lat": "21.0456914",
+"lon": "105.7862359",
+"name": "Phở Cồ",
+"namedetails": {
+"name": "Phở Cồ"
+},
+"osm_id": 11563394778,
+"osm_type": "node",
+"place_rank": 30,
+"type": "restaurant"
+},
+{
+"address": {
+"city": "Hà Nội",
+"country": "Việt Nam",
+"country_code": "vn",
+"quarter": "Khu phố cổ",
+"suburb": "Phường Hoàn Kiếm"
+},
+"addresstype": "quarter",
+"boundingbox": [
+"21.0253243",
+"21.0453243",
+"105.8400395",
+"105.8600395"
+],
+"category": "place",
+"display_name": "Khu phố cổ, Tổ dân phố Hàng Buồm 1, Phường Hoàn Kiếm, Hà Nội, 11024, Việt Nam",
+"importance": 0.13340616388189516,
+"lat": "21.0353243",
+"lon": "105.8500395",
+"name": "Khu phố cổ",
+"namedetails": {
+"alt_name": "Kẻ Chợ;Đông Kinh",
+"name": "Khu phố cổ",
+"name:en": "Old Quarter",
+"name:ja": "旧市街",
+"name:vi": "Khu phố cổ"
+},
+"osm_id": 11090978626,
+"osm_type": "node",
+"place_rank": 20,
+"type": "quarter"
+}
+],
+"status": 200
+},
+"pho co hoi an||8": {
+"body": [
+{
+"address": {
+"city": "Hội An",
+"country": "Việt Nam",
+"country_code": "vn",
+"quarter": "Phố cổ Hội An",
+"suburb": "Phường Hội An"
+},
+"addresstype": "quarter",
+"boundingbox": [
+"15.8671291",
+"15.8871291",
+"108.3186631",
+"108.3386631"
+],
+"category": "place",
+"display_name": "Phố cổ Hội An, Phường Hội An, Hội An, Thành phố Đà Nẵng, 51319, Việt Nam",
+"importance": 0.13338267719539176,
+"lat": "15.8771291",
+"lon": "108.3286631",
+"name": "Phố cổ Hội An",
+"namedetails": {
+"name": "Phố cổ Hội An",
+"name:en": "Hoi An Old Town",
+"name:vi": "Phố cổ Hội An",
+"name:zh": "会安古城/會安古城"
+},
+"osm_id": 4601279489,
+"osm_type": "node",
+"place_rank": 20,
+"type": "quarter"
+},
+{
+"address": {
+"city": "Hội An",
+"country": "Việt Nam",
+"country_code": "vn",
+"suburb": "Phường Hội An"
+},
+"addresstype": "protected_area",
+"boundingbox": [
+"15.8758745",
+"15.8797911",
+"108.3231568",
+"108.3345874"
+],
+"category": "boundary",
+"display_name": "Phố cổ Hội An, Phường Hội An, Hội An, Thành phố Đà Nẵng, 51319, Việt Nam",
+"importance": 0.0667160105287251,
+"lat": "15.8778043",
+"lon": "108.3289304",
+"name": "Phố cổ Hội An",
+"namedetails": {
+"name": "Hoi An Old Town",
+"name:en": "Hoi An Old Town",
+"name:ja": "ホイアン旧市街",
+"name:vi": "Phố cổ Hội An",
+"name:zh": "会安古镇",
+"old_name": "Faifo;Fai-Fo;Faifoo"
+},
+"osm_id": 7062070,
+"osm_type": "relation",
+"place_rank": 25,
+"type": "protected_area"
+},
+{
+"address": {
+"city": "Hội An",
+"country": "Việt Nam",
+"country_code": "vn",
+"suburb": "Phường Hội An"
+},
+"addresstype": "tourism",
+"boundingbox": [
+"15.8783639",
+"15.8784639",
+"108.3233641",
+"108.3234641"
+],
+"category": "tourism",
+"display_name": "Phố cổ Hội An, Nguyễn Thị Minh Khai, Phường Hội An, Hội An, Thành phố Đà Nẵng, 51319, Việt Nam, Phố cổ Hội An",
+"importance": 4.934386205839654e-05,
+"lat": "15.8784139",
+"lon": "108.3234141",
+"name": "Phố cổ Hội An",
+"namedetails": {
+"name": "Phố cổ Hội An",
+"name:en": "Hoi An",
+"name:vi": "Phố cổ Hội An"
+},
+"osm_id": 6593962485,
+"osm_type": "node",
+"place_rank": 30,
+"type": "artwork"
+}
+],
+"status": 200
+},
+"sa pa||8": {
+"body": [
+{
+"address": {
+"country": "Việt Nam",
+"country_code": "vn",
+"county": "Xã Tả Van",
+"state": "Tỉnh Lào Cai"
+},
+"addresstype": "historic",
+"boundingbox": [
+"22.1374235",
+"22.4933446",
+"103.7286454",
+"104.0835929"
+],
+"category": "boundary",
+"display_name": "Thị xã Sa Pa, Xã Tả Van, Tỉnh Lào Cai, Việt Nam",
+"importance": 0.41240105293225454,
+"lat": "22.3153883",
+"lon": "103.8399788",
+"name": "Thị xã Sa Pa",
+"namedetails": {
+"name": "Thị xã Sa Pa",
+"name:en": "Sa Pa",
+"name:vi": "Thị xã Sa Pa"
+},
+"osm_id": 7097141,
+"osm_type": "relation",
+"place_rank": 25,
+"type": "historic"
+},
+{
+"address": {
+"city": "Phường Sa Pa",
+"country": "Việt Nam",
+"country_code": "vn",
+"state": "Tỉnh Lào Cai"
+},
+"addresstype": "city",
+"boundingbox": [
+"22.3073182",
+"22.3799342",
+"103.7664604",
+"103.8979626"
+],
+"category": "boundary",
+"display_name": "Phường Sa Pa, Tỉnh Lào Cai, 31706, Việt Nam",
+"importance": 0.24632300460320036,
+"lat": "22.3333676",
+"lon": "103.8426607",
+"name": "Phường Sa Pa",
+"namedetails": {
+"name": "Phường Sa Pa",
+"name:en": "Sa Pa Ward",
+"name:vi": "Phường Sa Pa"
+},
+"osm_id": 19428217,
+"osm_type": "relation",
+"place_rank": 12,
+"type": "administrative"
+}
+],
+"status": 200
+},
+"sagrada familia barcelona||8": {
+"body": [
+{
+"address": {
+"city": "Barcelona",
+"country": "Tây Ban Nha",
+"country_code": "es",
+"county": "Barcelonès",
+"province": "Barcelona",
+"quarter": "la Sagrada Família",
+"state": "Catalonia",
+"suburb": "l'Eixample"
+},
+"addresstype": "amenity",
+"boundingbox": [
+"41.4030422",
+"41.4039672",
+"2.1735675",
+"2.1749928"
+],
+"category": "amenity",
+"display_name": "Basilica of the Holy Family, Carrer de la Marina, la Sagrada Família, l'Eixample, Barcelona, Barcelonès, Barcelona, Catalonia, 08013, Tây Ban Nha",
+"importance": 0.5397707924352323,
+"lat": "41.4035046",
+"lon": "2.1744283",
+"name": "Basilica of the Holy Family",
+"namedetails": {
+"int_name": "Sagrada Família",
+"name": "Basílica de la Sagrada Família",
+"name:en": "Basilica of the Holy Family",
+"name:ja": "サグラダ・ファミリア",
+"name:zh": "圣家族大教堂",
+"official_name": "Temple Expiatori de la Sagrada Família"
+},
+"osm_id": 9194723,
+"osm_type": "relation",
+"place_rank": 30,
+"type": "place_of_worship"
+},
+{
+"address": {
+"city": "Barcelona",
+"country": "Tây Ban Nha",
+"country_code": "es",
+"county": "Barcelonès",
+"province": "Barcelona",
+"quarter": "la Sagrada Família",
+"state": "Catalonia",
+"suburb": "l'Eixample"
+},
+"addresstype": "emergency",
+"boundingbox": [
+"41.4039301",
+"41.4040301",
+"2.1750636",
+"2.1751636"
+],
+"category": "emergency",
+"display_name": "Sagrada Família, Carrer de la Marina, la Sagrada Família, l'Eixample, Barcelona, Barcelonès, Barcelona, Catalonia, 08013, Tây Ban Nha",
+"importance": 0.427519450901518,
+"lat": "41.4039801",
+"lon": "2.1751136",
+"name": "Sagrada Família",
+"namedetails": {
+"name": "Sagrada Família",
+"name:en": "Sagrada Família",
+"name:ja": "サグラダ・ファミリア",
+"name:zh": "圣家族大教堂"
+},
+"osm_id": 5308901391,
+"osm_type": "node",
+"place_rank": 30,
+"type": "defibrillator"
+},
+{
+"address": {
+"city": "Barcelona",
+"country": "Tây Ban Nha",
+"country_code": "es",
+"county": "Barcelonès",
+"province": "Barcelona",
+"quarter": "la Sagrada Família",
+"state": "Catalonia",
+"suburb": "l'Eixample"
+},
+"addresstype": "railway",
+"boundingbox": [
+"41.4040012",
+"41.4041012",
+"2.1738098",
+"2.1739098"
+],
+"category": "railway",
+"display_name": "Sagrada Família, Carrer de Provença, la Sagrada Família, l'Eixample, Barcelona, Barcelonès, Barcelona, Catalonia, 08013, Tây Ban Nha",
+"importance": 0.427519450901518,
+"lat": "41.4040512",
+"lon": "2.1738598",
+"name": "Sagrada Família",
+"namedetails": {
+"name": "Sagrada Família",
+"name:en": "Sagrada Família",
+"name:ja": "サグラダ・ファミリア",
+"name:zh": "圣家族大教堂"
+},
+"osm_id": 3398928342,
+"osm_type": "node",
+"place_rank": 30,
+"type": "stop"
+},
+{
+"address": {
+"city": "Barcelona",
+"country": "Tây Ban Nha",
+"country_code": "es",
+"county": "Barcelonès",
+"province": "Barcelona",
+"quarter": "la Sagrada Família",
+"state": "Catalonia",
+"suburb": "l'Eixample"
+},
+"addresstype": "railway",
+"boundingbox": [
+"41.4039394",
+"41.4040394",
+"2.1750743",
+"2.1751743"
+],
+"category": "railway",
+"display_name": "Sagrada Família, Carrer de la Marina, la Sagrada Família, l'Eixample, Barcelona, Barcelonès, Barcelona, Catalonia, 08013, Tây Ban Nha",
+"importance": 0.427519450901518,
+"lat": "41.4039894",
+"lon": "2.1751243",
+"name": "Sagrada Família",
+"namedetails": {
+"name": "Sagrada Família",
+"name:en": "Sagrada Família",
+"name:ja": "サグラダ・ファミリア",
+"name:zh": "圣家族大教堂"
+},
+"osm_id": 3397396652,
+"osm_type": "node",
+"place_rank": 30,
+"type": "stop"
+},
+{
+"address": {
+"city": "Barcelona",
+"country": "Tây Ban Nha",
+"country_code": "es",
+"county": "Barcelonès",
+"province": "Barcelona",
+"quarter": "la Sagrada Família",
+"state": "Catalonia",
+"suburb": "l'Eixample"
+},
+"addresstype": "railway",
+"boundingbox": [
+"41.3990337",
+"41.4090337",
+"2.1688819",
+"2.1788819"
+],
+"category": "railway",
+"display_name": "Sagrada Família, Carrer de Provença, la Sagrada Família, l'Eixample, Barcelona, Barcelonès, Barcelona, Catalonia, 08013, Tây Ban Nha",
+"importance": 0.427519450901518,
+"lat": "41.4040337",
+"lon": "2.1738819",
+"name": "Sagrada Família",
+"namedetails": {
+"name": "Sagrada Família",
+"name:en": "Sagrada Família",
+"name:ja": "サグラダ・ファミリア",
+"name:zh": "圣家族大教堂"
+},
+"osm_id": 5308859849,
+"osm_type": "node",
+"place_rank": 30,
+"type": "station"
+},
+{
+"address": {
+"city": "Barcelona",
+"country": "Tây Ban Nha",
+"country_code": "es",
+"county": "Barcelonès",
+"province": "Barcelona",
+"quarter": "la Sagrada Família",
+"state": "Catalonia",
+"suburb": "l'Eixample"
+},
+"addresstype": "emergency",
+"boundingbox": [
+"41.4039742",
+"41.4040742",
+"2.1738418",
+"2.1739418"
+],
+"category": "emergency",
+"display_name": "Sagrada Família, Carrer de Provença, la Sagrada Família, l'Eixample, Barcelona, Barcelonès, Barcelona, Catalonia, 08013, Tây Ban Nha",
+"importance": 0.427519450901518,
+"lat": "41.4040242",
+"lon": "2.1738918",
+"name": "Sagrada Família",
+"namedetails": {
+"name": "Sagrada Família",
+"name:en": "Sagrada Família",
+"name:ja": "サグラダ・ファミリア",
+"name:zh": "圣家族大教堂"
+},
+"osm_id": 462295964,
+"osm_type": "node",
+"place_rank": 30,
+"type": "defibrillator"
+},
+{
+"address": {
+"city": "Sabadell",
+"country": "Tây Ban Nha",
+"country_code": "es",
+"county": "Vallès Occidental",
+"province": "Barcelona",
+"quarter": "la Creu de Barberà",
+"state": "Catalonia"
+},
+"addresstype": "amenity",
+"boundingbox": [
+"41.5312066",
+"41.5314352",
+"2.1202071",
+"2.1204475"
+],
+"category": "amenity",
+"display_name": "Sagrada Familia, Illa Sacra, les Termes, la Creu de Barberà, Sabadell, Vallès Occidental, Barcelona, Catalonia, 08203, Tây Ban Nha",
+"importance": 0.18157831638402872,
+"lat": "41.5313539",
+"lon": "2.1203108",
+"name": "Sagrada Familia",
+"namedetails": {
+"name": "Sagrada Familia"
+},
+"osm_id": 693532629,
+"osm_type": "way",
+"place_rank": 30,
+"type": "place_of_worship"
+},
+{
+"address": {
+"city": "Navàs",
+"country": "Tây Ban Nha",
+"country_code": "es",
+"county": "Bages",
+"province": "Barcelona",
+"state": "Catalonia",
+"village": "Navàs"
+},
+"addresstype": "amenity",
+"boundingbox": [
+"41.8989809",
+"41.8992896",
+"1.8802357",
+"1.8806475"
+],
+"category": "amenity",
+"display_name": "Sagrada Família, Carrer del Sol, Navàs, Bages, Barcelona, Catalonia, 08670, Tây Ban Nha",
+"importance": 0.11734328469919902,
+"lat": "41.8991336",
+"lon": "1.8804409",
+"name": "Sagrada Família",
+"namedetails": {
+"name": "Sagrada Família"
+},
+"osm_id": 191040644,
+"osm_type": "way",
+"place_rank": 30,
+"type": "place_of_worship"
+}
+],
+"status": 200
+},
+"sagrada familia barcelon||8": {
+"body": [],
+"status": 200
+},
+"sapa||8": {
+"body": [
+{
+"address": {
+"city": "Çorum",
+"country": "Thổ Nhĩ Kỳ",
+"country_code": "tr",
+"province": "Çorum",
+"region": "Black Sea Region",
+"village": "Sapa"
+},
+"addresstype": "village",
+"boundingbox": [
+"40.3691015",
+"40.4091015",
+"34.7043017",
+"34.7443017"
+],
+"category": "place",
+"display_name": "Sapa, Çorum, Black Sea Region, Thổ Nhĩ Kỳ",
+"importance": 0.41980577698315585,
+"lat": "40.3891015",
+"lon": "34.7243017",
+"name": "Sapa",
+"namedetails": {
+"name": "Sapa"
+},
+"osm_id": 1163238310,
+"osm_type": "node",
+"place_rank": 19,
+"type": "village"
+},
+{
+"address": {
+"city": "Praha",
+"city_district": "obvod Praha 4",
+"country": "Cộng hòa Séc",
+"country_code": "cz",
+"suburb": "Písnice"
+},
+"addresstype": "retail",
+"boundingbox": [
+"50.0011806",
+"50.0054070",
+"14.4666002",
+"14.4785701"
+],
+"category": "landuse",
+"display_name": "SAPA TRADE CENTER, 319/126, Písnice, Praha-Libuš, obvod Praha 4, Praha, 142 00, Cộng hòa Séc",
+"importance": 0.2328416436185146,
+"lat": "50.0032014",
+"lon": "14.4728603",
+"name": "SAPA TRADE CENTER",
+"namedetails": {
+"int_name": "SAPA",
+"name": "SAPA TRADE CENTER"
+},
+"osm_id": 22822822,
+"osm_type": "way",
+"place_rank": 24,
+"type": "retail"
+},
+{
+"address": {
+"country": "Indonesia",
+"country_code": "id",
+"county": "Minahasa Selatan",
+"state": "North Sulawesi",
+"village": "Sapa"
+},
+"addresstype": "village",
+"boundingbox": [
+"1.1623000",
+"1.2023000",
+"124.3795000",
+"124.4195000"
+],
+"category": "place",
+"display_name": "Sapa, Minahasa Selatan, North Sulawesi, Indonesia",
+"importance": 0.20813244289121335,
+"lat": "1.1823000",
+"lon": "124.3995000",
+"name": "Sapa",
+"namedetails": {
+"name": "Sapa"
+},
+"osm_id": 1308657694,
+"osm_type": "node",
+"place_rank": 19,
+"type": "village"
+},
+{
+"address": {
+"country": "Philippines",
+"country_code": "ph",
+"region": "Central Luzon",
+"state": "Pampanga",
+"town": "Santo Tomas",
+"village": "Sapa"
+},
+"addresstype": "village",
+"boundingbox": [
+"14.9907215",
+"15.0123153",
+"120.6981268",
+"120.7179095"
+],
+"category": "boundary",
+"display_name": "Sapa, Santo Tomas, Pampanga, Central Luzon, 2020, Philippines",
+"importance": 0.14671257419699393,
+"lat": "15.0045180",
+"lon": "120.7075421",
+"name": "Sapa",
+"namedetails": {
+"alt_name": "Santo Niño",
+"name": "Sapa"
+},
+"osm_id": 21027526,
+"osm_type": "relation",
+"place_rank": 20,
+"type": "administrative"
+},
+{
+"address": {
+"country": "Philippines",
+"country_code": "ph",
+"region": "Bangsamoro",
+"state": "Lanao del Sur",
+"town": "Bayang",
+"village": "Sapa"
+},
+"addresstype": "village",
+"boundingbox": [
+"7.7644458",
+"7.8044458",
+"124.1874239",
+"124.2274239"
+],
+"category": "place",
+"display_name": "Sapa, Bayang, Lanao del Sur, Bangsamoro, Philippines",
+"importance": 0.14671112611581594,
+"lat": "7.7844458",
+"lon": "124.2074239",
+"name": "Sapa",
+"namedetails": {
+"name": "Sapa",
+"official_name": "Barangay Sapa"
+},
+"osm_id": 14184032058,
+"osm_type": "node",
+"place_rank": 19,
+"type": "village"
+},
+{
+"address": {
+"country": "Philippines",
+"country_code": "ph",
+"region": "Calabarzon",
+"state": "Cavite",
+"town": "Naic",
+"village": "Sapa"
+},
+"addresstype": "village",
+"boundingbox": [
+"14.3004589",
+"14.3404589",
+"120.7370615",
+"120.7770615"
+],
+"category": "place",
+"display_name": "Sapa, Naic, Cavite, Calabarzon, 4110, Philippines",
+"importance": 0.14671079499504078,
+"lat": "14.3204589",
+"lon": "120.7570615",
+"name": "Sapa",
+"namedetails": {
+"name": "Sapa"
+},
+"osm_id": 925999074,
+"osm_type": "node",
+"place_rank": 19,
+"type": "village"
+},
+{
+"address": {
+"country": "Philippines",
+"country_code": "ph",
+"region": "Bangsamoro",
+"state": "Tawi-Tawi",
+"town": "Mapun",
+"village": "Sapa"
+},
+"addresstype": "village",
+"boundingbox": [
+"7.0014201",
+"7.0414201",
+"118.4652313",
+"118.5052313"
+],
+"category": "place",
+"display_name": "Sapa, Mapun, Tawi-Tawi, Bangsamoro, 7508, Philippines",
+"importance": 0.14670922941939418,
+"lat": "7.0214201",
+"lon": "118.4852313",
+"name": "Sapa",
+"namedetails": {
+"name": "Sapa"
+},
+"osm_id": 4893076287,
+"osm_type": "node",
+"place_rank": 19,
+"type": "village"
+},
+{
+"address": {
+"country": "Philippines",
+"country_code": "ph",
+"region": "Caraga",
+"state": "Surigao del Norte",
+"town": "Claver",
+"village": "Sapa"
+},
+"addresstype": "village",
+"boundingbox": [
+"9.5115703",
+"9.5515703",
+"125.7077119",
+"125.7477119"
+],
+"category": "place",
+"display_name": "Sapa, Claver, Surigao del Norte, Caraga, Philippines",
+"importance": 0.14670666742961772,
+"lat": "9.5315703",
+"lon": "125.7277119",
+"name": "Sapa",
+"namedetails": {
+"name": "Sapa"
+},
+"osm_id": 3195199916,
+"osm_type": "node",
+"place_rank": 19,
+"type": "village"
+}
+],
+"status": 200
+},
+"shibuya crosing tokyo||8": {
+"body": [],
+"status": 200
+},
+"shibuya crossing tokyo||8": {
+"body": [
+{
+"address": {
+"city": "Shibuya",
+"country": "Nhật Bản",
+"country_code": "jp",
+"quarter": "Dōgenzaka"
+},
+"addresstype": "junction",
+"boundingbox": [
+"35.6592794",
+"35.6597637",
+"139.7001680",
+"139.7008266"
+],
+"category": "junction",
+"display_name": "Shibuya Scramble Crossing, Jingu-dori Street, Dōgenzaka 2, Dōgenzaka, Shibuya, Tokyo, 150-0043, Nhật Bản",
+"importance": 0.3874552331902155,
+"lat": "35.6594951",
+"lon": "139.7004982",
+"name": "Shibuya Scramble Crossing",
+"namedetails": {
+"alt_name": "渋谷スクランブル交差点",
+"name": "渋谷駅前交差点",
+"name:en": "Shibuya Scramble Crossing",
+"name:ja": "渋谷駅前交差点",
+"name:zh": "澀谷路口"
+},
+"osm_id": 1335178864,
+"osm_type": "way",
+"place_rank": 30,
+"type": "yes"
+},
+{
+"address": {
+"city": "Shibuya",
+"country": "Nhật Bản",
+"country_code": "jp",
+"quarter": "Dōgenzaka"
+},
+"addresstype": "junction",
+"boundingbox": [
+"35.6594321",
+"35.6595321",
+"139.7005223",
+"139.7006223"
+],
+"category": "junction",
+"display_name": "Shibuya Scramble Crossing, Shibuya Center-gai Street, Dōgenzaka 2, Dōgenzaka, Shibuya, Tokyo, 150-0043, Nhật Bản",
+"importance": 0.3874552331902155,
+"lat": "35.6594821",
+"lon": "139.7005723",
+"name": "Shibuya Scramble Crossing",
+"namedetails": {
+"alt_name": "渋谷スクランブル交差点",
+"name": "渋谷駅前",
+"name:en": "Shibuya Scramble Crossing",
+"name:ja": "渋谷駅前",
+"name:zh": "澀谷站前"
+},
+"osm_id": 291758776,
+"osm_type": "node",
+"place_rank": 30,
+"type": "yes"
+}
+],
+"status": 200
+},
+"st. joseph's cathedral, hanoi||8": {
+"body": [
+{
+"address": {
+"city": "Hà Nội",
+"country": "Việt Nam",
+"country_code": "vn",
+"suburb": "Phường Hoàn Kiếm"
+},
+"addresstype": "amenity",
+"boundingbox": [
+"21.0284529",
+"21.0288659",
+"105.8485461",
+"105.8491562"
+],
+"category": "amenity",
+"display_name": "Nhà thờ Lớn, 40, Ngõ Huyện, Tổ dân phố Hàng Trống 2, Phường Hoàn Kiếm, Hà Nội, 11024, Việt Nam",
+"importance": 0.4227544019255127,
+"lat": "21.0286483",
+"lon": "105.8488566",
+"name": "Nhà thờ Lớn",
+"namedetails": {
+"name": "Nhà thờ Lớn",
+"name:en": "Saint Joseph Cathedral",
+"name:vi": "Nhà thờ Lớn",
+"name:zh": "河内大教堂",
+"official_name": "Nhà thờ chính tòa Thánh Giuse"
+},
+"osm_id": 28912942,
+"osm_type": "way",
+"place_rank": 30,
+"type": "place_of_worship"
+}
+],
+"status": 200
+},
+"tay ho hang chau||8": {
+"body": [
+{
+"address": {
+"city": "Tây Hồ",
+"country": "Trung Quốc",
+"country_code": "cn",
+"state": "Chiết Giang"
+},
+"addresstype": "city",
+"boundingbox": [
+"30.0777045",
+"30.3576070",
+"119.9931817",
+"120.1767994"
+],
+"category": "boundary",
+"display_name": "Tây Hồ, Hàng Châu, Chiết Giang, Trung Quốc",
+"importance": 0.46361956731429915,
+"lat": "30.2616958",
+"lon": "120.1256628",
+"name": "Tây Hồ",
+"namedetails": {
+"alt_name": "Xihu;西湖",
+"name": "西湖区",
+"name:en": "Xihu District",
+"name:ja": "西湖区",
+"name:vi": "Tây Hồ",
+"name:zh": "西湖区"
+},
+"osm_id": 4591410,
+"osm_type": "relation",
+"place_rank": 12,
+"type": "administrative"
+}
+],
+"status": 200
+},
+"tây hồ||8": {
+"body": [
+{
+"address": {
+"city": "Tây Hồ",
+"country": "Trung Quốc",
+"country_code": "cn",
+"state": "Chiết Giang"
+},
+"addresstype": "city",
+"boundingbox": [
+"30.0777045",
+"30.3576070",
+"119.9931817",
+"120.1767994"
+],
+"category": "boundary",
+"display_name": "Tây Hồ, Hàng Châu, Chiết Giang, Trung Quốc",
+"importance": 0.46361956731429915,
+"lat": "30.2616958",
+"lon": "120.1256628",
+"name": "Tây Hồ",
+"namedetails": {
+"alt_name": "Xihu;西湖",
+"name": "西湖区",
+"name:en": "Xihu District",
+"name:ja": "西湖区",
+"name:vi": "Tây Hồ",
+"name:zh": "西湖区"
+},
+"osm_id": 4591410,
+"osm_type": "relation",
+"place_rank": 12,
+"type": "administrative"
+},
+{
+"address": {
+"city": "Tây Hồ",
+"country": "Trung Quốc",
+"country_code": "cn",
+"region": "Nam Xương",
+"state": "Giang Tây"
+},
+"addresstype": "city",
+"boundingbox": [
+"28.6051520",
+"28.6791978",
+"115.8239660",
+"115.9149006"
+],
+"category": "boundary",
+"display_name": "Tây Hồ, Nam Xương, Giang Tây, Trung Quốc",
+"importance": 0.4148860867684864,
+"lat": "28.6592167",
+"lon": "115.8719978",
+"name": "Tây Hồ",
+"namedetails": {
+"alt_name": "西湖",
+"name": "西湖区",
+"name:en": "Xihu District",
+"name:ja": "西湖区",
+"name:vi": "Tây Hồ",
+"name:zh": "西湖区",
+"official_name": "西湖区"
+},
+"osm_id": 3170011,
+"osm_type": "relation",
+"place_rank": 12,
+"type": "administrative"
+},
+{
+"address": {
+"country": "Đài Loan",
+"country_code": "tw",
+"county": "Miêu Lật",
+"town": "Tây Hồ"
+},
+"addresstype": "town",
+"boundingbox": [
+"24.4872200",
+"24.5814820",
+"120.7244900",
+"120.7921700"
+],
+"category": "boundary",
+"display_name": "Tây Hồ, Miêu Lật, Đài Loan",
+"importance": 0.40647197265303264,
+"lat": "24.5568122",
+"lon": "120.7570834",
+"name": "Tây Hồ",
+"namedetails": {
+"name": "西湖鄉",
+"name:en": "Xihu",
+"name:ja": "西湖郷",
+"name:vi": "Tây Hồ",
+"name:zh": "西湖鄉"
+},
+"osm_id": 3333267,
+"osm_type": "relation",
+"place_rank": 16,
+"type": "administrative"
+},
+{
+"address": {
+"city": "Hà Nội",
+"country": "Việt Nam",
+"country_code": "vn",
+"suburb": "Phường Tây Hồ"
+},
+"addresstype": "suburb",
+"boundingbox": [
+"21.0395240",
+"21.0846499",
+"105.8044213",
+"105.8401665"
+],
+"category": "boundary",
+"display_name": "Phường Tây Hồ, Hà Nội, 11214, Việt Nam",
+"importance": 0.24007283054856182,
+"lat": "21.0627805",
+"lon": "105.8184637",
+"name": "Phường Tây Hồ",
+"namedetails": {
+"name": "Phường Tây Hồ",
+"name:en": "Tay Ho Ward",
+"name:vi": "Phường Tây Hồ"
+},
+"osm_id": 19332321,
+"osm_type": "relation",
+"place_rank": 12,
+"type": "administrative"
+}
+],
+"status": 200
+},
+"van mieu quoc tu giam||8": {
+"body": [
+{
+"address": {
+"city": "Hà Nội",
+"country": "Việt Nam",
+"country_code": "vn",
+"suburb": "Phường Văn Miếu - Quốc Tử Giám"
+},
+"addresstype": "religious",
+"boundingbox": [
+"21.0273173",
+"21.0302821",
+"105.8351368",
+"105.8368658"
+],
+"category": "landuse",
+"display_name": "Văn Miếu - Quốc Tử Giám, Phường Văn Miếu - Quốc Tử Giám, Hà Nội, 11508, Việt Nam",
+"importance": 0.4396350872746759,
+"lat": "21.0287903",
+"lon": "105.8359533",
+"name": "Văn Miếu - Quốc Tử Giám",
+"namedetails": {
+"alt_name": "Temple of Confucius",
+"name": "Văn Miếu - Quốc Tử Giám",
+"name:en": "Temple of Literature",
+"name:vi": "Văn Miếu - Quốc Tử Giám",
+"name:zh": "文廟"
+},
+"osm_id": 1582902103,
+"osm_type": "way",
+"place_rank": 24,
+"type": "religious"
+},
+{
+"address": {
+"city": "Hà Nội",
+"country": "Việt Nam",
+"country_code": "vn",
+"suburb": "Phường Văn Miếu - Quốc Tử Giám"
+},
+"addresstype": "suburb",
+"boundingbox": [
+"21.0077057",
+"21.0304393",
+"105.8296874",
+"105.8415692"
+],
+"category": "boundary",
+"display_name": "Phường Văn Miếu - Quốc Tử Giám, Hà Nội, 11508, Việt Nam",
+"importance": 0.35585735640848576,
+"lat": "21.0191312",
+"lon": "105.8361676",
+"name": "Phường Văn Miếu - Quốc Tử Giám",
+"namedetails": {
+"name": "Phường Văn Miếu - Quốc Tử Giám",
+"name:en": "Van Mieu - Quoc Tu Giam Ward",
+"name:ja": "ヴァンミエウ=クォットゥーザム坊",
+"name:vi": "Phường Văn Miếu - Quốc Tử Giám"
+},
+"osm_id": 19331655,
+"osm_type": "relation",
+"place_rank": 12,
+"type": "administrative"
+}
+],
+"status": 200
+},
+"wat arun bangkok||8": {
+"body": [
+{
+"address": {
+"city": "Băng Cốc",
+"country": "Thái Lan",
+"country_code": "th",
+"quarter": "Wat Arun Subdistrict",
+"suburb": "Bangkok Yai District"
+},
+"addresstype": "amenity",
+"boundingbox": [
+"13.7427599",
+"13.7448870",
+"100.4870701",
+"100.4899069"
+],
+"category": "amenity",
+"display_name": "Chùa Bình Minh - Bangkok, 158, Wang Doem Road, Wat Arun Subdistrict, Bangkok Yai District, Băng Cốc, 10600, Thái Lan",
+"importance": 0.4162648857824267,
+"lat": "13.7438976",
+"lon": "100.4885137",
+"name": "Chùa Bình Minh - Bangkok",
+"namedetails": {
+"name": "วัดอรุณ",
+"name:en": "Wat Arun",
+"name:ja": "ワット･アルン",
+"name:vi": "Chùa Bình Minh - Bangkok",
+"name:zh": "鄭王廟",
+"official_name": "วัดอรุณราชวรารามราชวรมหาวิหาร"
+},
+"osm_id": 23481741,
+"osm_type": "way",
+"place_rank": 30,
+"type": "place_of_worship"
+},
+{
+"address": {
+"city": "Băng Cốc",
+"country": "Thái Lan",
+"country_code": "th",
+"quarter": "Wat Arun Subdistrict",
+"suburb": "Bangkok Yai District"
+},
+"addresstype": "quarter",
+"boundingbox": [
+"13.7360611",
+"13.7480852",
+"100.4802805",
+"100.4920261"
+],
+"category": "boundary",
+"display_name": "Wat Arun Subdistrict, Bangkok Yai District, Băng Cốc, 10600, Thái Lan",
+"importance": 0.18674329213397417,
+"lat": "13.7437072",
+"lon": "100.4889040",
+"name": "Wat Arun Subdistrict",
+"namedetails": {
+"name": "แขวงวัดอรุณ",
+"name:en": "Wat Arun Subdistrict",
+"official_name": "แขวงวัดอรุณ"
+},
+"osm_id": 11355119,
+"osm_type": "relation",
+"place_rank": 16,
+"type": "administrative"
+}
+],
+"status": 200
+},
+"west lake hangzhou||8": {
+"body": [
+{
+"address": {
+"city": "Tây Hồ",
+"country": "Trung Quốc",
+"country_code": "cn",
+"state": "Chiết Giang"
+},
+"addresstype": "lake",
+"boundingbox": [
+"30.2292786",
+"30.2626789",
+"120.1189926",
+"120.1579072"
+],
+"category": "water",
+"display_name": "West Lake, Tây Hồ, Hàng Châu, Chiết Giang, Trung Quốc",
+"importance": 0.5339483818136931,
+"lat": "30.2459837",
+"lon": "120.1431317",
+"name": "West Lake",
+"namedetails": {
+"alt_name": "West Lake",
+"name": "西湖",
+"name:en": "West Lake",
+"name:zh": "西湖"
+},
+"osm_id": 2308774,
+"osm_type": "relation",
+"place_rank": 20,
+"type": "lake"
+}
+],
+"status": 200
+},
+"đà lạt||8": {
+"body": [
+{
+"address": {
+"country": "Việt Nam",
+"country_code": "vn",
+"county": "Phường Xuân Trường - Đà Lạt",
+"state": "Tỉnh Lâm Đồng"
+},
+"addresstype": "historic",
+"boundingbox": [
+"11.8079789",
+"12.0085517",
+"108.3152058",
+"108.5946125"
+],
+"category": "boundary",
+"display_name": "Thành phố Đà Lạt, Phường Xuân Trường - Đà Lạt, Tỉnh Lâm Đồng, Việt Nam",
+"importance": 0.5165129058143839,
+"lat": "11.9082632",
+"lon": "108.4572089",
+"name": "Thành phố Đà Lạt",
+"namedetails": {
+"name": "Thành phố Đà Lạt",
+"name:en": "Đà Lạt",
+"name:vi": "Thành phố Đà Lạt",
+"name:zh": "大叻市"
+},
+"osm_id": 19394120,
+"osm_type": "relation",
+"place_rank": 25,
+"type": "historic"
+},
+{
+"address": {
+"city": "Đà Lạt",
+"country": "Việt Nam",
+"country_code": "vn",
+"state": "Tỉnh Lâm Đồng"
+},
+"addresstype": "city",
+"boundingbox": [
+"11.7802416",
+"12.1002416",
+"108.2775758",
+"108.5975758"
+],
+"category": "place",
+"display_name": "Đà Lạt, Tỉnh Lâm Đồng, 02633, Việt Nam",
+"importance": 0.5165129058143839,
+"lat": "11.9402416",
+"lon": "108.4375758",
+"name": "Đà Lạt",
+"namedetails": {
+"name": "Đà Lạt",
+"name:en": "Da Lat",
+"name:ja": "ダラット",
+"name:vi": "Đà Lạt",
+"name:zh": "大叻市"
+},
+"osm_id": 369486906,
+"osm_type": "node",
+"place_rank": 16,
+"type": "city"
+}
+],
+"status": 200
+}
+}

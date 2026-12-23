@@ -494,6 +494,11 @@ def lot_detail(N, lot, grid, rg):
     fr_mode = rng.choices([0, 1, 2, 3], [20, 40, 25, 15])[0]
     bal_d = rng.uniform(0.6, 1.0); cage_d = rng.uniform(0.38, 0.55); cant_d = rng.uniform(0.5, 1.0)
     do_awn_done = False
+    pc = lot.get("poi", 0) if typ in (BG.T_TUBE, BG.T_TT) else 0     # POI class (poi_facade.py): eatery always gets an awning; office/hotel/civic none
+    if pc == 3:
+        do_awn = True
+    elif pc in (4, 5, 6):
+        do_awn = False
     # every exposed wall gets real window units (fronts and sparse side walls)
     for e in lot["edges"]:
         if e["segs"] and e["L"] >= 1.5 and typ in WL.GH and e["kind"] == BG.K_FRONT:

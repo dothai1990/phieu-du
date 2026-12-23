@@ -10,7 +10,8 @@ const Q = new URLSearchParams(location.search);
 const qnum = (k, d) => (Q.has(k) && Number.isFinite(parseFloat(Q.get(k))) ? parseFloat(Q.get(k)) : d);
 const U = {
   uBQ: { value: 0 },                          // 0 low, 1 high, 2 max (stage quality; richer detail only when affordable)
-  uSoft: { value: qnum('soft', 1) },            // far soft corners + parapet grime (soft=0 off, for A/B)
+  uSoft: { value: qnum('soft', 1) },
+  uPoiDbg: { value: qnum('poidbg', 0) },       // ?poidbg=1: every tube / tập thể lot shows a hashed POI class (preview before the asset rebuild); 2..7 = force class 1..6            // far soft corners + parapet grime (soft=0 off, for A/B)
   uWx: { value: qnum('wx', 1) },              // weathering strength (wx=0 off, for A/B)
   uNear: { value: 0 },                        // 1 when real near-detail geometry exists: painted balconies/cages are off wherever its 100 m cell is drawn
   uNearG: { value: new THREE.Vector4(0, 0, 1, 1) }, // cell grid of the near-detail visibility texture: (ix0, iz0, nx, nz)
@@ -25,10 +26,10 @@ const U = {
 
 const COMMON = /* glsl */`
 varying vec2 vBP; varying vec4 vBA; varying float vEL; varying vec2 vWXZ;
-uniform float uBQ, uWx, uSoft, uNear, uRP; uniform vec2 uRPD; uniform vec4 uNearG; uniform sampler2D uNearTex;
+uniform float uBQ, uWx, uSoft, uNear, uRP, uPoiDbg; uniform vec2 uRPD; uniform vec4 uNearG; uniform sampler2D uNearTex;
 uniform sampler2D uAT, uATN, uATM; uniform float uATOn, uATDelight, uATNOn, uNearWin; uniform vec4 uCntA; uniform vec2 uCntB;
 float gPF = 1.0; float gRP = 1.0; float gH = 0.0; // painted-feature fades (near geometry / roof props), set per pixel in main
-float gPW = 1.0; float gPWw = 1.0; float gPK1 = 0.0;                                   // photo windows: 0 where real near-detail window units are drawn
+float gPW = 1.0; float gPWw = 1.0; float gPK1 = 0.0; float gPC = 0.0;   // gPC: POI ground-floor class (0 none, 1 glass, 2 shutter, 3 eatery, 4 office, 5 hotel, 6 civic)                                   // photo windows: 0 where real near-detail window units are drawn
 vec2 gDPX = vec2(0.0), gDPY = vec2(0.0);           // screen derivatives of the wall coordinate (continuous, taken once in main)
 float gGlR = 0.0, gPY = 1.0; vec3 gEm = vec3(0.0); // glass reflection weight, height inside the pane (0 bottom .. 1 top), rare lit interior
 vec3 gNM = vec3(0.0, 0.0, 1.0); float gNW = 0.0;   // atlas normal (tangent space) and its weight
@@ -191,6 +192,11 @@ vec3 facade0(vec2 p, vec3 wall, float seed, float st, float kind, float fh, floa
 
   // ---------------- shop band (tube houses, tập thể): shutter / open shop + sign
   if (ground > 0.5 && (st < 0.5 || (st > 3.5 && st < 4.5))) {
+    float pc = gPC;
+    if (pc > 5.5) {                         // civic POI: plain plastered ground floor with one wooden double door, no shop, no sign
+      float dr = bx(vec2(u - L * 0.5, v - 1.15), vec2(min(0.8, L * 0.3), 1.15), e);
+      return mix(col, mix(SRGB(84, 62, 44), SRGB(58, 42, 30), step(abs(u - L * 0.5), 0.02)), dr);
+    }
     float margin = 0.28;
     float shT = gh - 0.95 - 0.95 * step(0.45, bh2(vec2(seed, 2.7))) * bh2(vec2(seed, 3.3));   // shutter top differs per shop
     margin = 0.18 + 0.5 * bh2(vec2(seed, 4.1)) * step(0.5, bh2(vec2(seed, 4.7)));
@@ -198,6 +204,7 @@ vec3 facade0(vec2 p, vec3 wall, float seed, float st, float kind, float fh, floa
     float rr = bh2(vec2(seed, 9.1));
     vec3 shutCol = pickCol(fract(seed * 0.37), SRGB(122, 124, 126), SRGB(84, 104, 116), SRGB(84, 108, 92), SRGB(134, 94, 80));
     float open = step(0.5, rr);
+    if (pc > 0.5) open = abs(pc - 2.0) < 0.5 ? step(0.8, rr) : 1.0;            // shutter class: mostly closed; glass/eatery/office/hotel: open fronts
     float dqs = 1.0 - smoothstep(0.05, 0.3, e);
     float rib = 0.82 + 0.18 * smoothstep(0.1, 0.5, abs(fract(v * 12.0) - 0.5) * 2.0) * mix(0.5, 1.0, dqs);   // roll-up shutter slats
     vec3 shop = shutCol * rib * (0.8 + 0.2 * smoothstep(0.0, 1.2, v));
@@ -213,6 +220,21 @@ vec3 facade0(vec2 p, vec3 wall, float seed, float st, float kind, float fh, floa
     float gate = step(0.84, abs(fract(u / 0.13) - 0.5) * 2.0) * step(0.5, fract(seed * 9.1)) * dqs;   // folding gate bars on some shops
     inner = mix(inner, SRGB(46, 48, 50), gate * 0.8 * step(v, shT * 0.55));
     shop = mix(shop, inner, open * step(0.12, v) * step(u, L - 0.3));
+    float isE = step(abs(pc - 3.0), 0.5);
+    if (pc > 0.5 && abs(pc - 2.0) > 0.5) {  // POI fronts (D25: generic look only): glazed shop / office / hotel door, lit open eatery
+      float isG = step(abs(pc - 1.0), 0.5), isO = step(abs(pc - 4.0), 0.5), isH = step(abs(pc - 5.0), 0.5), glz = isG + isO + isH;
+      vec3 gl3 = mix(SRGB(50, 60, 68), SRGB(116, 128, 138), clamp(smoothstep(0.2, shT, v) * 0.6 + 0.3 * bn(vec2(u * 0.3 + seed, v * 0.2)), 0.0, 1.0));   // sky in the glass
+      vec3 inL = mix(inner, inner * 1.6 + SRGB(20, 15, 8), isE + 0.6 * isG + 0.5 * isH);     // lit interior: eatery warm, shop / hotel softer
+      vec3 fr = mix(inL, mix(inL, gl3, 0.5 + 0.4 * isO), glz);
+      float pit = isO > 0.5 ? 1.1 : 1.0 + 0.4 * fract(seed * 2.3);
+      float frm = step(1.0 - 0.12 / pit, abs(fract((u - margin) / pit) - 0.5) * 2.0) + isG * (step(abs(v - 2.18), 0.04) + step(v, 0.3)) + isO * step(v, 0.14);
+      fr = mix(fr, SRGB(170, 172, 170), clamp(frm, 0.0, 1.0) * glz * dqs * gPW);          // aluminium frames (near cells: real frames)
+      fr = mix(fr, mix(wall * 0.9, fr, bx(vec2(u - L * 0.5, v - 1.2), vec2(min(0.85, L * 0.25), 1.2), e)), isH);   // hotel: one glass door
+      float si = floor(u / 0.42);
+      fr = mix(fr, pickCol(fract(si * 0.37 + seed), SRGB(140, 82, 74), SRGB(84, 100, 128), SRGB(120, 130, 118), SRGB(150, 140, 104)),
+               step(v, 0.45) * step(0.55, bh2(vec2(si, seed))) * isE * 0.8 * dqs * gPW);   // eatery: low stool stacks by the door
+      shop = fr;
+    }
     if (uATOn > 0.5 && open < 0.5) {         // closed shop: photo shop front (roll-up, grille, wooden doors), repeated across the width, alternate panels mirrored
       float pk = fract(seed * 0.173 + 0.31), a = atAspect(3.0, pk);
       float bW = L - 2.0 * margin, n = clamp(floor(bW / (shT * a) + 0.5), 1.0, 7.0), pw = bW / n;
@@ -224,13 +246,20 @@ vec3 facade0(vec2 p, vec3 wall, float seed, float st, float kind, float fh, floa
     // faded board with thin letter strokes (muted, no saturated blocks); ~40% of lots only get a plain lintel
     float sgY = min(shT + 0.45, gh - 0.3), hasSg = step(0.4, bh2(vec2(seed, 6.3)));
     vec3 signCol = pickCol(fract(seed * 0.53), SRGB(150, 140, 126), SRGB(122, 126, 128), SRGB(164, 152, 130), SRGB(140, 134, 124));   // D25: muted neutral boards, no brand-like colours
+    float tidy = step(0.5, pc) * step(0.5, abs(pc - 2.0)) * (1.0 - isE);                                  // glass / office / hotel: one plain board
+    if (tidy > 0.5) { hasSg = 1.0; signCol = pickCol(fract(seed * 0.71), SRGB(188, 186, 180), SRGB(146, 150, 152), SRGB(92, 96, 100), SRGB(170, 162, 148)); }
     signCol = mix(signCol, wall, 0.45) * (0.82 + 0.18 * bn(vec2(u * 0.6 + seed, v * 0.4)));
     float sg = bx(vec2(u - L * 0.5, v - sgY), vec2(L * 0.5 - 0.12, 0.28), e);
     col = mix(col, hasSg > 0.5 ? signCol : wall * 0.86, sg * (hasSg > 0.5 ? 0.9 : 0.55));
-    if (hasSg > 0.5) {
+    if (hasSg > 0.5 && tidy < 0.5) {
       // D25: only faint weathered blotches, nothing letter-like
       float tx = smoothstep(0.6, 0.85, bn(vec2(u * 1.1 + seed * 5.0, (v - sgY) * 2.5))) * step(abs(v - sgY), 0.2) * step(0.4, u) * step(u, L - 0.4) * dqs;
       col = mix(col, signCol * 0.78, tx * 0.3);
+    }
+    if (isE > 0.5) {                        // eatery: striped awning (muted pair) over the opening
+      vec3 aw = pickCol(fract(seed * 0.29), SRGB(150, 118, 106), SRGB(112, 124, 136), SRGB(160, 148, 116), SRGB(118, 132, 120));
+      aw = mix(aw, SRGB(206, 202, 192), step(0.5, fract(u / 0.6)) * 0.7) * mix(0.75, 1.0, smoothstep(shT - 0.05, shT + 0.4, v));
+      col = mix(col, aw, bx(vec2(u - L * 0.5, v - shT - 0.22), vec2(L * 0.5 - 0.12, 0.24), e));
     }
     return col;
   }
@@ -577,7 +606,7 @@ function patch(mat, kind) {
   mat.userData.bldgPatched = true;
   mat.roughness = 0.9; mat.metalness = 0;
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uAT: U.uAT, uATN: U.uATN, uATM: U.uATM, uATOn: U.uATOn, uATDelight: U.uATDelight, uATNOn: U.uATNOn, uNearWin: U.uNearWin, uCntA: U.uCntA, uCntB: U.uCntB, uBQ: U.uBQ, uWx: U.uWx, uSoft: U.uSoft, uNear: U.uNear, uNearG: U.uNearG, uNearTex: U.uNearTex, uRP: U.uRP, uRPD: U.uRPD });
+    Object.assign(sh.uniforms, { uAT: U.uAT, uATN: U.uATN, uATM: U.uATM, uATOn: U.uATOn, uATDelight: U.uATDelight, uATNOn: U.uATNOn, uNearWin: U.uNearWin, uCntA: U.uCntA, uCntB: U.uCntB, uBQ: U.uBQ, uWx: U.uWx, uSoft: U.uSoft, uPoiDbg: U.uPoiDbg, uNear: U.uNear, uNearG: U.uNearG, uNearTex: U.uNearTex, uRP: U.uRP, uRPD: U.uRPD });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 _ba; attribute float _bl; attribute float _el;\nvarying vec2 vBP; varying vec4 vBA; varying float vEL; varying vec2 vWXZ;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n vBP = vec2(uv.x, 1.0 - uv.y); vBA = vec4(_ba, _bl); vEL = _el; vWXZ = (modelMatrix * vec4(transformed, 1.0)).xz;');
@@ -596,8 +625,10 @@ function patch(mat, kind) {
       float gGl = 0.0;
       vec3 wc = vColor.rgb;
       float Lw = vEL > 0.5 ? vEL : vBA.w;               // _EL (bevel-aware wall length) when the pipeline provides it
-      vec3 cc = facade(bp, wc, vBA.x, sty, kd, max(vBA.z, 2.5), max(Lw, 1.0), e, gGl);
-      gH = wallBump(bp, vBA.x, sty, kd, max(vBA.z, 2.5), aa);
+      gPC = floor(vBA.z / 8.0); float fhz = vBA.z - 8.0 * gPC;   // _BA.z = floorH + 8 * POI class (pipeline/bldg.py ex_fh)
+      if (uPoiDbg > 0.5) gPC = uPoiDbg > 1.5 ? uPoiDbg - 1.0 : floor(fract(vBA.x * 0.917 + 0.13) * 7.0);
+      vec3 cc = facade(bp, wc, vBA.x, sty, kd, max(fhz, 2.5), max(Lw, 1.0), e, gGl);
+      gH = wallBump(bp, vBA.x, sty, kd, max(fhz, 2.5), aa);
       float fade = smoothstep(0.25, 1.1, aa);
       cc = mix(cc, facadeFar(wc, sty, kd), fade); gGl *= 1.0 - fade;
       if (uSoft > 0.0) {   // soft corners at any distance: the band widens with the pixel size so a far corner keeps a ~2 px dark/rounded edge
@@ -645,7 +676,7 @@ function patch(mat, kind) {
     if (Q.get('atn') === '0') sh.fragmentShader = sh.fragmentShader.replaceAll('uATNOn > 0.5', 'false');
     if (Q.has('atcode')) { let i = 0; const m = parseInt(Q.get('atcode')); sh.fragmentShader = sh.fragmentShader.replaceAll('uATOn > 0.5', () => ((m >> i++) & 1 ? 'uATOn > 0.5' : 'false')); }   // debug: bitmask of photo-window sites kept
   };
-  mat.customProgramCacheKey = () => 'bldg-' + kind + '-v6';
+  mat.customProgramCacheKey = () => 'bldg-' + kind + '-v7';
   mat.needsUpdate = true;
 }
 

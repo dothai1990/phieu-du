@@ -2,7 +2,9 @@
 
 Pure Python (tessellation comes from citygen.Soup.tess). Everything is seeded by OSM id + lot index, so reruns are identical.
 Walls go to material `bfacade`, roofs to `broof`; both are drawn by a web shader from the per-vertex extra attribute `ex`:
-  bfacade: ex = (seed 0..64, style + 8*kind, floorH m, wall length m), uv = (u along wall m, v height above ground m)
+  bfacade: ex = (seed 0..64, style + 8*kind, floorH m [+ 8*poi on lot_walls], wall length m), uv = (u along wall m, v height above ground m)
+           poi = ground-floor class code from data/raw/poi/<region>.json (pipeline/poi_facade.py): 0 none, 1 glass, 2 shutter, 3 eatery,
+           4 office, 5 hotel, 6 civic. floorH is kept < 8 (FH_MAX) so the shader decodes floorH = mod(z, 8), poi = floor(z / 8).
   broof:   ex = (seed 0..64, roof type, 0, 0),                          uv = roof-local metres
 """
 import math, random
@@ -11,6 +13,7 @@ import osmdata as O
 import citygen as C
 import styles
 import bh5 as BH5
+import poi_facade as PF
 
 T_TUBE, T_OLD, T_FR, T_MOD, T_TT = 0, 1, 2, 3, 4
 STYLE_UTIL = 5  # rooftop rooms, plain walls
@@ -30,6 +33,22 @@ def use_style(name):
 
 
 use_style("hanoi")
+
+# ---- POI ground-floor class (D25-safe generic feel; SPEC D29 round 2)
+POI_REGION = "ha-noi"
+FH_MAX = 2047.0 / 256.0          # floorH stored in _BA.z must stay < 8: the 8s carry the POI class (grid value, Draco-exact)
+
+
+def use_poi(region):
+    """Region whose data/raw/poi/<region>.json gives lot classes (missing file = every lot typical)."""
+    global POI_REGION
+    POI_REGION = region
+
+
+def ex_fh(lot):
+    """_BA.z of the lot walls: floorH + 8 * POI class (class only on tube / tập thể lots: the shader shop band exists there)."""
+    pc = lot.get("poi", 0) if lot["typ"] in (T_TUBE, T_TT) else 0
+    return min(lot["floorH"], FH_MAX) + 8.0 * pc
 
 
 def fvar_of(seed):
@@ -315,7 +334,9 @@ def jitter_front(ring, fl, rg, rr):
 def make_lots(buildings, rg):
     """All lots of all buildings. Lot = dict(ring, cut, H, ... ). Detail-zone buildings stay whole (`whole`=True, drawn by citygen.gen_building)."""
     lots = []
+    ptab = PF.table(POI_REGION)
     for b in buildings:
+        b["_poi"] = ptab.get(b["id"])                 # citygen.gen_building (detail kit) reads it per bay
         rng = random.Random(b["id"] * 7 + 3)
         a_m2 = abs(O.area(b["ring"]))
         whole = bool(b.get("detail"))
@@ -328,14 +349,14 @@ def make_lots(buildings, rg):
             r = random.Random(b["id"] * 131 + k * 7919 + 17)
             ar = abs(O.area(ring))
             at = lot_attrs(b, typ, ar, r)
-            at["floorH"] = round(at["floorH"] * 256.0) / 256.0     # grid value: survives 14-bit Draco exactly (the shader reads it)
+            at["floorH"] = min(round(at["floorH"] * 256.0) / 256.0, FH_MAX)     # grid value: survives 14-bit Draco exactly (the shader reads it); < 8 (POI bits)
             if whole:
                 at = {"floors": b["levels"], "floorH": FLOOR_H, "gh": 3.9, "H": b["height"]}
             cx, cy, ux, uy, L, W = obb(ring)
             convex = O.is_convex(ring)
             lots.append({"b": b, "ring": ring, "cut": fl, "typ": typ, "area": ar, "whole": whole, "c": (cx, cy), "obb": (cx, cy, ux, uy, L, W),
                          "seed": math.floor(r.random() * 16384.0) / 256.0, "rng": r, "col": jit(cmap or wch(r, WALL_PAL[typ]), r), "rtype": roof_choice(typ, convex, W, r),
-                         "convex": convex, **at})
+                         "convex": convex, "poi": PF.code_at(b["_poi"], ring=ring) if b["_poi"] else 0, **at})
     return lots
 
 
@@ -460,7 +481,7 @@ def lot_walls(S, lot, grid, rg):
         d, q, _ = rg.nearest(mid, 18.0)
         if q is not None and (q[0] - mid[0]) * nrm[0] + (q[1] - mid[1]) * nrm[1] > 0.3 * d and (L > 2.2 or lot["typ"] != T_TUBE):
             kind = K_FRONT
-        info.append({"a": a, "b": b, "L": L, "t": t, "nrm": nrm, "mid": mid, "kind": kind, "d": d, "ex": (lot["seed"], lot["typ"] + 8 * kind, lot["floorH"], min(L, 63.0))})
+        info.append({"a": a, "b": b, "L": L, "t": t, "nrm": nrm, "mid": mid, "kind": kind, "d": d, "ex": (lot["seed"], lot["typ"] + 8 * kind, ex_fh(lot), min(L, 63.0))})
     bd = random.Random(int(lot["seed"] * 1000) + 31).uniform(0.03, 0.08)
     bevel = [False] * n                  # bevel[j]: outer corner at vertex j (between edge j-1 and j)
     if not lot.get("whole"):

@@ -1,5 +1,5 @@
 """Building heights (SPEC D4), landmark exclusion and detail-zone classification. Pure Python, deterministic (seed = OSM id)."""
-import math, random
+import json, math, os, random
 import osmdata as O
 
 FLOOR_H = 3.3
@@ -19,10 +19,38 @@ WITHIN = (700.0, 800.0)   # |east| <= , |north| <=   (metres from the region ori
 MIN_EDGE = 3.0            # facade edge shorter than this is skipped
 FACING_MIN = 0.3          # edge faces the street when (street point - mid) . outward normal > FACING_MIN * distance
 
+# D30 data-driven heights: {osm_id: {"h", "src", "conf"}} from data/raw/heights/<region>.json (pipeline/heights_sidecar.py),
+# loaded by configure(rc) from the region key `heightsSidecar`; empty = v1 seeded guess for every untagged building.
+HEIGHTS = {}
+HEIGHTS_SRC = None
+TUBE_AREA = 150.0         # footprint below this = tube-house class (same split as the guess below and bldg typology)
+TUBE_MIN_FLOORS = 2
+SLIVER_AREA, SLIVER_MAX_FLOORS = 40.0, 6   # 10-35 m2 OSM slivers next to towers read 8-9 floors (4 m pixels mix the neighbour's roof)
+H_MAX = 120.0
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def load_heights(path):
+    """Read a sidecar JSON (keys = OSM id, '_meta' skipped). Missing file -> {} (build still works on the guess)."""
+    global HEIGHTS, HEIGHTS_SRC
+    HEIGHTS, HEIGHTS_SRC = {}, None
+    if not path:
+        return 0
+    p = path if os.path.isabs(path) else os.path.join(_ROOT, path)
+    if not os.path.exists(p):
+        print("zone: heights sidecar %s missing -> seeded guess (python pipeline/heights_sidecar.py <region>)" % p)
+        return 0
+    with open(p, encoding="utf-8") as f:
+        d = json.load(f)
+    HEIGHTS = {int(k): v for k, v in d.items() if not k.startswith("_") and isinstance(v, dict) and v.get("h", 0) > 0}
+    HEIGHTS_SRC = p
+    return len(HEIGHTS)
+
 
 def configure(rc):
     """Read detailZones[0] of a region.RegionConfig (kit 'facade-edges'): streets, within, nearWater.maxDist, edge.{minLen,streetMaxDist,facingMin}; landmarks.cut -> LANDMARK_CUT."""
     global STREETS, LAKE_NEAR, FACE_DIST, WITHIN, MIN_EDGE, FACING_MIN, LANDMARK_CUT
+    load_heights(getattr(rc, "raw", {}).get("heightsSidecar"))
     cut = getattr(rc, "landmarks", {}).get("cut")
     if cut is not None:
         LANDMARK_CUT = [(str(n), float(x), float(y), float(r)) for n, x, y, r in cut]
@@ -38,7 +66,7 @@ def configure(rc):
 
 
 def levels_of(b):
-    """-> (levels, height_m, source) per D4: height tag, then levels*3.3, then seeded guess by footprint."""
+    """-> (levels, height_m, source) per D4: height tag, then levels*3.3, then the D30 sidecar (source 'google'/'gba'), then seeded guess by footprint."""
     t = b["tags"]
     rnd = random.Random(b["id"])
     a = abs(O.area(b["ring"]))
@@ -56,6 +84,16 @@ def levels_of(b):
                 return n, n * FLOOR_H + 0.6, "levels"
     except ValueError:
         pass
+    s = HEIGHTS.get(b["id"])
+    if s:
+        # satellite height: keep it, but tube houses get >= 2 floors (pixel mixing never makes a 1-storey shophouse) and nothing passes 120 m
+        h = min(max(float(s["h"]), FLOOR_H + 0.6), H_MAX)
+        if a < TUBE_AREA:
+            h = max(h, TUBE_MIN_FLOORS * FLOOR_H + 0.6)
+        if a < SLIVER_AREA:
+            h = min(h, SLIVER_MAX_FLOORS * FLOOR_H + 0.6)
+        n = max(1, round((h - 0.6) / FLOOR_H))
+        return n, round(h, 2), str(s.get("src", "google"))
     if a < 150:
         n = rnd.choices([2, 3, 4, 5], [2, 4, 4, 2])[0]      # nhà ống
     elif a < 600:

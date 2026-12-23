@@ -73,6 +73,26 @@
    "size": 58948,
    "sha256": "a74359469985c96641dc4296ae414accbd35a23bbf1bd04e43e7d7ce478a30f2"
   },
+  "geocode_cache/nominatim.json": {
+   "size": 64957,
+   "sha256": "9a2988937b88a3195d91783378a8cdd61b54a80c0da2e12ade3b6364b803358c"
+  },
+  "geocode_cache/overpass.json": {
+   "size": 2315,
+   "sha256": "76890cd2cf5283757a5f56750f8a31ac83cd5e1f4e02a4fa92af5142d768cc8c"
+  },
+  "geocode_cache/wikipedia.json": {
+   "size": 289,
+   "sha256": "c329ae0c370a4128ca1d73c66c643a5e3128f4e5bd7c6b0610dde93a8b62e2e3"
+  },
+  "heights/calib_hanoi.json": {
+   "size": 120229,
+   "sha256": "12d85abdd7512ad86587f98c16d45384471f236fc430172305b5327fdeb8e39f"
+  },
+  "heights/ha-noi.json": {
+   "size": 423336,
+   "sha256": "2e00dd8c2d97b16e47880126fe78aeb6d82a2cfc7c8e8cf704376e4bfa38dd68"
+  },
   "hires/DaySkyHDRI063B_4K.exr": {
    "size": 14720660,
    "sha256": "b4bd5cee3abfa121742d71fdf5c8320b7ca2867a64127d3445f681f4f4026a7a"
@@ -348,6 +368,10 @@
   "pigeon/atlas.png": {
    "size": 379406,
    "sha256": "6e73087b8176fda74d06d08bbcff5f97d71691eaffc99024d22d9a08adc92bc1"
+  },
+  "poi/ha-noi.json": {
+   "size": 150876,
+   "sha256": "78f6f2bea06cc0c5a2df9a34ead2c0eb3b5af8448f47b821ef3e77591e276b41"
   },
   "textures/asphalt/diff.jpg": {
    "size": 855584,

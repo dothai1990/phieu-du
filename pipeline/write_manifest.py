@@ -1,6 +1,6 @@
 """Write web/assets/manifest.json from the files present. Re-run (python pipeline/write_manifest.py) after landmarks.glb /
 pigeon.glb appear: they are listed only if the files exist."""
-import json, os, sys
+import glob, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import geo, tiles as TL
 
@@ -14,6 +14,20 @@ FILES = [("city", "city.glb", "nền, đường, vỉa hè, nước hồ (Water)
          ("roofProps", "roofprops.json", "vị trí đồ trên mái: {props:[{t,x,y,z,ry,s}]} tọa độ cảnh")]
 ATLAS = [("albedo", "albedo.jpg"), ("albedo2k", "albedo_2k.jpg"), ("albedoDelit", "albedo_delit.jpg"), ("albedoDelit2k", "albedo_delit_2k.jpg"), ("normal", "normal.jpg"), ("meta", "meta.json")]   # web/assets/facade_atlas/ (real door/window photos)
 ATTR = ["© OpenStreetMap contributors (ODbL)", "Textures: ambientCG (CC0)", "Esri World Imagery (không dùng trong v1)" if False else None]
+
+
+def height_credits():
+    """D30: credit the satellite height sources only when a data/raw/heights/<region>.json sidecar (pipeline/heights_sidecar.py) used them."""
+    used = set()
+    for p in sorted(glob.glob(os.path.join(ROOT, "data", "raw", "heights", "*.json"))):
+        if not os.path.basename(p).startswith("calib_"):
+            used |= {k for k, v in json.load(open(p, encoding="utf8")).get("_meta", {}).get("counts", {}).items() if v}
+    out = []
+    if "google" in used:
+        out.append("Chiều cao nhà: Google Open Buildings 2.5D Temporal (CC BY 4.0; Sirko và cs. 2023, arXiv:2310.11622; dữ liệu Copernicus Sentinel), ước lượng từ ảnh vệ tinh, có thể lệch 1–2 tầng")
+    if "gba" in used:
+        out.append("Chiều cao nhà (bổ sung): GlobalBuildingAtlas LoD1, TU München (CC BY-NC 4.0; Zhu và cs. 2025, ESSD 17, 6647), chỉ dùng phi thương mại")
+    return out
 
 
 def listing(sub):
@@ -94,6 +108,7 @@ def main():
             if k not in seen:
                 seen.add(k); parts.append("%s (%s)" % k)
         m["attribution"].append("Ảnh cửa và mặt tiền (Wikimedia Commons, bản phái sinh CC BY-SA 4.0): " + "; ".join(parts) + ". Chi tiết từng ảnh: web/assets/facade_atlas/meta.json")
+    m["attribution"] += height_credits()
     v2(m, files, cl)
     tmp = os.path.join(ASSETS, "manifest.json.tmp")
     json.dump(m, open(tmp, "w", encoding="utf8", newline="\n"), ensure_ascii=False, indent=1)  # LF like the repo

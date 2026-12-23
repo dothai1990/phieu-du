@@ -43,5 +43,6 @@
   "spawns": [
     {"id": "ho-guom", "name": "Hồ Gươm", "x": 0, "y": 28, "z": 330, "yaw": 0}
   ],
+  "heightsSidecar": "data/raw/heights/ha-noi.json",
   "attribution": ["© OpenStreetMap contributors (ODbL)"]
 }

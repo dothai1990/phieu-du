@@ -1,7 +1,8 @@
 // Collision world: BVH per static mesh, sphere push-out, rays (ground, camera arm).
 import * as THREE from 'three';
+import { CFG } from './config.js';
 import {
-  computeBoundsTree, disposeBoundsTree, acceleratedRaycast, SAH, INTERSECTED, NOT_INTERSECTED,
+  computeBoundsTree, disposeBoundsTree, acceleratedRaycast, SAH, CENTER, INTERSECTED, NOT_INTERSECTED,
 } from 'three-mesh-bvh';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
@@ -95,7 +96,8 @@ export class World {
   // Register one collidable mesh: BVH + world box + 64 m grid cells. `tileKey` (D18) tags the item so removeTile can drop it again.
   addMesh(mesh, tileKey = null) {
     const g = mesh.geometry;
-    if (!g.boundsTree) g.computeBoundsTree({ strategy: SAH, maxLeafSize: 12 });
+    // streamed tiles (tileKey): CENTER split builds ~3-4x faster than SAH (a 30 ms BVH froze a frame); queries stay well under 1 ms
+    if (!g.boundsTree) g.computeBoundsTree({ strategy: tileKey != null && !CFG.stream.attachV0 ? CENTER : SAH, maxLeafSize: 12 });
     g.computeBoundingBox();
     mesh.updateMatrixWorld(true);
     const box = g.boundingBox.clone().applyMatrix4(mesh.matrixWorld);

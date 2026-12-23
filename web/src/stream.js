@@ -26,6 +26,7 @@ export class TileStream {
     this.world = world; this.store = store; this.parent = parent;
     this.region = regionInfo.region; this.id = regionInfo.id; this.base = regionInfo.base;
     this.cfg = CFG.stream;
+    try { if (new URLSearchParams(location.search).get('attach') === 'v0') this.cfg.attachV0 = true; } catch { /* no location (tests) */ }
     this.batcher = new TileBatcher(parent, { span: this.cfg.batch ?? 2 });  // tiles of a 2x2 group share one merged mesh per material (batch.js)
     this.loaders = createGltfLoader(renderer);
     this.loader = this.loaders.loader;
@@ -58,6 +59,8 @@ export class TileStream {
     this.log = [];                                    // per attached tile: { key, ms, steps, maxStep, bvhMs, bvhMax }
     this.stats = { attached: 0, unloaded: 0, evicted: 0, fetched: 0, maxStepMs: 0, maxBvhMs: 0, errors: 0, peakGpuMB: 0 };
     this.holdFrames = 0;
+    this.prof = null;                                 // [] = record every attach slice / BVH build { t, k, key, l, ms } (profiling, tools/attachprof.js)
+    this._lbl = '';
   }
 
   setQuality(q) {
@@ -176,10 +179,17 @@ export class TileStream {
     const root = tl.gltf.scene;
     root.name = 'Tile_' + tl.key;
     prepareStatic(root);                                              // shadow flags + frozen matrices (before merging: the merge sets its own flags)
-    yield;
-    const batched = [];
-    const out = yield* mergeTileSteps(root, tl.key, (m, off, smp) => this.store.shared(m, off, smp), (cls, mat, geo, name) => { batched.push(this.batcher.add(tl, mat, geo, { cls, name })); });
-    yield;
+    yield 'prep';
+    // cell meshes go straight into the 2x2 group buffers, one mesh per step (batch.js attachSteps; was mergeTileSteps: one mergeGeometries per material = 10-30 ms blocks)
+    this._lbl = 'merge';
+    const getMat = (m, off, smp) => this.store.shared(m, off, smp);
+    let out;
+    if (this.cfg.attachV0) { // A/B only (?attach=v0): the 2026-12-22 path, one mergeGeometries per material group then batcher.add
+      const batched0 = [];
+      out = yield* mergeTileSteps(root, tl.key, getMat, (cls, mat, geo, name) => { batched0.push(this.batcher.add(tl, mat, geo, { cls, name })); });
+      out.draw = [...new Set(batched0)];
+    } else out = yield* this.batcher.attachSteps(tl, root, getMat);
+    const batched = out.draw;
     for (const o of out.other) {                                       // Detail_* and the rest: shared materials, bounds ready
       o.material = Array.isArray(o.material) ? o.material.map((m) => this.store.shared(m, false, o)) : this.store.shared(o.material, false, o);
       o.geometry.computeBoundingSphere();
@@ -189,8 +199,13 @@ export class TileStream {
     tl.gltf = null;                                                    // parser caches/animations are not needed any more
     this.parent.add(root);
     root.updateMatrixWorld(true);
-    yield;
-    if (this.layerAttach) yield* this.layerAttach(tl);               // near / props / trees / grass of this tile
+    yield 'other';
+    if (this.layerAttach) { // labelled per step for the profile: main.js runs near, props, trees, then grass (each present layer = one step)
+      const names = ['near', 'props', 'trees'].filter((n) => tl.extra?.[n]);
+      let i = 0;
+      this._lbl = names[0] || 'grass';
+      for (const _ of this.layerAttach(tl)) { yield; this._lbl = names[++i] || 'grass'; } // eslint-disable-line no-unused-vars
+    }               // near / props / trees / grass of this tile
     tl.extra = null;
     tl.state = 'attached'; tl.colIdx = 0; tl.colDone = !tl.cols.length;
     this.stats.attached++;
@@ -213,6 +228,7 @@ export class TileStream {
       const r = j.gen.next();
       const ms = now() - s0;
       j.ms += ms; j.steps++; j.maxStep = Math.max(j.maxStep, ms);
+      if (this.prof) this.prof.push({ t: s0, k: 'attach', key: j.tile.key, l: (typeof r.value === 'string' ? r.value : this._lbl) || 'end', ms: +ms.toFixed(2) });
       this.stats.maxStepMs = Math.max(this.stats.maxStepMs, ms);
       if (r.done) { this.job = null; j.tile.attachMs = j.ms; this._log(j.tile, { ms: +j.ms.toFixed(1), steps: j.steps, maxStep: +j.maxStep.toFixed(1) }); return; } // one tile per frame
     } while (unlimited || now() - start < budgetMs);
@@ -232,8 +248,10 @@ export class TileStream {
     if (!cand) return;
     do { // at least one mesh per frame (a BVH build cannot be split), more while the budget lasts
       const s0 = now();
-      this.world.addMesh(cand.cols[cand.colIdx], cand.key);
+      const cm = cand.cols[cand.colIdx];
+      this.world.addMesh(cm, cand.key);
       const ms = now() - s0;
+      if (this.prof) this.prof.push({ t: s0, k: 'bvh', key: cand.key, l: cm.name, tris: (cm.geometry.index ? cm.geometry.index.count : cm.geometry.attributes.position.count) / 3, ms: +ms.toFixed(2) });
       this.stats.maxBvhMs = Math.max(this.stats.maxBvhMs, ms);
       if (cand.logRec) { cand.logRec.bvhMs = +(cand.logRec.bvhMs + ms).toFixed(1); cand.logRec.bvhMax = +Math.max(cand.logRec.bvhMax, ms).toFixed(1); }
       if (++cand.colIdx >= cand.cols.length) { cand.colDone = true; return; }
@@ -242,6 +260,7 @@ export class TileStream {
 
   // ---- unload ---------------------------------------------------------------------------------------------------------
   _unloadDue(t, force) {
+    if (this.job && !force) return; // a running attach owns spare room in the group buffers (batch.js): unloads wait for it (one tile = a few frames)
     for (const tl of this.tiles.values()) {
       if (tl.pinned || tl.keep) continue;
       if (tl.state !== 'attached' && tl.state !== 'decoded') continue;

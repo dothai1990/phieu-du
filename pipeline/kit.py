@@ -4,7 +4,7 @@
       laundry, awnings, tanks...) mapped on thin quads/boxes. All generic Vietnamese words; no brand or shop names.
 Sprite texture does the visual work, geometry only gives silhouette/depth. Facade frame: u along the edge, v up, w outward.
 """
-import json, math, os
+import json, math, os, random
 
 WHITE = (255, 255, 255, 255)
 ATLAS_JSON = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "work", "tex", "atlas.json")
@@ -146,30 +146,36 @@ def bay(S, D, f, u0, u1, H, lv, tint, rng, ctx=None):
         S.quad("wallbay", f.P(u, 0, 0), f.P(u, 0, -depth), f.P(u, OPEN_H, -depth), f.P(u, OPEN_H, 0), hint, [(.065, .5)] * 4, shade(tint, .7))
     S.quad("wallbay", f.P(ow0, OPEN_H, 0), f.P(ow1, OPEN_H, 0), f.P(ow1, OPEN_H, -depth), f.P(ow0, OPEN_H, -depth), (0, 0, -1), [(.065, .5)] * 4, shade(tint, .45))
     S.quad("wallbay", f.P(ow0, .04, 0), f.P(ow1, .04, 0), f.P(ow1, .04, -depth), f.P(ow0, .04, -depth), (0, 0, 1), [(.065, .5)] * 4, (70, 66, 62, 255))
-    # shop contents
+    # shop contents. POI-classed bay (ctx["poi"] 1..6, pipeline/poi_facade.py): the typical contents are still drawn, into a sink, so the
+    # rng stream (and every upper floor) stays exactly as before; the class front is drawn from its own rng.
+    pc = (ctx or {}).get("poi", 0)
+    Dg = _SINK if pc else D
     style = rng.choice(["shutter", "shutter", "gate", "open", "open", "open", "half"])
     shop = rng.randrange(SHOP_N)
-    spr(D, "shop_%d" % shop, f, ow0, ow1, 0.05, OPEN_H, -depth + .02)
+    spr(Dg, "shop_%d" % shop, f, ow0, ow1, 0.05, OPEN_H, -depth + .02)
     if style in ("shutter",):
-        spr(D, "shutter_%d" % rng.randrange(SHUT_N), f, ow0, ow1, 0.0, OPEN_H - .1, -.06, shade((235, 235, 232), rng.uniform(.8, 1)))
-        abox(D, f, ow0, ow1, OPEN_H - .12, OPEN_H + .1, -.12, .08, (150, 150, 145))
+        spr(Dg, "shutter_%d" % rng.randrange(SHUT_N), f, ow0, ow1, 0.0, OPEN_H - .1, -.06, shade((235, 235, 232), rng.uniform(.8, 1)))
+        abox(Dg, f, ow0, ow1, OPEN_H - .12, OPEN_H + .1, -.12, .08, (150, 150, 145))
     elif style == "gate":
-        spr(D, "gate_%d" % rng.randrange(GATE_N), f, ow0, ow1, 0.02, OPEN_H - .05, -.05)
+        spr(Dg, "gate_%d" % rng.randrange(GATE_N), f, ow0, ow1, 0.02, OPEN_H - .05, -.05)
     elif style == "half":
         half = (ow0 + ow1) / 2 + rng.uniform(-.3, .3)
-        spr(D, "gate_%d" % rng.randrange(GATE_N), f, ow0, half, 0.02, OPEN_H - .05, -.05)
+        spr(Dg, "gate_%d" % rng.randrange(GATE_N), f, ow0, half, 0.02, OPEN_H - .05, -.05)
     # fascia sign, vertical sign, awning
     sgn = "sign_%d" % rng.randrange(SIGN_N)
-    abox(D, f, u0 + .05, u1 - .05, 2.9, 3.62, 0.0, .16, WHITE, front=sgn, top=True)
+    abox(Dg, f, u0 + .05, u1 - .05, 2.9, 3.62, 0.0, .16, WHITE, front=sgn, top=True)
     if rng.random() < .4:
         vu = rng.choice([u0 + .25, u1 - .25]); w1 = .62
-        spr_side(D, "vsign_%d" % rng.randrange(VSIGN_N), f, vu, 3.95, 5.5, .0, w1, (f.t[0], f.t[1], 0))
+        spr_side(Dg, "vsign_%d" % rng.randrange(VSIGN_N), f, vu, 3.95, 5.5, .0, w1, (f.t[0], f.t[1], 0))
     if rng.random() < .4:
         a = rng.randrange(AWN_N); wb = 1.3
-        S2 = D
+        S2 = Dg
         U0, V0, U1, V1 = R("awning_%d" % a)[:4]
         S2.quad("atlas", f.P(u0 + .1, 2.95, .12), f.P(u1 - .1, 2.95, .12), f.P(u1 - .1, 2.55, wb), f.P(u0 + .1, 2.55, wb), (f.n[0], f.n[1], .6),
                 [(U0, V1), (U1, V1), (U1, V0 + (V1 - V0) * .2), (U0, V0 + (V1 - V0) * .2)], WHITE)
+    if pc:
+        p = f.P(cu, 0, 0)
+        class_bay(S, D, f, u0, u1, ow0, ow1, depth, H, tint, pc, random.Random((int(p[0] * 100) * 73856093) ^ (int(p[1] * 100) * 19349663)))
     # ---------------- upper floors
     nup = max(0, lv - 1)
     base = rng.choice(["window", "window", "balcony", "balcony", "cage", "shutter"])
@@ -197,6 +203,96 @@ def bay(S, D, f, u0, u1, H, lv, tint, rng, ctx=None):
     if rng.random() < .22 and lv >= 2:                      # drip-hung vine / bougainvillea from the ledge
         vu = rng.uniform(u0 + .3, u1 - 1.0)
         spr(D, "vine_0", f, vu, vu + .6, GH - 1.5, GH, .32)
+
+
+class _Sink:
+    """Soup that drops everything (keeps the rng draws of skipped typical contents)."""
+    def quad(self, *a, **k):
+        pass
+
+    def tri(self, *a, **k):
+        pass
+
+
+_SINK = _Sink()
+ALU = (178, 180, 178)
+GLASS = (84, 100, 112)
+PLASTIC = [(150, 82, 74), (84, 104, 140), (122, 134, 120), (164, 148, 104), (150, 150, 148)]   # faded, mixed per stack (no brand pair)
+NEUTRAL = [(196, 194, 188), (150, 154, 156), (96, 100, 104), (176, 168, 152)]
+
+
+def _frames(D, f, a, b, v0, v1, pitch, w):
+    n = max(1, int(round((b - a) / pitch)))
+    for k in range(n + 1):
+        u = a + (b - a) * k / n
+        abox(D, f, u - .03, u + .03, v0, v1, w - .05, w, ALU, top=False)
+
+
+def class_bay(S, D, f, u0, u1, ow0, ow1, depth, H, tint, pc, rc):
+    """Ground floor of a POI-classed bay (D25: generic front, no text, no trade goods, no brand colours).
+    1 glass shopfront, 2 roller shutter, 3 open eatery, 4 office / bank-like glazing, 5 hotel entrance, 6 civic (plain)."""
+    cu = (u0 + u1) / 2
+    if pc in (1, 3, 5):                                       # lit generic interior behind
+        spr(D, "shop_%d" % rc.randrange(SHOP_N), f, ow0, ow1, 0.05, OPEN_H, -depth + .02, shade(WHITE, 1.0))
+    if pc == 1:
+        _frames(D, f, ow0, ow1, .35, OPEN_H, rc.uniform(1.0, 1.4), -.02)
+        abox(D, f, ow0, ow1, 2.15, 2.22, -.08, -.02, ALU)                                    # transom bar
+        abox(D, f, ow0, ow1, 2.22, OPEN_H, -.09, -.07, GLASS, top=False)                     # transom glass
+        abox(D, f, ow0, ow1, 0.0, .35, -.1, 0.0, (74, 74, 76))                               # plinth
+        abox(D, f, u0 + .05, u1 - .05, 2.95, 3.5, 0.0, .1, rc.choice(NEUTRAL))               # one plain board
+    elif pc == 2:
+        v = rc.random()
+        if v < .5:                                            # closed
+            spr(D, "shutter_%d" % rc.randrange(SHUT_N), f, ow0, ow1, 0.0, OPEN_H - .1, -.06, shade((235, 235, 232), rc.uniform(.8, 1)))
+        else:                                                 # half up / one side open: dark interior shows below or beside
+            spr(D, "shop_%d" % rc.randrange(SHOP_N), f, ow0, ow1, 0.05, OPEN_H, -depth + .02, shade(WHITE, .7))
+            a, b, lo = (ow0, ow1, rc.uniform(1.3, 1.9)) if v < .8 else ((ow0, cu, 0.0) if rc.random() < .5 else (cu, ow1, 0.0))
+            spr(D, "shutter_%d" % rc.randrange(SHUT_N), f, a, b, lo, OPEN_H - .1, -.06, shade((235, 235, 232), rc.uniform(.8, 1)))
+        abox(D, f, ow0, ow1, OPEN_H - .12, OPEN_H + .12, -.12, .1, (140, 140, 136))         # shutter hood
+        abox(D, f, u0 + .05, u1 - .05, 2.9, 3.62, 0.0, .16, WHITE, front="sign_%d" % rc.randrange(SIGN_N))
+    elif pc == 3:
+        a = rc.randrange(AWN_N); wb = rc.uniform(1.2, 1.6)
+        U0, V0, U1, V1 = R("awning_%d" % a)[:4]
+        D.quad("atlas", f.P(u0 + .1, 2.95, .12), f.P(u1 - .1, 2.95, .12), f.P(u1 - .1, 2.5, wb), f.P(u0 + .1, 2.5, wb), (f.n[0], f.n[1], .6),
+               [(U0, V1), (U1, V1), (U1, V0 + (V1 - V0) * .2), (U0, V0 + (V1 - V0) * .2)], WHITE)
+        for su in (ow0 + .22, ow1 - .22)[:1 + (rc.random() < .6)]:                        # stacked stools by the piers
+            c = rc.choice(PLASTIC)
+            for i in range(rc.choice((3, 4, 5))):
+                abox(D, f, su - .16, su + .16, .02 + .025 * i, .44 + .025 * i, .08, .38, c)
+        tu = rc.uniform(ow0 + .6, max(ow0 + .61, ow1 - 1.3))
+        abox(D, f, tu, tu + .6, .42, .46, .1, .55, (150, 150, 146))                          # low table
+        for uu in (tu + .03, tu + .53):
+            abox(D, f, uu, uu + .04, 0.0, .42, .5, .54, (96, 96, 96), top=False)
+        mu = rc.choice((ow0 + .1, ow1 - .65))
+        abox(D, f, mu - .04, mu + .59, .1, 1.04, .9, .93, (88, 70, 52))                      # menu board: wooden rim
+        abox(D, f, mu, mu + .55, .16, .98, .93, .95, (46, 52, 50))                           # dark slate, nothing written
+        abox(D, f, u0 + .05, u1 - .05, 2.95, 3.62, 0.0, .16, WHITE, front="sign_%d" % rc.randrange(SIGN_N))
+    elif pc == 4:
+        abox(D, f, ow0, ow1, .12, OPEN_H, -.1, -.08, GLASS, top=False)                       # full glazing
+        _frames(D, f, ow0, ow1, .12, OPEN_H, 1.1, -.02)
+        abox(D, f, ow0, ow1, .06, .12, -.1, -.02, ALU)
+        abox(D, f, u0 + .05, u1 - .05, 3.0, 3.38, 0.0, .08, rc.choice(NEUTRAL[:3]))          # plain neutral band
+    elif pc == 5:
+        dw = min(.85, (ow1 - ow0) / 2 - .05)
+        abox(D, f, ow0, cu - dw, 0.0, OPEN_H, -.08, 0.0, shade(tint, .9))                    # wall panels left / right of the door
+        abox(D, f, cu + dw, ow1, 0.0, OPEN_H, -.08, 0.0, shade(tint, .9))
+        abox(D, f, cu - dw, cu + dw, 2.4, OPEN_H, -.08, 0.0, shade(tint, .9))
+        abox(D, f, cu - dw, cu + dw, 0.0, 2.4, -.12, -.1, GLASS, top=False)                  # glass door
+        _frames(D, f, cu - dw, cu + dw, 0.0, 2.4, dw, -.08)
+        cw = min(1.4, (u1 - u0) / 2); cd = rc.uniform(1.1, 1.5)
+        abox(D, f, cu - cw, cu + cw, 2.9, 3.04, 0.0, cd, (82, 82, 84), bottom=True)         # flat entrance canopy
+        for uu in (cu - cw + .1, cu + cw - .1):
+            tube(D, f.P(uu, 3.9, 0.0), f.P(uu, 3.04, cd - .05), .02, (70, 70, 72))           # tie rods
+        vt = min(H - .4, 3.9 + rc.uniform(3.0, 4.4))
+        if vt - 3.9 > 1.5:                                    # tall blank blade sign
+            vu = rc.choice((u0 + .2, u1 - .2)); c = rc.choice(NEUTRAL)
+            abox(D, f, vu - .045, vu + .045, 4.1, vt, .25, .9, c, bottom=True)
+            abox(D, f, vu - .02, vu + .02, vt - .2, vt + .3, 0.0, .3, (70, 70, 72), top=False)
+    elif pc == 6:                                             # civic: plain plaster infill + double wooden door, no sign
+        abox(D, f, ow0, ow1, 0.0, OPEN_H, -.06, 0.0, shade(tint, .95))
+        dw = min(.8, (ow1 - ow0) / 2 - .1)
+        abox(D, f, cu - dw, cu + dw, 0.0, 2.3, -.04, .01, (88, 64, 46))
+        abox(D, f, cu - .01, cu + .01, 0.0, 2.3, .01, .02, (60, 44, 32), top=False)
 
 
 def _strip(S, f, bu0, mw, a, b, v0, v1, tint, dirt, flip):

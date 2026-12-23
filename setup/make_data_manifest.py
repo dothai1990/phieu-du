@@ -7,7 +7,10 @@ RAW = os.path.join(ROOT, "data", "raw")
 SKIP_EXT = (".blend", ".blend1", ".part", ".log", ".done", ".tmp")  # local junk / markers
 # Wikimedia source photos for the facade atlas stay local (user 2026-12-21: not in git, ~215 MB);
 # refs.json + pipeline/facade_atlas/restore_refs.py re-download them when the atlas must be re-cut (fetch_*.py skip titles already in refs.json).
-LOCAL_ONLY_DIRS = ("facade_refs/",)
+# D30 height sources: the Google 2.5D tile (1.6 GB) + manifests and the GBA cut stay local; the tracked data/raw/heights/<region>.json
+# is what the build reads, and `python pipeline/heights_sidecar.py <region>` re-fetches both caches (resumable) when it must be regenerated.
+# POI source caches (Overpass + Overture, ~14 MB): `python pipeline/poi_facade.py --region <id> --fetch` re-downloads; data/raw/poi/<id>.json is tracked.
+LOCAL_ONLY_DIRS = ("facade_refs/", "heights/google/", "heights/gba/", "poi/ha-noi/")
 LOCAL_ONLY_KEEP = ("refs.json",)
 
 

@@ -1,0 +1,72 @@
+{
+"[out:json][timeout:25][bbox:13.73712,100.48157,13.75068,100.49544];way[building];out count;way[building][\"building:levels\"];out count;way[building][height];out count;nwr[shop];out count;nwr[amenity~\"^(restaurant|cafe|fast_food|bar|bank|pharmacy)$\"];out count;": {
+"body": [
+1863,
+13,
+0,
+33,
+84
+],
+"status": 200
+},
+"[out:json][timeout:25][bbox:21.02203,105.84529,21.03557,105.85971];way[building];out count;way[building][\"building:levels\"];out count;way[building][height];out count;nwr[shop];out count;nwr[amenity~\"^(restaurant|cafe|fast_food|bar|bank|pharmacy)$\"];out count;": {
+"body": [
+7862,
+152,
+15,
+600,
+839
+],
+"status": 200
+},
+"[out:json][timeout:25][bbox:30.19961,120.06421,30.23570,120.10577];way[building];out count;way[building][\"building:levels\"];out count;way[building][height];out count;nwr[shop];out count;nwr[amenity~\"^(restaurant|cafe|fast_food|bar|bank|pharmacy)$\"];out count;": {
+"body": [
+402,
+1,
+0,
+9,
+7
+],
+"status": 200
+},
+"[out:json][timeout:25][bbox:30.24817,120.11011,30.27523,120.14129];way[building];out count;way[building][\"building:levels\"];out count;way[building][height];out count;nwr[shop];out count;nwr[amenity~\"^(restaurant|cafe|fast_food|bar|bank|pharmacy)$\"];out count;": {
+"body": [
+1274,
+6,
+1,
+53,
+104
+],
+"status": 200
+},
+"[out:json][timeout:25][bbox:34.96004,135.76249,34.97356,135.77891];way[building];out count;way[building][\"building:levels\"];out count;way[building][height];out count;nwr[shop];out count;nwr[amenity~\"^(restaurant|cafe|fast_food|bar|bank|pharmacy)$\"];out count;": {
+"body": [
+6352,
+360,
+1,
+114,
+103
+],
+"status": 200
+},
+"[out:json][timeout:25][bbox:34.96078,135.76934,34.97430,135.78954];way[building];out count;way[building][\"building:levels\"];out count;way[building][height];out count;nwr[shop];out count;nwr[amenity~\"^(restaurant|cafe|fast_food|bar|bank|pharmacy)$\"];out count;": {
+"body": [
+3846,
+159,
+0,
+78,
+72
+],
+"status": 200
+},
+"[out:json][timeout:25][bbox:48.84616,2.33978,48.85964,2.36022];way[building];out count;way[building][\"building:levels\"];out count;way[building][height];out count;nwr[shop];out count;nwr[amenity~\"^(restaurant|cafe|fast_food|bar|bank|pharmacy)$\"];out count;": {
+"body": [
+2714,
+2045,
+109,
+1477,
+981
+],
+"status": 200
+}
+}

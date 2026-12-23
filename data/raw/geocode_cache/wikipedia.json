@@ -1,0 +1,20 @@
+{
+"en|ho hoam kiem": {
+"body": {
+"suggestion": "ho hoan kiem",
+"titles": []
+},
+"status": 200
+},
+"en|nha tho lon ha noi": {
+"body": {
+"suggestion": null,
+"titles": [
+"St. Joseph's Cathedral, Hanoi",
+"Hanoi",
+"Phong Nha–Kẻ Bàng National Park"
+]
+},
+"status": 200
+}
+}

@@ -296,6 +296,69 @@ def _balcony_plants(N, f, u0, u1, base, d, rs):
 
 
 # ------------------------------------------------------------------ per front wall
+# ---- POI ground-floor classes (pipeline/poi_facade.py; lot["poi"] 1 glass, 2 shutter, 3 eatery, 4 office, 5 hotel, 6 civic). D25: generic
+# fronts only — no text, no brand colour pairs, nothing that names a trade. Own rng `rp` so typical lots keep their exact look.
+ALU = (176, 178, 176)                 # aluminium frames
+GLASS_C = (60, 76, 90)                # same tone as window glass (M_glass)
+PLASTIC = [mute(c, 0.55, 0.9) for c in ((170, 70, 62), (70, 96, 150), (120, 136, 120), (176, 156, 96), (150, 150, 150))]   # faded stools, mixed per stack
+NEUTRAL = [mute(c, 0.6, 1.0) for c in ((196, 194, 188), (150, 154, 156), (92, 96, 100), (176, 168, 152))]               # plain office / hotel boards
+
+
+def mullions(N, f, ua, ub, v0, v1, pitch, col, w=0.06):
+    n = max(1, int(round((ub - ua) / pitch)))
+    for k in range(n + 1):
+        u = ua + (ub - ua) * k / n
+        wquad(N, f, "iron", u - 0.03, v0, u + 0.03, v1, w, col)
+        squad(N, f, "iron", 0.0, w, v0, v1, u - 0.03, shade(col, 0.8), -1.0)
+    return n
+
+
+def stool_stack(N, f, u, w, k, col):
+    """k plastic stools stacked: one tapered box each, 2.5 cm higher per stool."""
+    for i in range(k):
+        v0 = 0.02 + 0.025 * i
+        board(N, f, u - 0.16, u + 0.16, v0, v0 + 0.42, w, 0.3, col)
+
+
+def class_front(N, f, ua, ub, gh, clamp_top, rp, pc, H):
+    """Near geometry for a POI-classed tube / tập thể ground floor between ua..ub (frame w = outward)."""
+    top = gh - 0.95                                           # opening top (the painted shop band uses ~gh-0.95 .. gh-1.9)
+    if pc == 1:                                               # glass shopfront: framed display, transom glass, plinth, one plain board
+        mullions(N, f, ua, ub, 0.3, top, rp.uniform(1.0, 1.5), ALU)
+        wquad(N, f, "iron", ua, 2.12, ub, 2.2, 0.065, ALU)
+        wquad(N, f, "glass", ua, 2.2, ub, top, 0.03, GLASS_C)
+        wquad(N, f, "paint", ua, 0.0, ub, 0.3, 0.07, (74, 74, 76)); hquad(N, f, "paint", ua, ub, 0.0, 0.07, 0.3, (90, 90, 92))
+        board(N, f, ua + 0.05, ub - 0.05, top + 0.2, min(top + 0.75, gh - 0.1 if clamp_top is None else clamp_top - 0.1), 0.05, 0.08, pick(rp, NEUTRAL))
+    elif pc == 2:                                             # roller shutter: hood box over the opening
+        board(N, f, ua + 0.05, ub - 0.05, top, top + 0.26, 0.02, 0.22, (128, 128, 124))
+    elif pc == 3:                                             # open eatery: stools stacked by the piers, a low table, a blank menu board
+        for u in (ua + 0.25, ub - 0.25)[:1 + (rp.random() < 0.6)]:
+            stool_stack(N, f, u, 0.12, rp.choice((3, 4, 5)), pick(rp, PLASTIC))
+        tu = rp.uniform(ua + 0.7, max(ua + 0.71, ub - 1.3))
+        board(N, f, tu, tu + 0.6, 0.44, 0.48, 0.15, 0.45, (150, 150, 146))          # table top (front face + top)
+        for uu in (tu + 0.04, tu + 0.52):
+            wquad(N, f, "iron", uu, 0.0, uu + 0.04, 0.44, 0.55, (96, 96, 96))
+        mu = rp.choice((ua + 0.55, ub - 1.05))
+        board(N, f, mu - 0.04, mu + 0.54, 0.1, 1.02, 0.95, 0.03, (88, 70, 52))        # wooden rim
+        board(N, f, mu, mu + 0.5, 0.16, 0.96, 0.98, 0.02, (46, 52, 50))               # dark slate, nothing written
+    elif pc == 4:                                             # office / bank-like: full glazing, regular frames, plain neutral band
+        wquad(N, f, "glass", ua, 0.15, ub, top, 0.03, GLASS_C)
+        mullions(N, f, ua, ub, 0.15, top, 1.1, ALU)
+        wquad(N, f, "iron", ua, 0.1, ub, 0.15, 0.065, ALU)
+        board(N, f, ua + 0.05, ub - 0.05, top + 0.25, top + 0.62, 0.04, 0.08, pick(rp, NEUTRAL[:3]))
+    elif pc == 5:                                             # hotel: glass entrance door, flat canopy on tie rods, tall blank blade sign
+        cu = (ua + ub) / 2; dw = min(0.85, (ub - ua) / 2 - 0.1)
+        wquad(N, f, "glass", cu - dw, 0.0, cu + dw, 2.4, 0.03, GLASS_C)
+        mullions(N, f, cu - dw, cu + dw, 0.0, 2.4, dw, ALU)
+        cw = min(1.4, (ub - ua) / 2); cd = rp.uniform(1.1, 1.6); cv = min(2.95, top + 0.05)
+        board(N, f, cu - cw, cu + cw, cv, cv + 0.14, 0.02, cd, (82, 82, 84))
+        for uu in (cu - cw + 0.1, cu + cw - 0.1):
+            strip(N, "iron", f.P(uu, 0.0, cv + 1.0), f.P(uu, cd - 0.05, cv + 0.14), 0.03, (70, 70, 72), f.dir(1, 0))
+        vt = min(H - 0.4, gh + rp.uniform(3.2, 4.6))
+        if clamp_top is None and vt - gh > 1.5:
+            blade(N, f, rp.choice((ua + 0.2, ub - 0.2)), vt, vt - gh - 0.2, 0.25, 0.9, 0.09, pick(rp, NEUTRAL), rp)
+
+
 def edge_life(N, lot, e, f, runs, oq, clamp_top, rg, rs, awn_done):
     with qcolors(N):
         _edge_life(N, lot, e, f, runs, oq, clamp_top, rg, rs, awn_done)
@@ -317,6 +380,13 @@ def _edge_life(N, lot, e, f, runs, oq, clamp_top, rg, rs, awn_done):
     if ub - ua < 2.0:
         return
     shop = typ in (T_TUBE, T_TT) or (typ == T_OLD and rs.random() < 0.4)
+    pc = lot.get("poi", 0)
+    if pc == 6:                                               # civic POI (school / temple / museum): plain front, no boards or tarps
+        shop = False
+    elif pc and typ in (T_TUBE, T_TT):
+        class_front(N, f, ua, ub, gh, clamp_top, random.Random(int(lot["seed"] * 1000) + 6007 + 17 * e["i"]), pc, lot["H"])
+        if pc in (1, 4, 5):                                   # glass / office / hotel: tidy front, no stacked boards / tarps / flaps
+            shop = False
     p_sign = {T_TUBE: 0.9, T_TT: 0.45, T_OLD: 0.5}.get(typ, 0.0) * oq
     col_set = [pick(rs, BOARD) for _ in range(3)]
     low = 9.0

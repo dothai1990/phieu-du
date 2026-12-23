@@ -158,6 +158,15 @@ def parapet(S, ring, H, h=0.6, col=(215, 210, 200, 255)):
         S.quad("wallbay", pa, pb, qb, qa, (-nx, -ny, 0), [(.065, .5)] * 4, shade(col, 0.85))
 
 
+def _poi_ctx(b, f, u):
+    """POI ground-floor class of the bay centred at u (bldg.make_lots sets b["_poi"] from data/raw/poi/<region>.json; big blocks: POIs <= 6 m)."""
+    if not b.get("_poi"):
+        return None
+    import poi_facade as PF
+    p = f.P(u, 0, 0)
+    return {"poi": PF.code_at(b["_poi"], pt=(p[0], p[1]), near=6.0)}
+
+
 def gen_building(S, b, D=None):
     """All geometry of one building: body into soup S, non-colliding detail into D (None = skip detail kit)."""
     import kit
@@ -183,7 +192,7 @@ def gen_building(S, b, D=None):
             mwid = L / nm
             for m in range(nm):
                 tt = pick_tint(rng) if (m > 0 and rng.random() < 0.7) else tint
-                kit.bay(S, D, f, m * mwid, (m + 1) * mwid, H, max(1, lv), tt, rng)
+                kit.bay(S, D, f, m * mwid, (m + 1) * mwid, H, max(1, lv), tt, rng, ctx=_poi_ctx(b, f, (m + 0.5) * mwid))
             if main is None or L > main[1]:
                 main = (f, L, lv)
         else:

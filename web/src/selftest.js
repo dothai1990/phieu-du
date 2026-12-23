@@ -9,6 +9,8 @@ import { streamPrepare, streamChecks } from './streamtest.js';
 const DT = 1 / 60;
 
 export async function runSelfTest(app) {
+  // game load time (navigation start -> app.ready, before any check). shot.mjs --selftest prints 'ready after' only when the WHOLE selftest is done (90-240 s), not the load.
+  const loadMs = Math.round(performance.now()), t0Test = performance.now();
   const { world, player, input, stage } = app;
   const results = [];
   const check = (name, ok, info = '') => results.push({ name, ok: !!ok, info: String(info) });
@@ -338,7 +340,7 @@ export async function runSelfTest(app) {
 
   if ((window.__errors || []).length) results.push({ name: 'page-errors', ok: false, info: window.__errors.join(' | ') });
   const pass = results.every((r) => r.ok);
-  window.__selftest = { pass, results };
+  window.__selftest = { pass, loadMs, testMs: Math.round(performance.now() - t0Test), results };
   const pre = document.createElement('pre');
   pre.id = 'selftest-out';
   pre.hidden = true;

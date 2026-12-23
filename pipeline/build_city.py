@@ -667,7 +667,7 @@ def _opt(argv, name, default=None):
 
 
 GEN_FILES = ("ao.py", "bh5.py", "bldg.py", "build_city.py", "citygen.py", "geo.py", "glb_patch.py", "groundgen.py", "kit.py", "neardetail.py", "osmdata.py", "prim.py", "region.py", "roofedge.py",
-             "rooftop.py", "signage.py", "tilebuild.py", "tiles.py", "trees.py", "wires.py", "winunit.py", "wlayout.py", "zone.py",
+             "poi_facade.py", "rooftop.py", "signage.py", "tilebuild.py", "tiles.py", "trees.py", "wires.py", "winunit.py", "wlayout.py", "zone.py",
              "styles/__init__.py", "styles/hanoi.py")     # sources that shape tile content (not previews/checks)
 
 
@@ -678,6 +678,10 @@ def _gen_id(rc):
     for f in GEN_FILES:
         h.update(f.encode()); h.update(open(os.path.join(HERE, f), "rb").read())
     h.update(json.dumps(rc.raw, sort_keys=True).encode())
+    root = os.path.dirname(HERE)
+    for rel in (rc.raw.get("heightsSidecar"), "data/raw/poi/%s.json" % rc.id):   # data that shapes tiles: heights (D4) + POI classes
+        if rel and os.path.exists(os.path.join(root, rel)):
+            h.update(rel.encode()); h.update(open(os.path.join(root, rel), "rb").read())
     return h.hexdigest()[:8]
 
 

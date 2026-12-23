@@ -20,3 +20,13 @@ setup/_download/
 # Wikimedia source photos of the facade atlas: local only (fresh clone: python -I pipeline/facade_atlas/restore_refs.py re-downloads every file listed in refs.json; fetch_*.py only ADD new photos)
 data/raw/facade_refs/*
 !data/raw/facade_refs/refs.json
+
+# D30 height caches (Google 2.5D tile 1.6 GB + manifests, GBA cut): local only; data/raw/heights/<region>.json + calib_*.json stay tracked.
+# Fresh clone: python pipeline/heights_sidecar.py <region> re-downloads them (resumable) only when the sidecar must be rebuilt.
+data/raw/heights/google/
+data/raw/heights/gba/
+
+# Feasibility experiments: big caches stay local
+experiments/*/cache/
+data/raw/poi/*/
+experiments/*/out/
