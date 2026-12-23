@@ -41,8 +41,7 @@ def main(argv=None):
     p["ambiguous"], p["confidence"] = r["ambiguous"], r["confidence"]
     if a.out:
         os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
-        json.dump(p, open(a.out, "w", encoding="utf-8", newline="
-"), ensure_ascii=False, indent=1)
+        json.dump(p, open(a.out, "w", encoding="utf-8", newline="\n"), ensure_ascii=False, indent=1)
     if a.json:
         print(json.dumps(p, ensure_ascii=False, indent=1))
     else:

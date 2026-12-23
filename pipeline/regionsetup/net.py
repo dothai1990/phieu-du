@@ -44,8 +44,7 @@ def _save(source):
     os.makedirs(CACHE_DIR, exist_ok=True)
     p = _path(source)
     tmp = p + ".part"
-    with open(tmp, "w", encoding="utf-8", newline="
-") as f:
+    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
         json.dump(_store(source), f, ensure_ascii=False, sort_keys=True, indent=0)
         f.write("\n")
     os.replace(tmp, p)  # atomic: a power cut never leaves a half-written cassette
