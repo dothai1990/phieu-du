@@ -1,0 +1,95 @@
+{
+ "id": "van-mieu",
+ "name": "Hà Nội · Văn Miếu - Quốc Tử Giám",
+ "origin": {
+  "lat": 21.0288,
+  "lon": 105.8525
+ },
+ "cell": 100,
+ "tile": 200,
+ "block": 800,
+ "style": "hanoi",
+ "areas": [
+  {
+   "id": "core",
+   "info": "makeregion from 'Văn Miếu Quốc Tử Giám' (0.40 km box snapped to tiles)",
+   "bbox": {
+    "south": 21.027003,
+    "west": 105.83327,
+    "north": 21.030597,
+    "east": 105.837098
+   }
+  }
+ ],
+ "osm": {
+  "margin": 100,
+  "tilesDir": "tiles",
+  "snapshots": {
+   "base": {
+    "dir": "base",
+    "fetched": "2026-12-23",
+    "cover": "intersects",
+    "bbox": {
+     "south": 21.0261,
+     "west": 105.832308,
+     "north": 21.0315,
+     "east": 105.83806
+    },
+    "info": "whole-bbox snapshot (areas + 100 m) fetched by makeregion; tiles use it, no per-tile refetch"
+   }
+  },
+  "overrides": {}
+ },
+ "detailZones": [
+  {
+   "id": "core",
+   "kit": "facade-edges",
+   "streets": [],
+   "info": "default zone from makeregion: facade kit only near a lake (zone.classify), within the region box",
+   "within": {
+    "maxAbsEast": 1999,
+    "maxAbsNorth": 199
+   },
+   "nearWater": {
+    "water": "lake",
+    "maxDist": 110.0
+   },
+   "edge": {
+    "minLen": 3.0,
+    "streetMaxDist": 20.0,
+    "facingMin": 0.3
+   }
+  }
+ ],
+ "landmarks": {},
+ "spawns": [
+  {
+   "id": "van-mieu",
+   "name": "Văn Miếu - Quốc Tử Giám",
+   "x": -1720.1,
+   "y": 28,
+   "z": 1.1,
+   "yaw": 0
+  }
+ ],
+ "attribution": [
+  "© OpenStreetMap contributors (ODbL)",
+  "Google Open Buildings 2.5D Temporal (CC BY 4.0)",
+  "GlobalBuildingAtlas, TUM (CC BY-NC 4.0; non-commercial only, D30)",
+  "Overture Maps Foundation (Places: CDLA-Permissive-2.0, verify)"
+ ],
+ "frame": "ha-noi",
+ "heightsSidecar": "data/raw/heights/van-mieu.json",
+ "makeregion": {
+  "query": "Văn Miếu Quốc Tử Giám",
+  "label": "Văn Miếu - Quốc Tử Giám — Hà Nội, Việt Nam",
+  "country": "vn",
+  "kind": "temple",
+  "point": {
+   "lat": 21.02879,
+   "lon": 105.835953
+  },
+  "sizeKm": 0.4,
+  "created": "2026-12-23"
+ }
+}

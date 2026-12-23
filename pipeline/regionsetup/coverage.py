@@ -43,7 +43,9 @@ def _overpass_query(b):
 
 
 def _trim_counts(body):
-    return [int((el.get("tags") or {}).get("total", 0)) for el in body.get("elements", []) if el.get("type") == "count"]
+    """None when Overpass timed out (HTTP 200 + `remark`, fewer than 5 counts): never cache a partial answer."""
+    c = [int((el.get("tags") or {}).get("total", 0)) for el in body.get("elements", []) if el.get("type") == "count"]
+    return None if body.get("remark") or len(c) < 5 else c
 
 
 def osm_counts(bbox):

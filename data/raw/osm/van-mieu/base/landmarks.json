@@ -1,0 +1,807 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.11 87bfad18",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-23T09:52:46Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "node",
+  "id": 1000087403,
+  "lat": 21.0285199,
+  "lon": 105.8364926,
+  "tags": {
+    "addr:city": "Hà Nội",
+    "addr:country": "VN",
+    "addr:district": "Đống Đa",
+    "addr:housenumber": "32",
+    "addr:province": "Hà Nội",
+    "addr:street": "Phố Văn Miếu",
+    "addr:subdistrict": "Văn Miếu",
+    "name": "Nguyen Art Gallery",
+    "tourism": "gallery"
+  }
+},
+{
+  "type": "node",
+  "id": 1000087537,
+  "lat": 21.0266394,
+  "lon": 105.8370864,
+  "tags": {
+    "addr:city": "Hà Nội",
+    "addr:country": "VN",
+    "addr:housenumber": "54b",
+    "addr:street": "Phố Quốc Tử Giám",
+    "name": "Vanmieu Hotel",
+    "tourism": "hotel"
+  }
+},
+{
+  "type": "node",
+  "id": 1388478348,
+  "lat": 21.0295866,
+  "lon": 105.8349908,
+  "tags": {
+    "addr:city": "Hà Nội",
+    "addr:district": "Đống Đa",
+    "addr:housenumber": "19",
+    "addr:postcode": "100000",
+    "addr:street": "Phố Hàng Cháo",
+    "check_date": "2025-03-23",
+    "description": "Đây là khách sạn nhỏ vừa mới sửa lại từ nhà nghỉ. Phòng trang thiết bị đơn giản dành cho cả hút thuốc và không hút thuốc. Cầu thang rất nhỏ & hẹp. Phòng ồn, ăn sáng lèo tèo. khách sạn nhỏ = phòng nghỉ giờ",
+    "internet_access": "wlan",
+    "internet_access:fee": "no",
+    "name": "Royal Hotel",
+    "rooms": "hơn 10 phòng",
+    "stars": "1",
+    "tourism": "hotel"
+  }
+},
+{
+  "type": "node",
+  "id": 4748986590,
+  "lat": 21.0305075,
+  "lon": 105.8342075,
+  "tags": {
+    "amenity": "place_of_worship",
+    "religion": "confucian"
+  }
+},
+{
+  "type": "node",
+  "id": 5485825282,
+  "lat": 21.0292439,
+  "lon": 105.8343303,
+  "tags": {
+    "addr:city": "Hà Nội",
+    "addr:district": "Đống Đa",
+    "addr:housenumber": "26",
+    "addr:postcode": "100000",
+    "addr:street": "Ngõ Hàng Bột",
+    "description": "Khách sạn 3 sao tiêu chuẩn theo phong cách boutique kết hợp kiến trúc hiện đại với tinh hoa văn miếu lâu đời của Hà Nội. Khá sạch. Đội ngũ nhân viên chưa được tốt, phục vụ còn hạn chế.",
+    "name": "Khách Sạn Hanoi Emotion",
+    "source": "Hotel",
+    "tourism": "hotel"
+  }
+},
+{
+  "type": "node",
+  "id": 6094307685,
+  "lat": 21.0293399,
+  "lon": 105.8378576,
+  "tags": {
+    "addr:housenumber": "12",
+    "addr:street": "Ngõ Thanh Miến",
+    "email": "shendovietnam2015@gmail.com",
+    "internet_access": "wlan",
+    "name": "Shendo’s Penthouse",
+    "name:en": "Shendo’s Hometel",
+    "name:vi": "Shendo’s Hometel",
+    "opening_hours": "24/7",
+    "operator": "Nguyen Thi Thu Le",
+    "phone": "0904670875",
+    "tourism": "hostel"
+  }
+},
+{
+  "type": "node",
+  "id": 6594592049,
+  "lat": 21.0273914,
+  "lon": 105.8353999,
+  "tags": {
+    "artwork_type": "sculpture",
+    "name": "Nghi môn",
+    "tourism": "artwork"
+  }
+},
+{
+  "type": "node",
+  "id": 6597968743,
+  "lat": 21.0296363,
+  "lon": 105.8361363,
+  "tags": {
+    "board_type": "history",
+    "check_date": "2024-05-07",
+    "information": "board",
+    "name": "Khu Thái Học",
+    "tourism": "information"
+  }
+},
+{
+  "type": "node",
+  "id": 6600039828,
+  "lat": 21.0309309,
+  "lon": 105.8357351,
+  "tags": {
+    "artwork_type": "statue",
+    "name": "Thánh Paul",
+    "tourism": "artwork"
+  }
+},
+{
+  "type": "node",
+  "id": 7176870074,
+  "lat": 21.0297657,
+  "lon": 105.8364920,
+  "tags": {
+    "board_type": "history",
+    "check_date": "2024-05-07",
+    "information": "board",
+    "tourism": "information"
+  }
+},
+{
+  "type": "node",
+  "id": 7176896226,
+  "lat": 21.0298816,
+  "lon": 105.8363776,
+  "tags": {
+    "fee": "yes",
+    "tourism": "gallery"
+  }
+},
+{
+  "type": "node",
+  "id": 11594133948,
+  "lat": 21.0300435,
+  "lon": 105.8361894,
+  "tags": {
+    "man_made": "tower",
+    "tower:type": "bell_tower"
+  }
+},
+{
+  "type": "node",
+  "id": 12091477918,
+  "lat": 21.0312483,
+  "lon": 105.8355128,
+  "tags": {
+    "information": "map",
+    "tourism": "information"
+  }
+},
+{
+  "type": "node",
+  "id": 12496022959,
+  "lat": 21.0300999,
+  "lon": 105.8369980,
+  "tags": {
+    "addr:housenumber": "123",
+    "addr:street": "Nguyễn Thái Học",
+    "name": "Atlantis Motel & Apartment",
+    "tourism": "hotel"
+  }
+},
+{
+  "type": "node",
+  "id": 13390877668,
+  "lat": 21.0280695,
+  "lon": 105.8373212,
+  "tags": {
+    "name": "Elirina",
+    "tourism": "hotel"
+  }
+},
+{
+  "type": "node",
+  "id": 14283208503,
+  "lat": 21.0298223,
+  "lon": 105.8378005,
+  "tags": {
+    "tourism": "gallery"
+  }
+},
+{
+  "type": "node",
+  "id": 14283209003,
+  "lat": 21.0305488,
+  "lon": 105.8352151,
+  "tags": {
+    "tourism": "gallery"
+  }
+},
+{
+  "type": "node",
+  "id": 14283209102,
+  "lat": 21.0310551,
+  "lon": 105.8331768,
+  "tags": {
+    "check_date": "2026-10-14",
+    "name": "Thai son",
+    "tourism": "gallery"
+  }
+},
+{
+  "type": "node",
+  "id": 14283209403,
+  "lat": 21.0298058,
+  "lon": 105.8378603,
+  "tags": {
+    "tourism": "gallery"
+  }
+},
+{
+  "type": "node",
+  "id": 14283209802,
+  "lat": 21.0305743,
+  "lon": 105.8351061,
+  "tags": {
+    "tourism": "gallery"
+  }
+},
+{
+  "type": "node",
+  "id": 14283213902,
+  "lat": 21.0308303,
+  "lon": 105.8343593,
+  "tags": {
+    "tourism": "gallery"
+  }
+},
+{
+  "type": "way",
+  "id": 702185155,
+  "bounds": {
+    "minlat": 21.0285461,
+    "minlon": 105.8358506,
+    "maxlat": 21.0286192,
+    "maxlon": 105.8359283
+  },
+  "nodes": [
+    6594129667,
+    6594129663,
+    6594129666,
+    6594592354,
+    6594129665,
+    6594129658,
+    6594129664,
+    6594592355,
+    6594129667
+  ],
+  "geometry": [
+    { "lat": 21.0286192, "lon": 105.8358716 },
+    { "lat": 21.0286074, "lon": 105.8358670 },
+    { "lat": 21.0285653, "lon": 105.8358506 },
+    { "lat": 21.0285558, "lon": 105.8358787 },
+    { "lat": 21.0285461, "lon": 105.8359074 },
+    { "lat": 21.0285895, "lon": 105.8359246 },
+    { "lat": 21.0285999, "lon": 105.8359283 },
+    { "lat": 21.0286098, "lon": 105.8358991 },
+    { "lat": 21.0286192, "lon": 105.8358716 }
+  ],
+  "tags": {
+    "building": "yes",
+    "name": "Khuê Văn Các",
+    "name:en": "Khue Van pavilion",
+    "name:id": "Pavilyun Keindahan Bintang Kaki",
+    "name:ko": "규문각",
+    "name:vi": "Khuê Văn Các",
+    "name:zh": "奎文閣",
+    "name:zh-Hans": "奎文阁",
+    "name:zh-Hant": "奎文閣",
+    "tourism": "attraction"
+  }
+},
+{
+  "type": "way",
+  "id": 702456248,
+  "bounds": {
+    "minlat": 21.0262323,
+    "minlon": 105.8376537,
+    "maxlat": 21.0267111,
+    "maxlon": 105.8383162
+  },
+  "nodes": [
+    6596692181,
+    6596692180,
+    6596692179,
+    6596692178,
+    6596692189,
+    6596692188,
+    6596692187,
+    6596692186,
+    6596692185,
+    6596692184,
+    6596692183,
+    6596692182,
+    6596692181
+  ],
+  "geometry": [
+    { "lat": 21.0262323, "lon": 105.8380748 },
+    { "lat": 21.0262849, "lon": 105.8380982 },
+    { "lat": 21.0262442, "lon": 105.8381760 },
+    { "lat": 21.0264945, "lon": 105.8383162 },
+    { "lat": 21.0265283, "lon": 105.8382303 },
+    { "lat": 21.0267111, "lon": 105.8378354 },
+    { "lat": 21.0265327, "lon": 105.8377455 },
+    { "lat": 21.0265327, "lon": 105.8377328 },
+    { "lat": 21.0264676, "lon": 105.8377039 },
+    { "lat": 21.0264758, "lon": 105.8376885 },
+    { "lat": 21.0264501, "lon": 105.8376644 },
+    { "lat": 21.0264226, "lon": 105.8376537 },
+    { "lat": 21.0262323, "lon": 105.8380748 }
+  ],
+  "tags": {
+    "amenity": "place_of_worship",
+    "heritage": "2",
+    "name": "Chùa Phổ Giác",
+    "name:en": "Pho Giac Pagoda",
+    "name:id": "Vihara Pho Giac",
+    "name:zh": "普覺寺",
+    "name:zh-Hans": "普觉寺",
+    "religion": "buddhist"
+  }
+},
+{
+  "type": "way",
+  "id": 702456268,
+  "bounds": {
+    "minlat": 21.0287520,
+    "minlon": 105.8365851,
+    "maxlat": 21.0290458,
+    "maxlon": 105.8367642
+  },
+  "nodes": [
+    6596692318,
+    6596692317,
+    6596692316,
+    6596692315,
+    6596692314,
+    8747608349,
+    6596692318
+  ],
+  "geometry": [
+    { "lat": 21.0290458, "lon": 105.8366765 },
+    { "lat": 21.0288204, "lon": 105.8365851 },
+    { "lat": 21.0287715, "lon": 105.8366039 },
+    { "lat": 21.0287520, "lon": 105.8366629 },
+    { "lat": 21.0290170, "lon": 105.8367642 },
+    { "lat": 21.0290219, "lon": 105.8367493 },
+    { "lat": 21.0290458, "lon": 105.8366765 }
+  ],
+  "tags": {
+    "addr:city": "Hà Nội",
+    "addr:district": "Đống Đa",
+    "addr:housenumber": "152",
+    "addr:province": "Thành phố Hà Nội",
+    "addr:street": "Phố Văn Miếu",
+    "alt_name": "Tiên Phúc Tự",
+    "amenity": "place_of_worship",
+    "heritage": "2",
+    "landuse": "religious",
+    "name": "Chùa Bà Nành",
+    "name:zh": "仙福寺",
+    "religion": "buddhist"
+  }
+},
+{
+  "type": "way",
+  "id": 702456270,
+  "bounds": {
+    "minlat": 21.0286708,
+    "minlon": 105.8372795,
+    "maxlat": 21.0290513,
+    "maxlon": 105.8375779
+  },
+  "nodes": [
+    6596692323,
+    6596692332,
+    6596692331,
+    6596692349,
+    6596692330,
+    6596692329,
+    8755410513,
+    6596692326,
+    6596692325,
+    6596692324,
+    6596692323
+  ],
+  "geometry": [
+    { "lat": 21.0290513, "lon": 105.8373204 },
+    { "lat": 21.0288579, "lon": 105.8372795 },
+    { "lat": 21.0288381, "lon": 105.8373591 },
+    { "lat": 21.0288224, "lon": 105.8373551 },
+    { "lat": 21.0287234, "lon": 105.8373324 },
+    { "lat": 21.0286708, "lon": 105.8375088 },
+    { "lat": 21.0287191, "lon": 105.8375185 },
+    { "lat": 21.0289493, "lon": 105.8375779 },
+    { "lat": 21.0289769, "lon": 105.8374578 },
+    { "lat": 21.0290206, "lon": 105.8374686 },
+    { "lat": 21.0290513, "lon": 105.8373204 }
+  ],
+  "tags": {
+    "amenity": "place_of_worship",
+    "heritage": "2",
+    "name": "Chùa Ngọc Hồ",
+    "name:zh": "玉湖寺",
+    "religion": "buddhist"
+  }
+},
+{
+  "type": "way",
+  "id": 1040487957,
+  "bounds": {
+    "minlat": 21.0286163,
+    "minlon": 105.8327628,
+    "maxlat": 21.0287626,
+    "maxlon": 105.8329351
+  },
+  "nodes": [
+    9580313778,
+    9580313785,
+    9580313784,
+    9580313779,
+    9580313782,
+    9580313781,
+    9580313780,
+    9580313783,
+    9580313778
+  ],
+  "geometry": [
+    { "lat": 21.0287128, "lon": 105.8328114 },
+    { "lat": 21.0287626, "lon": 105.8328208 },
+    { "lat": 21.0287468, "lon": 105.8329164 },
+    { "lat": 21.0286972, "lon": 105.8329070 },
+    { "lat": 21.0286926, "lon": 105.8329351 },
+    { "lat": 21.0286163, "lon": 105.8329207 },
+    { "lat": 21.0286422, "lon": 105.8327628 },
+    { "lat": 21.0287185, "lon": 105.8327773 },
+    { "lat": 21.0287128, "lon": 105.8328114 }
+  ],
+  "tags": {
+    "amenity": "place_of_worship",
+    "building": "yes",
+    "heritage": "2",
+    "import": "grabremote",
+    "name": "Chùa An Quốc",
+    "religion": "buddhist"
+  }
+},
+{
+  "type": "way",
+  "id": 1114998166,
+  "bounds": {
+    "minlat": 21.0258915,
+    "minlon": 105.8342521,
+    "maxlat": 21.0261547,
+    "maxlon": 105.8346382
+  },
+  "nodes": [
+    10197851638,
+    10197851637,
+    10197851636,
+    10197851629,
+    10197851628,
+    10197851627,
+    10197851630,
+    10197851635,
+    10197851638
+  ],
+  "geometry": [
+    { "lat": 21.0261547, "lon": 105.8343089 },
+    { "lat": 21.0260257, "lon": 105.8346382 },
+    { "lat": 21.0258994, "lon": 105.8345814 },
+    { "lat": 21.0259125, "lon": 105.8345477 },
+    { "lat": 21.0258915, "lon": 105.8345383 },
+    { "lat": 21.0259961, "lon": 105.8342712 },
+    { "lat": 21.0260171, "lon": 105.8342807 },
+    { "lat": 21.0260283, "lon": 105.8342521 },
+    { "lat": 21.0261547, "lon": 105.8343089 }
+  ],
+  "tags": {
+    "addr:housenumber": "23",
+    "addr:province": "thành phố Hà Nội",
+    "addr:street": "Ngõ Thông Phong",
+    "addr:subdistrict": "phường Văn Miếu - Quốc Tử Giám",
+    "building": "yes",
+    "name": "Khánh sạn Sao Mai",
+    "name:en": "Sao Mai Boutique Hotel",
+    "tourism": "hotel"
+  }
+},
+{
+  "type": "way",
+  "id": 1197730154,
+  "bounds": {
+    "minlat": 21.0274553,
+    "minlon": 105.8332616,
+    "maxlat": 21.0278916,
+    "maxlon": 105.8336469
+  },
+  "nodes": [
+    10195302644,
+    11112276106,
+    11112276107,
+    11112276108,
+    11112276109,
+    11112276110,
+    10195302646,
+    10195302645,
+    10195302642,
+    10195302643,
+    10195302644
+  ],
+  "geometry": [
+    { "lat": 21.0277542, "lon": 105.8336208 },
+    { "lat": 21.0278121, "lon": 105.8336469 },
+    { "lat": 21.0278916, "lon": 105.8334438 },
+    { "lat": 21.0278628, "lon": 105.8334309 },
+    { "lat": 21.0278746, "lon": 105.8334007 },
+    { "lat": 21.0275653, "lon": 105.8332616 },
+    { "lat": 21.0275518, "lon": 105.8332958 },
+    { "lat": 21.0274553, "lon": 105.8335424 },
+    { "lat": 21.0276224, "lon": 105.8336175 },
+    { "lat": 21.0276410, "lon": 105.8335700 },
+    { "lat": 21.0277542, "lon": 105.8336208 }
+  ],
+  "tags": {
+    "addr:city": "Hà Nội",
+    "addr:district": "Đống Đa",
+    "addr:housenumber": "9",
+    "addr:postcode": "100000",
+    "addr:province": "Hà Nội",
+    "addr:street": "Phố Cát Linh",
+    "addr:subdistrict": "Quốc Tử Giám",
+    "brand": "Grand Mercure",
+    "building": "yes",
+    "email": "H6936@accor.com",
+    "fax": "+84 24 3244 4747",
+    "name": "Grand Mercure Hanoi",
+    "phone": "+84 24 3211 5757",
+    "rooms": "181",
+    "tourism": "hotel",
+    "website": "https://www.grandmercurehanoi.com/"
+  }
+},
+{
+  "type": "way",
+  "id": 1217390576,
+  "bounds": {
+    "minlat": 21.0284056,
+    "minlon": 105.8323960,
+    "maxlat": 21.0290230,
+    "maxlon": 105.8330875
+  },
+  "nodes": [
+    11279992891,
+    11279992892,
+    11279992893,
+    12175007392,
+    12175007386,
+    12175007387,
+    11279992894,
+    11279992895,
+    11279992898,
+    11279992897,
+    11279992896,
+    12175007380,
+    11279992891
+  ],
+  "geometry": [
+    { "lat": 21.0289043, "lon": 105.8330875 },
+    { "lat": 21.0288461, "lon": 105.8330717 },
+    { "lat": 21.0288535, "lon": 105.8330333 },
+    { "lat": 21.0287923, "lon": 105.8330173 },
+    { "lat": 21.0287847, "lon": 105.8330152 },
+    { "lat": 21.0286858, "lon": 105.8329882 },
+    { "lat": 21.0284056, "lon": 105.8328919 },
+    { "lat": 21.0285994, "lon": 105.8323960 },
+    { "lat": 21.0286471, "lon": 105.8324151 },
+    { "lat": 21.0289885, "lon": 105.8325516 },
+    { "lat": 21.0290230, "lon": 105.8325656 },
+    { "lat": 21.0290172, "lon": 105.8325974 },
+    { "lat": 21.0289043, "lon": 105.8330875 }
+  ],
+  "tags": {
+    "addr:city": "Hà Nội",
+    "addr:district": "Đống Đa",
+    "addr:housenumber": "14",
+    "addr:province": "Thành phố Hà Nội",
+    "addr:street": "Phố Cát Linh",
+    "amenity": "place_of_worship",
+    "denomination": "taoist",
+    "heritage": "2",
+    "name": "Bích Câu Đạo Quán",
+    "religion": "taoist"
+  }
+},
+{
+  "type": "way",
+  "id": 1305518597,
+  "bounds": {
+    "minlat": 21.0313640,
+    "minlon": 105.8344322,
+    "maxlat": 21.0313925,
+    "maxlon": 105.8345828
+  },
+  "nodes": [
+    12091542171,
+    12091542172
+  ],
+  "geometry": [
+    { "lat": 21.0313640, "lon": 105.8345828 },
+    { "lat": 21.0313925, "lon": 105.8344322 }
+  ],
+  "tags": {
+    "bridge": "yes",
+    "highway": "footway",
+    "layer": "1"
+  }
+},
+{
+  "type": "way",
+  "id": 1459832132,
+  "bounds": {
+    "minlat": 21.0268661,
+    "minlon": 105.8349368,
+    "maxlat": 21.0269644,
+    "maxlon": 105.8350112
+  },
+  "nodes": [
+    13388817909,
+    13388817910
+  ],
+  "geometry": [
+    { "lat": 21.0269644, "lon": 105.8349368 },
+    { "lat": 21.0268661, "lon": 105.8350112 }
+  ],
+  "tags": {
+    "bridge": "yes",
+    "highway": "footway",
+    "layer": "1"
+  }
+},
+{
+  "type": "way",
+  "id": 1557512919,
+  "bounds": {
+    "minlat": 21.0268058,
+    "minlon": 105.8339088,
+    "maxlat": 21.0269512,
+    "maxlon": 105.8341445
+  },
+  "nodes": [
+    14165387616,
+    13390937289,
+    14165387615,
+    14165387614,
+    14165387612,
+    14165387613,
+    14165387616
+  ],
+  "geometry": [
+    { "lat": 21.0269512, "lon": 105.8339381 },
+    { "lat": 21.0269149, "lon": 105.8340488 },
+    { "lat": 21.0268836, "lon": 105.8341445 },
+    { "lat": 21.0268058, "lon": 105.8341152 },
+    { "lat": 21.0268371, "lon": 105.8340196 },
+    { "lat": 21.0268734, "lon": 105.8339088 },
+    { "lat": 21.0269512, "lon": 105.8339381 }
+  ],
+  "tags": {
+    "amenity": "place_of_worship",
+    "heritage": "2",
+    "name": "Đền Sòng Sơn",
+    "religion": "vietnamese_folk"
+  }
+},
+{
+  "type": "way",
+  "id": 1582902098,
+  "bounds": {
+    "minlat": 21.0303010,
+    "minlon": 105.8366452,
+    "maxlat": 21.0310417,
+    "maxlon": 105.8374214
+  },
+  "nodes": [
+    6574830154,
+    6574830153,
+    12091378717,
+    12091378716,
+    6574830152,
+    6574830151,
+    12091378704,
+    6574830150,
+    6574830148,
+    11412666296,
+    12092959457,
+    11412666297,
+    11412666277,
+    6574830147,
+    12092832520,
+    12092832521,
+    12093077297,
+    11412666285,
+    6574830156,
+    6574830126,
+    11412666278,
+    6574830127,
+    12091378718,
+    11412666279,
+    12092959461,
+    6574830154
+  ],
+  "geometry": [
+    { "lat": 21.0303649, "lon": 105.8366452 },
+    { "lat": 21.0303010, "lon": 105.8368895 },
+    { "lat": 21.0303060, "lon": 105.8369327 },
+    { "lat": 21.0303232, "lon": 105.8369660 },
+    { "lat": 21.0303592, "lon": 105.8370038 },
+    { "lat": 21.0304084, "lon": 105.8370525 },
+    { "lat": 21.0304361, "lon": 105.8370905 },
+    { "lat": 21.0304538, "lon": 105.8371227 },
+    { "lat": 21.0304842, "lon": 105.8373337 },
+    { "lat": 21.0304919, "lon": 105.8373327 },
+    { "lat": 21.0305075, "lon": 105.8373359 },
+    { "lat": 21.0306678, "lon": 105.8373698 },
+    { "lat": 21.0307191, "lon": 105.8373806 },
+    { "lat": 21.0309125, "lon": 105.8374214 },
+    { "lat": 21.0309339, "lon": 105.8373132 },
+    { "lat": 21.0309854, "lon": 105.8370659 },
+    { "lat": 21.0309979, "lon": 105.8370018 },
+    { "lat": 21.0310213, "lon": 105.8368939 },
+    { "lat": 21.0310417, "lon": 105.8367957 },
+    { "lat": 21.0307877, "lon": 105.8367392 },
+    { "lat": 21.0307116, "lon": 105.8367225 },
+    { "lat": 21.0306157, "lon": 105.8367022 },
+    { "lat": 21.0305221, "lon": 105.8366819 },
+    { "lat": 21.0304030, "lon": 105.8366554 },
+    { "lat": 21.0303862, "lon": 105.8366519 },
+    { "lat": 21.0303649, "lon": 105.8366452 }
+  ],
+  "tags": {
+    "addr:city": "Hà Nội",
+    "addr:district": "Phường Ba Đình",
+    "addr:housenumber": "66",
+    "addr:province": "Thành phố Hà Nội",
+    "addr:street": "Phố Nguyễn Thái Học",
+    "area": "yes",
+    "charge": "40000 VND",
+    "email": "btmtvn@vnfam.vn",
+    "fee": "yes",
+    "museum": "art",
+    "name": "Bảo tàng Mỹ thuật Việt Nam",
+    "name:de": "Kunstmuseum",
+    "name:en": "Vietnam Fine Arts Museum",
+    "name:fr": "Musée des beaux-arts du Viêt Nam",
+    "name:vi": "Bảo tàng Mỹ thuật Việt Nam",
+    "name:vi-Hani": "寶藏美術越南",
+    "name:zh": "越南美术馆",
+    "name:zh-Hant": "越南美術館",
+    "opening_hours": "Mo-Su 08:30-17:00",
+    "operator": "Bộ Văn hóa, Thể thao và Du lịch",
+    "operator:type": "public/government",
+    "phone": "+84 24 3823 3084;+84 32 666 5664",
+    "tourism": "museum",
+    "website": "http://vnfam.vn/",
+    "wikidata": "Q3654706",
+    "wikimedia_commons": "Category:Vietnam National Museum of Fine Arts",
+    "wikipedia": "vi:Bảo tàng Mỹ thuật Việt Nam"
+  }
+}
+
+  ]
+}

@@ -98,6 +98,13 @@ def _nearest_on_ring(p, ring):
             best = (d, q)
     return best
 
+# D31 street rows (placement only): class -> ((step min, max) m, share kept, min trunk-to-facade m)
+ROW_CLASS = {"primary": ((8.0, 12.0), 0.85, 2.0), "primary_link": ((9.0, 13.0), 0.6, 2.0), "secondary": ((8.0, 12.0), 0.85, 2.0),
+             "tertiary": ((9.0, 14.0), 0.65, 2.2), "unclassified": ((12.0, 18.0), 0.35, 2.8), "residential": ((12.0, 18.0), 0.3, 2.8)}
+ROW_OFFSET = 0.6             # trunk behind the road edge: kerb 0.18 + a tree pit right behind it (as in Hà Nội)
+ROW_SPACING = 7.0
+
+
 def place_trees(lake, roads, buildings, green, bounds, occupied=(), pad=0.0):
     """-> (trees owned by `bounds`, number of OSM-node trees). bounds = (xmin, ymin, xmax, ymax) in Blender metres (x east, y north); trunk owner is half-open on the
     rounded scene position [xmin, xmax) x [-ymax, -ymin). Candidates come from bounds+pad; `occupied` = [(x, y)] Blender-frame trunks of already built neighbours."""
@@ -105,7 +112,8 @@ def place_trees(lake, roads, buildings, green, bounds, occupied=(), pad=0.0):
     wx0, wy0, wx1, wy1 = xmin - pad, ymin - pad, xmax + pad, ymax + pad
     outer, isl = lake
     ZONES = landmark_zones()
-    rank, spacing = ST.RANK, ST.SPACING
+    rank, spacing = dict(ST.RANK), dict(ST.SPACING)
+    rank.setdefault("row", 2.5); spacing.setdefault("row", ROW_SPACING)    # D31 street rows: after parks, before the small infill
 
     def inwin(x, y):
         return wx0 <= x <= wx1 and wy0 <= y <= wy1
@@ -282,6 +290,38 @@ def place_trees(lake, roads, buildings, green, bounds, occupied=(), pad=0.0):
                 cand(px, py, "infill")
             acc = t - L
 
+    # 5) D31 street rows: real Hà Nội streets are lined with trees (sấu, xà cừ, bằng lăng) at the kerb, both sides. OSM maps few of them, so walk
+    #    named streets on both sides on the pavement apron (groundgen: kerb + 1.4 m apron, trunk ~0.95 m behind the road edge). Arterials: dense,
+    #    most kept; narrow residential lanes (Old Quarter): sparse, only where the pavement is wide (ROW_CLASS min facade distance).
+    for r in roads:
+        cls = ROW_CLASS.get(r["hw"]) if r["name"] else None
+        if not cls:
+            continue
+        step, keep, fmin = cls
+        hw = ROADS[r["hw"]][0] / 2
+        pts = r["pts"]
+        for side in (-1, 1):
+            rr = random.Random(r["id"] * 31 + (7 if side > 0 else 3))
+            acc = rr.uniform(0, step[1]); k = 0
+            for i in range(len(pts) - 1):
+                ax, ay = pts[i]; bx, by = pts[i + 1]
+                L = math.hypot(bx - ax, by - ay)
+                if L < 1e-6:
+                    continue
+                tx, ty = (bx - ax) / L, (by - ay) / L
+                t = acc
+                while t < L:
+                    x, y = ax + tx * t, ay + ty * t
+                    off = hw + ROW_OFFSET + rr.uniform(-0.15, 0.15)
+                    px, py = x - ty * side * off, y + tx * side * off
+                    t += rr.uniform(*step); k += 1
+                    if not inwin(px, py) or hkey("row", r["id"], side, k) % 10000 >= keep * 10000:
+                        continue
+                    if blocked(px, py, 0.5) or building_dist(px, py) < fmin or in_park(px, py):
+                        continue
+                    cand(px, py, "row", narrow=r["hw"] in ("residential", "unclassified"))
+                acc = t - L
+
     # ---------------------------------------------------------------- spacing by hash priority
     cs = 12.0
 
@@ -320,6 +360,9 @@ def place_trees(lake, roads, buildings, green, bounds, occupied=(), pad=0.0):
         if src == "infill":
             sp = small_pick(x, y, random.Random(int(x * 41.3 + y * 97.1) & 0xFFFFFF))
             hscale, hcap = 0.75, 10.5
+        elif src == "row" and (c.get("narrow") or building_dist(x, y) < 3.5):
+            sp = small_pick(x, y, random.Random(int(x * 41.3 + y * 97.1) & 0xFFFFFF))
+            hscale, hcap = 0.85, 12.0                    # narrow street / close facade: smaller species, lower crown
         small, hmax = c["small"], c["hmax"]
         if small and sp in BIG_CROWN:
             sp = "locvung" if rs.random() < 0.5 else "lieu"

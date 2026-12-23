@@ -14,6 +14,7 @@ import citygen as C
 import styles
 import bh5 as BH5
 import poi_facade as PF
+import massing as M
 
 T_TUBE, T_OLD, T_FR, T_MOD, T_TT = 0, 1, 2, 3, 4
 STYLE_UTIL = 5  # rooftop rooms, plain walls
@@ -350,6 +351,8 @@ def make_lots(buildings, rg):
             ar = abs(O.area(ring))
             at = lot_attrs(b, typ, ar, r)
             at["floorH"] = min(round(at["floorH"] * 256.0) / 256.0, FH_MAX)     # grid value: survives 14-bit Draco exactly (the shader reads it); < 8 (POI bits)
+            if not whole:
+                at = M.lot_height(b, typ, k, len(pieces), at)                    # D31: ragged skyline inside one data-driven footprint (own rng)
             if whole:
                 at = {"floors": b["levels"], "floorH": FLOOR_H, "gh": 3.9, "H": b["height"]}
             cx, cy, ux, uy, L, W = obb(ring)
@@ -678,8 +681,9 @@ def roof_poly(S, lot, z, rtype, col, ofs=0.0):
         S.tri("broof", p, uv, (*col, 255), ex=(lot["seed"], rtype, lot.get("_wx", 0.3), 0.0))
 
 
-def pitched(S, lot, rtype, col, slope_deg, hip, H):
-    """Gable/hip roof over a convex lot: ridge along the long axis of its oriented box. Real geometry, one quad per facet."""
+def pitched(S, lot, rtype, col, slope_deg, hip, H, gab=1, down=False):
+    """Gable/hip roof over a convex lot: ridge along the long axis of its oriented box. Real geometry, one quad per facet.
+    gab: 1 all facets, 0 skip vertical gable triangles, 2 only them (D31 massing.roof_pitched). down: facets face down (soffit)."""
     ring = lot["ring"]
     cx, cy, ux, uy, L, W = lot["obb"]
     vx, vy = -uy, ux
@@ -714,7 +718,14 @@ def pitched(S, lot, rtype, col, slope_deg, hip, H):
         pa, pb = (a[0], a[1], H), (b[0], b[1], H)
         ra, rb = R(ts[i]), R(ts[(i + 1) % n])
         hint = ((b[1] - a[1]) / el, -(b[0] - a[0]) / el, 0.4)
-        if math.dist(ra, rb) < 0.02:
+        if down:
+            hint = (-hint[0], -hint[1], -0.4)
+        tri = math.dist(ra, rb) < 0.02
+        if gab != 1:
+            vert = tri and abs((ra[0] - a[0]) * hint[0] + (ra[1] - a[1]) * hint[1]) < 0.05
+            if (gab == 0) == vert:
+                continue
+        if tri:
             S.tri_hint("broof", [pa, pb, ra], uvs([pa, pb, ra], pa, pb), cl, hint, ex)
         else:
             S.quad("broof", pa, pb, rb, ra, hint, uvs([pa, pb, rb, ra], pa, pb), cl, ex=ex)
@@ -781,7 +792,7 @@ def addon_room(S, lot, H, rng):
     return False
 
 
-def tank(S, lot, H, rng, k=1.0):
+def tank(S, lot, H, rng, k=1.0, stand=0.5):
     cx, cy, ux, uy, L, W = lot["obb"]
     for _ in range(6):
         t = rng.uniform(-L / 2 + 1, L / 2 - 1); s = rng.uniform(-W / 2 + 0.8, W / 2 - 0.8)
@@ -795,8 +806,8 @@ def tank(S, lot, H, rng, k=1.0):
     lot.setdefault("occ", []).append((p[0], p[1], 1.0 * k))
     nseg = 6 if k <= 1.0 else 8
     ang = [2 * math.pi * k / nseg for k in range(nseg)]
-    top = [(p[0] + r * math.cos(a), p[1] + r * math.sin(a), H + 0.5 + h) for a in ang]
-    bot = [(q[0], q[1], H + 0.5) for q in top]
+    top = [(p[0] + r * math.cos(a), p[1] + r * math.sin(a), H + stand + h) for a in ang]
+    bot = [(q[0], q[1], H + stand) for q in top]
     for k in range(nseg):
         j = (k + 1) % nseg
         am = (ang[k] + ang[j]) / 2
@@ -804,7 +815,10 @@ def tank(S, lot, H, rng, k=1.0):
     for k in range(1, nseg - 1):
         S.tri("paint", [top[0], top[k], top[k + 1]], [(0, 0)] * 3, [tuple(int(c * 0.9) for c in col[:3]) + (255,)] * 3)
     for dx in (-0.35, 0.35):   # two stand legs (flat boxes: cheap)
-        S.quad("paint", (p[0] + dx, p[1] - 0.3, H), (p[0] + dx, p[1] + 0.3, H), (p[0] + dx, p[1] + 0.3, H + 0.5), (p[0] + dx, p[1] - 0.3, H + 0.5), None, None, (90, 90, 90, 255))
+        S.quad("paint", (p[0] + dx, p[1] - 0.3, H), (p[0] + dx, p[1] + 0.3, H), (p[0] + dx, p[1] + 0.3, H + stand), (p[0] + dx, p[1] - 0.3, H + stand), None, None, (90, 90, 90, 255))
+    if stand > 0.9:                                            # D31: tall steel stand -> cross brace + platform plate (reads at distance)
+        S.quad("paint", (p[0] - 0.35, p[1], H + 0.2), (p[0] + 0.35, p[1], H + stand * 0.8), (p[0] + 0.35, p[1], H + stand * 0.8 + 0.06), (p[0] - 0.35, p[1], H + 0.26), None, None, (90, 90, 90, 255))
+        S.quad("paint", (p[0] - 0.5, p[1] - 0.45, H + stand), (p[0] + 0.5, p[1] - 0.45, H + stand), (p[0] + 0.5, p[1] + 0.45, H + stand), (p[0] - 0.5, p[1] + 0.45, H + stand), (0, 0, 1), None, (80, 80, 78, 255))
 
 
 def lot_roof(S, lot, expo):
@@ -816,13 +830,28 @@ def lot_roof(S, lot, expo):
         col = jit(wch(rng, TILE_COLS), rng, 0.05)
         slope = rng.uniform(28, 34) if typ in (T_FR, T_OLD) else rng.uniform(24, 30)
         lot["_rcol"], lot["_slope"] = col, slope
-        pitched(S, lot, RT_TILE, col, slope, typ == T_FR or rng.random() < 0.4, H)
+        hip = typ == T_FR or rng.random() < 0.4
+        if M.ON and typ != T_MOD:
+            M.roof_pitched(S, lot, RT_TILE, col, slope, hip, H, random.Random(int(lot["seed"] * 1000) + 3103), BG_SELF)
+        else:
+            pitched(S, lot, RT_TILE, col, slope, hip, H)
         return
     if rt == RT_TON:
         col = jit(wch(rng, TON_COLS), rng, 0.06)
         slope = rng.uniform(10, 22)
         lot["_rcol"], lot["_slope"] = col, slope
-        pitched(S, lot, RT_TON, col, slope, rng.random() < 0.3, H)
+        hip = rng.random() < 0.3
+        if M.ON and typ != T_MOD:
+            rd = random.Random(int(lot["seed"] * 1000) + 3107)
+            if typ == T_TUBE and rd.random() < 0.5:
+                M.raised_ton(S, lot, expo, rd, BG_SELF, col, slope, hip)      # mái tôn chống nóng on posts
+            else:
+                M.roof_pitched(S, lot, RT_TON, col, slope, hip, H, rd, BG_SELF)
+        else:
+            pitched(S, lot, RT_TON, col, slope, hip, H)
+        return
+    if M.ON and typ == T_TUBE:
+        tube_flat_roof(S, lot, expo)
         return
     # flat roof (concrete / garden): parapet on exposed fronts, clutter
     ph = 0.0
@@ -853,6 +882,25 @@ def lot_roof(S, lot, expo):
         tank(S, lot, H, rng)
     if typ == T_TT and rng.random() < 0.4:
         tank(S, lot, H, rng)
+
+
+def tube_flat_roof(S, lot, expo):
+    """D31 flat roof of a tube lot: terrace parapet (mostly), tum floor at the back (78 %), else the old cơi nới / room; tanks, some on tall stands."""
+    rd = random.Random(int(lot["seed"] * 1000) + 3105)
+    H = lot["H"]
+    if rd.random() < 0.8:
+        parapet(S, lot, expo, rd.uniform(0.5, 1.2))
+    roof_poly(S, lot, H, lot["rtype"], jit(wch(rd, FLAT_COLS), rd, 0.05))
+    if lot["area"] < 40:
+        return
+    t = M.tum(S, lot, H, rd, BG_SELF) if rd.random() < 0.78 else None
+    if t is None:
+        if not (rd.random() < 0.45 and addon_room(S, lot, H, rd)) and rd.random() < 0.35:
+            rooftop_room(S, lot, H, rd, jit(wch(rd, TON_COLS), rd, 0.06))
+    if t is not None and t["flat"] and rd.random() < 0.55:
+        tank(S, {"obb": t["obb"], "ring": t["cs"]}, t["top"], rd)        # tank on the tum lid: lifts the skyline
+    elif rd.random() < 0.5:
+        tank(S, lot, H, rd, stand=rd.uniform(1.4, 2.6) if rd.random() < 0.45 else 0.5)
 
 
 def lot_cornice(S, lot):
@@ -1052,3 +1100,7 @@ def pin_range(S, x, y):
         S.tri(mat, [(x, y, -9.0), (x + 0.001, y, -9.0), (x, y + 0.001, -9.0)], [(0, 0), (0, 0), (0, 0)], [(128, 128, 128, 255)] * 3,
               ex=None)
         S.ex[-3:] = [(0.0, 0.0, 0.0, 1.0), (hi, 0.0, 0.0, 1.0), (0.0, 0.0, 0.0, 1.0)]
+
+
+import sys as _sys  # noqa: E402
+BG_SELF = _sys.modules[__name__]      # massing.py takes this module (no import cycle at load time)

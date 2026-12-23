@@ -1,0 +1,1415 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.11 87bfad18",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-23T09:50:44Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "node",
+  "id": 1000087362,
+  "lat": 21.0300973,
+  "lon": 105.8366807,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 6594592445,
+  "lat": 21.0280312,
+  "lon": 105.8358149,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 6594592493,
+  "lat": 21.0281194,
+  "lon": 105.8355857,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 8755430552,
+  "lat": 21.0287820,
+  "lon": 105.8365364,
+  "tags": {
+    "denotation": "street",
+    "diameter": "3m",
+    "height": "9",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 8763394031,
+  "lat": 21.0300229,
+  "lon": 105.8370021,
+  "tags": {
+    "denotation": "street",
+    "diameter": "8m",
+    "height": "6",
+    "natural": "tree",
+    "species:wikidata": "Q10810322",
+    "species:wikipedia": "vi:Sấu (thực vật)"
+  }
+},
+{
+  "type": "node",
+  "id": 8763394032,
+  "lat": 21.0299329,
+  "lon": 105.8369660,
+  "tags": {
+    "denotation": "street",
+    "diameter": "5m",
+    "height": "13",
+    "natural": "tree",
+    "species:wikidata": "Q271179",
+    "species:wikipedia": "vi:Bàng"
+  }
+},
+{
+  "type": "node",
+  "id": 8763394033,
+  "lat": 21.0298556,
+  "lon": 105.8369349,
+  "tags": {
+    "denotation": "street",
+    "diameter": "10m",
+    "height": "15",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 8763394034,
+  "lat": 21.0297911,
+  "lon": 105.8369089,
+  "tags": {
+    "denotation": "street",
+    "diameter": "6m",
+    "height": "13",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 8763394035,
+  "lat": 21.0296837,
+  "lon": 105.8368657,
+  "tags": {
+    "denotation": "street",
+    "diameter": "3m",
+    "height": "5",
+    "natural": "tree",
+    "species:wikidata": "Q1137593",
+    "species:wikipedia": "vi:Bằng lăng nước"
+  }
+},
+{
+  "type": "node",
+  "id": 8763394036,
+  "lat": 21.0293640,
+  "lon": 105.8367420,
+  "tags": {
+    "denotation": "street",
+    "diameter": "5m",
+    "height": "13",
+    "natural": "tree",
+    "species:wikidata": "Q271179",
+    "species:wikipedia": "vi:Bàng"
+  }
+},
+{
+  "type": "node",
+  "id": 8763394037,
+  "lat": 21.0294252,
+  "lon": 105.8367608,
+  "tags": {
+    "denotation": "street",
+    "diameter": "6m",
+    "height": "13",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 8763394038,
+  "lat": 21.0293075,
+  "lon": 105.8367215,
+  "tags": {
+    "denotation": "street",
+    "diameter": "4m",
+    "height": "13",
+    "natural": "tree",
+    "species:wikidata": "Q271179",
+    "species:wikipedia": "vi:Bàng"
+  }
+},
+{
+  "type": "node",
+  "id": 8763394039,
+  "lat": 21.0292349,
+  "lon": 105.8366949,
+  "tags": {
+    "denotation": "street",
+    "diameter": "5m",
+    "height": "19",
+    "natural": "tree",
+    "species:wikidata": "Q271179",
+    "species:wikipedia": "vi:Bàng"
+  }
+},
+{
+  "type": "node",
+  "id": 8763394040,
+  "lat": 21.0291700,
+  "lon": 105.8366703,
+  "tags": {
+    "denotation": "street",
+    "diameter": "6m",
+    "height": "19",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 8763394041,
+  "lat": 21.0290955,
+  "lon": 105.8366421,
+  "tags": {
+    "denotation": "street",
+    "diameter": "5m",
+    "height": "15",
+    "natural": "tree",
+    "species:wikidata": "Q271179",
+    "species:wikipedia": "vi:Bàng"
+  }
+},
+{
+  "type": "node",
+  "id": 8763394042,
+  "lat": 21.0289735,
+  "lon": 105.8365959,
+  "tags": {
+    "denotation": "street",
+    "diameter": "3m",
+    "height": "15",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 8763394043,
+  "lat": 21.0289118,
+  "lon": 105.8365684,
+  "tags": {
+    "denotation": "street",
+    "diameter": "3m",
+    "height": "15",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 8763394044,
+  "lat": 21.0288610,
+  "lon": 105.8365491,
+  "tags": {
+    "denotation": "street",
+    "diameter": "3m",
+    "height": "15",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 8763394045,
+  "lat": 21.0285250,
+  "lon": 105.8364147,
+  "tags": {
+    "denotation": "street",
+    "diameter": "4m",
+    "height": "8",
+    "natural": "tree",
+    "species:wikidata": "Q10810322",
+    "species:wikipedia": "vi:Sấu (thực vật)"
+  }
+},
+{
+  "type": "node",
+  "id": 8763394046,
+  "lat": 21.0284544,
+  "lon": 105.8363858,
+  "tags": {
+    "denotation": "street",
+    "diameter": "4m",
+    "height": "10",
+    "natural": "tree",
+    "species:wikidata": "Q10810322",
+    "species:wikipedia": "vi:Sấu (thực vật)"
+  }
+},
+{
+  "type": "node",
+  "id": 8763394047,
+  "lat": 21.0284146,
+  "lon": 105.8363677,
+  "tags": {
+    "denotation": "street",
+    "diameter": "6m",
+    "height": "15",
+    "natural": "tree",
+    "species:wikidata": "Q10810322",
+    "species:wikipedia": "vi:Sấu (thực vật)"
+  }
+},
+{
+  "type": "node",
+  "id": 8763394048,
+  "lat": 21.0283626,
+  "lon": 105.8363455,
+  "tags": {
+    "denotation": "street",
+    "diameter": "6m",
+    "height": "14",
+    "natural": "tree",
+    "species:wikidata": "Q10810322",
+    "species:wikipedia": "vi:Sấu (thực vật)"
+  }
+},
+{
+  "type": "node",
+  "id": 8763394049,
+  "lat": 21.0282642,
+  "lon": 105.8363021,
+  "tags": {
+    "denotation": "street",
+    "diameter": "6m",
+    "height": "9",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 8763394050,
+  "lat": 21.0282117,
+  "lon": 105.8362805,
+  "tags": {
+    "denotation": "street",
+    "diameter": "4m",
+    "height": "12",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 8763394051,
+  "lat": 21.0281495,
+  "lon": 105.8362548,
+  "tags": {
+    "denotation": "street",
+    "diameter": "6m",
+    "height": "9",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 8763394052,
+  "lat": 21.0280857,
+  "lon": 105.8362273,
+  "tags": {
+    "denotation": "street",
+    "diameter": "14m",
+    "height": "20",
+    "natural": "tree",
+    "species:wikidata": "Q215865",
+    "species:wikipedia": "vi:Xà cừ (vật liệu)"
+  }
+},
+{
+  "type": "node",
+  "id": 8763493733,
+  "lat": 21.0279912,
+  "lon": 105.8362245,
+  "tags": {
+    "denotation": "street",
+    "diameter": "3m",
+    "height": "5",
+    "natural": "tree",
+    "species:wikidata": "Q1137593",
+    "species:wikipedia": "vi:Bằng lăng nước"
+  }
+},
+{
+  "type": "node",
+  "id": 8763493734,
+  "lat": 21.0278305,
+  "lon": 105.8361240,
+  "tags": {
+    "denotation": "street",
+    "diameter": "5m",
+    "height": "12",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 8763493735,
+  "lat": 21.0277512,
+  "lon": 105.8360865,
+  "tags": {
+    "denotation": "street",
+    "diameter": "5m",
+    "height": "12",
+    "natural": "tree",
+    "species:wikidata": "Q271179",
+    "species:wikipedia": "vi:Bàng"
+  }
+},
+{
+  "type": "node",
+  "id": 8763493736,
+  "lat": 21.0277064,
+  "lon": 105.8360643,
+  "tags": {
+    "denotation": "street",
+    "diameter": "5m",
+    "height": "12",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 8763493737,
+  "lat": 21.0276397,
+  "lon": 105.8360319,
+  "tags": {
+    "denotation": "street",
+    "diameter": "5m",
+    "height": "12",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 8763493738,
+  "lat": 21.0275827,
+  "lon": 105.8360039,
+  "tags": {
+    "denotation": "street",
+    "diameter": "5m",
+    "height": "9",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 8763493739,
+  "lat": 21.0275159,
+  "lon": 105.8359743,
+  "tags": {
+    "denotation": "street",
+    "diameter": "3m",
+    "height": "8",
+    "natural": "tree",
+    "species:wikidata": "Q100452291"
+  }
+},
+{
+  "type": "node",
+  "id": 8763493740,
+  "lat": 21.0274211,
+  "lon": 105.8359272,
+  "tags": {
+    "denotation": "street",
+    "diameter": "5m",
+    "height": "12",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 8763493741,
+  "lat": 21.0273437,
+  "lon": 105.8358902,
+  "tags": {
+    "denotation": "street",
+    "diameter": "5m",
+    "height": "12",
+    "natural": "tree",
+    "species:wikidata": "Q271179",
+    "species:wikipedia": "vi:Bàng"
+  }
+},
+{
+  "type": "node",
+  "id": 8763493742,
+  "lat": 21.0273214,
+  "lon": 105.8357638,
+  "tags": {
+    "denotation": "street",
+    "diameter": "9m",
+    "height": "18",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 8763493743,
+  "lat": 21.0274220,
+  "lon": 105.8358100,
+  "tags": {
+    "denotation": "street",
+    "diameter": "5m",
+    "height": "6",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 8763493744,
+  "lat": 21.0275572,
+  "lon": 105.8358680,
+  "tags": {
+    "denotation": "street",
+    "diameter": "5m",
+    "height": "12",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 8763493745,
+  "lat": 21.0276388,
+  "lon": 105.8359025,
+  "tags": {
+    "denotation": "street",
+    "diameter": "6m",
+    "height": "12",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 8763493746,
+  "lat": 21.0277047,
+  "lon": 105.8359315,
+  "tags": {
+    "denotation": "street",
+    "diameter": "5m",
+    "height": "6",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 8763493747,
+  "lat": 21.0277706,
+  "lon": 105.8359595,
+  "tags": {
+    "denotation": "street",
+    "diameter": "6m",
+    "height": "12",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 8763493748,
+  "lat": 21.0278285,
+  "lon": 105.8359844,
+  "tags": {
+    "denotation": "street",
+    "diameter": "3m",
+    "height": "12",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 8763493749,
+  "lat": 21.0278788,
+  "lon": 105.8360082,
+  "tags": {
+    "denotation": "street",
+    "diameter": "3m",
+    "height": "15",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 8763493750,
+  "lat": 21.0279860,
+  "lon": 105.8360560,
+  "tags": {
+    "denotation": "street",
+    "diameter": "4m",
+    "height": "15",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 8763493751,
+  "lat": 21.0281022,
+  "lon": 105.8361055,
+  "tags": {
+    "denotation": "street",
+    "diameter": "6m",
+    "height": "17",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 8763493752,
+  "lat": 21.0280483,
+  "lon": 105.8360827,
+  "tags": {
+    "denotation": "street",
+    "diameter": "3m",
+    "height": "8",
+    "natural": "tree",
+    "species:wikidata": "Q1973585",
+    "species:wikipedia": "vi:Đậu dầu"
+  }
+},
+{
+  "type": "node",
+  "id": 8763493753,
+  "lat": 21.0281822,
+  "lon": 105.8361398,
+  "tags": {
+    "denotation": "street",
+    "diameter": "5m",
+    "height": "9",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 8763493754,
+  "lat": 21.0282431,
+  "lon": 105.8361651,
+  "tags": {
+    "denotation": "street",
+    "diameter": "3m",
+    "height": "9",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 8763493755,
+  "lat": 21.0283065,
+  "lon": 105.8361933,
+  "tags": {
+    "denotation": "street",
+    "diameter": "5m",
+    "height": "8",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 8763493756,
+  "lat": 21.0283763,
+  "lon": 105.8362212,
+  "tags": {
+    "denotation": "street",
+    "diameter": "3m",
+    "height": "7",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 8763493757,
+  "lat": 21.0284571,
+  "lon": 105.8362593,
+  "tags": {
+    "denotation": "street",
+    "diameter": "5m",
+    "height": "7",
+    "natural": "tree",
+    "species:wikidata": "Q1973585",
+    "species:wikipedia": "vi:Đậu dầu"
+  }
+},
+{
+  "type": "node",
+  "id": 8763493758,
+  "lat": 21.0285770,
+  "lon": 105.8363066,
+  "tags": {
+    "denotation": "street",
+    "diameter": "7m",
+    "height": "12",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 8763493759,
+  "lat": 21.0287350,
+  "lon": 105.8363778,
+  "tags": {
+    "denotation": "street",
+    "diameter": "7m",
+    "height": "12",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 8763493760,
+  "lat": 21.0288113,
+  "lon": 105.8364099,
+  "tags": {
+    "denotation": "street",
+    "diameter": "7m",
+    "height": "12",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 8763493761,
+  "lat": 21.0290625,
+  "lon": 105.8365138,
+  "tags": {
+    "denotation": "street",
+    "diameter": "3m",
+    "height": "8",
+    "natural": "tree",
+    "species:wikidata": "Q1137593",
+    "species:wikipedia": "vi:Bằng lăng nước"
+  }
+},
+{
+  "type": "node",
+  "id": 8763493762,
+  "lat": 21.0291829,
+  "lon": 105.8365640,
+  "tags": {
+    "denotation": "street",
+    "diameter": "5m",
+    "height": "9",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 8763493763,
+  "lat": 21.0292559,
+  "lon": 105.8365926,
+  "tags": {
+    "denotation": "street",
+    "diameter": "5m",
+    "height": "9",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 8763493764,
+  "lat": 21.0293372,
+  "lon": 105.8366253,
+  "tags": {
+    "denotation": "street",
+    "diameter": "5m",
+    "height": "10",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 8763493765,
+  "lat": 21.0295203,
+  "lon": 105.8366989,
+  "tags": {
+    "denotation": "street",
+    "diameter": "5m",
+    "height": "12",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 8763493766,
+  "lat": 21.0295824,
+  "lon": 105.8367234,
+  "tags": {
+    "denotation": "street",
+    "diameter": "5m",
+    "height": "13",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 8763493767,
+  "lat": 21.0296506,
+  "lon": 105.8367476,
+  "tags": {
+    "denotation": "street",
+    "diameter": "3m",
+    "height": "9",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 8763493768,
+  "lat": 21.0297175,
+  "lon": 105.8367725,
+  "tags": {
+    "denotation": "street",
+    "diameter": "3m",
+    "height": "9",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 8763493769,
+  "lat": 21.0297976,
+  "lon": 105.8367987,
+  "tags": {
+    "denotation": "street",
+    "diameter": "7m",
+    "height": "15",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 8763493770,
+  "lat": 21.0298798,
+  "lon": 105.8368297,
+  "tags": {
+    "denotation": "street",
+    "diameter": "5m",
+    "height": "13",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 8763493771,
+  "lat": 21.0299430,
+  "lon": 105.8368525,
+  "tags": {
+    "denotation": "street",
+    "diameter": "5m",
+    "height": "14",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 8763493772,
+  "lat": 21.0300089,
+  "lon": 105.8368793,
+  "tags": {
+    "denotation": "street",
+    "diameter": "5m",
+    "height": "13",
+    "natural": "tree",
+    "species:wikidata": "Q238486",
+    "species:wikipedia": "vi:Phượng vĩ"
+  }
+},
+{
+  "type": "node",
+  "id": 12092832504,
+  "lat": 21.0314816,
+  "lon": 105.8378972,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12092832506,
+  "lat": 21.0314786,
+  "lon": 105.8377774,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12092832509,
+  "lat": 21.0314365,
+  "lon": 105.8379650,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12092832510,
+  "lat": 21.0314443,
+  "lon": 105.8379254,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12092959458,
+  "lat": 21.0306845,
+  "lon": 105.8373472,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12092959460,
+  "lat": 21.0307517,
+  "lon": 105.8368329,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12092959464,
+  "lat": 21.0303662,
+  "lon": 105.8368158,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093016421,
+  "lat": 21.0306466,
+  "lon": 105.8369297,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093016422,
+  "lat": 21.0305490,
+  "lon": 105.8369092,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093016423,
+  "lat": 21.0305104,
+  "lon": 105.8369340,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093016424,
+  "lat": 21.0305297,
+  "lon": 105.8369216,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093016425,
+  "lat": 21.0306740,
+  "lon": 105.8369349,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093016426,
+  "lat": 21.0305978,
+  "lon": 105.8369195,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093016427,
+  "lat": 21.0306222,
+  "lon": 105.8369246,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093016428,
+  "lat": 21.0305734,
+  "lon": 105.8369144,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093016429,
+  "lat": 21.0304969,
+  "lon": 105.8369023,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093016430,
+  "lat": 21.0304632,
+  "lon": 105.8369069,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093016431,
+  "lat": 21.0306902,
+  "lon": 105.8371798,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093016434,
+  "lat": 21.0306083,
+  "lon": 105.8372144,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093016435,
+  "lat": 21.0305691,
+  "lon": 105.8372070,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093016436,
+  "lat": 21.0304780,
+  "lon": 105.8371304,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093016437,
+  "lat": 21.0304953,
+  "lon": 105.8372478,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093016467,
+  "lat": 21.0304408,
+  "lon": 105.8370445,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093016468,
+  "lat": 21.0303808,
+  "lon": 105.8369928,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093077268,
+  "lat": 21.0312393,
+  "lon": 105.8363540,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093077270,
+  "lat": 21.0314366,
+  "lon": 105.8364895,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093077277,
+  "lat": 21.0313837,
+  "lon": 105.8366959,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093077278,
+  "lat": 21.0314158,
+  "lon": 105.8366521,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093077279,
+  "lat": 21.0313870,
+  "lon": 105.8366160,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093077280,
+  "lat": 21.0312049,
+  "lon": 105.8364914,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093077281,
+  "lat": 21.0310980,
+  "lon": 105.8372952,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093077282,
+  "lat": 21.0311367,
+  "lon": 105.8366238,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093077293,
+  "lat": 21.0311204,
+  "lon": 105.8369016,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093077294,
+  "lat": 21.0311152,
+  "lon": 105.8369398,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093077295,
+  "lat": 21.0311939,
+  "lon": 105.8368105,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093086526,
+  "lat": 21.0312359,
+  "lon": 105.8372920,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093086527,
+  "lat": 21.0312995,
+  "lon": 105.8370778,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093086528,
+  "lat": 21.0312328,
+  "lon": 105.8370659,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093086529,
+  "lat": 21.0310167,
+  "lon": 105.8371286,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093086530,
+  "lat": 21.0310056,
+  "lon": 105.8373720,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093086531,
+  "lat": 21.0309562,
+  "lon": 105.8373612,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093086532,
+  "lat": 21.0310056,
+  "lon": 105.8374304,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093086533,
+  "lat": 21.0309551,
+  "lon": 105.8374034,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093086534,
+  "lat": 21.0309400,
+  "lon": 105.8374542,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093086535,
+  "lat": 21.0311487,
+  "lon": 105.8375118,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093086536,
+  "lat": 21.0311972,
+  "lon": 105.8375021,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093086537,
+  "lat": 21.0311376,
+  "lon": 105.8377693,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093086538,
+  "lat": 21.0311972,
+  "lon": 105.8375919,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093086539,
+  "lat": 21.0311093,
+  "lon": 105.8375659,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093086544,
+  "lat": 21.0310624,
+  "lon": 105.8375569,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093086545,
+  "lat": 21.0311351,
+  "lon": 105.8375872,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093086569,
+  "lat": 21.0310415,
+  "lon": 105.8379809,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093086570,
+  "lat": 21.0309156,
+  "lon": 105.8379624,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 12093086571,
+  "lat": 21.0311491,
+  "lon": 105.8379874,
+  "tags": {
+    "natural": "tree"
+  }
+},
+{
+  "type": "node",
+  "id": 13390909283,
+  "lat": 21.0294506,
+  "lon": 105.8364686,
+  "tags": {
+    "natural": "tree"
+  }
+}
+
+  ]
+}

@@ -21,9 +21,11 @@ import { TileStream } from './stream.js';
 import { TileMaskBounds } from './bounds.js';
 import { MaterialStore } from './materials.js';
 import { patchBuildingMaterials, patchRoads, setupAO, setNearDetail, setRoofProps, aoUniform } from './buildingmat.js';
+import { giU, updateGIColor } from './gi.js';
 import { NearDetail } from './neardetail.js';
 import { initFacadeAtlas, useAtlasOnNear } from './facadeatlas.js';
 import { RoofProps } from './props.js';
+import { chooseStart, skipStart, wireWhereLink } from './startscreen.js'; // D29 start screen
 
 const params = new URLSearchParams(location.search);
 if (params.has('selftest')) performance.setResourceTimingBufferSize(4000); // selftest lists the fetched files (the default buffer holds 250)
@@ -279,6 +281,7 @@ async function init() {
   patchRoads(scenery);
   app.setupAOCount = setupAO(scenery); // baked _AO (pipeline) -> ambient occlusion in every material that carries it; after all other patches
   app.ao = aoUniform;                  // live tuning: app.ao.set(strength, directShare, gamma, floor)
+  app.gi = giU.uGI.value; app.giColor = updateGIColor; // D31 baked bounce: app.gi.set(gain, contact, contactH, kerb); app.giColor() after gain
 
   // --- real near-camera detail + rooftop props: own groups (not `scenery`), so never collided; out of the lake mirror
   if (assets.nearDetail && params.get('near') !== '0') {
@@ -583,6 +586,12 @@ function tick(now) {
 app.start = start;
 app.step = (dt) => { player.update(dt); player.updateCamera(dt); lake?.update(dt); };
 
+// D29: the "Đi đâu?" screen picks the region before anything loads (startscreen.js); ?autostart / ?selftest / ?region= / ?stream=0 skip it.
+wireWhereLink();
+if (!skipStart(params)) {
+  const pick = await chooseStart(params).catch((e) => { console.warn('start screen failed:', e?.message || e); return null; });
+  if (pick) { params.set('region', pick); writeSaved(REGION_KEY, pick); }
+}
 init().then(async () => {
   state = 'menu';
   ui.mode('menu');

@@ -3,6 +3,31 @@
 // chunks are hidden beyond `far`, cast shadows only when near; no collision (not in `scenery`), hidden in the lake mirror (main.js).
 import * as THREE from 'three';
 import { tameMaterial } from './assets.js';
+import { windU } from './treemat.js';
+import { CFG } from './config.js';
+
+// D31 cloth flutter (vertex shader, local prop space: y up, see pipeline/rooftop.py p_laundry / p_tarp). Phase per instance from its position.
+// laundry: garments hang from the line at y = 1.9, their free bottom swings across the line (z) and a little along it;
+// tarp: the ridge (y = 0.55) breathes up/down and sideways while the tied-down corners stay put.
+const FLUTTER = {
+  laundry: `float fk = clamp( ( 1.9 - position.y ) / 0.8, 0.0, 1.0 ); fk *= fk;
+	float fph = instanceMatrix[3].x * 0.37 + instanceMatrix[3].z * 0.23 + position.x * 1.9;
+	transformed.z += fk * ( 0.11 * sin( uTime * 2.6 + fph ) + 0.045 * sin( uTime * 6.9 + fph * 2.3 ) ) * uWindDir.z;
+	transformed.x += fk * 0.035 * sin( uTime * 3.7 + fph * 1.3 ) * uWindDir.z;`,
+  tarp: `float fk = clamp( position.y / 0.55, 0.0, 1.0 );
+	float fph = instanceMatrix[3].x * 0.31 + instanceMatrix[3].z * 0.19;
+	transformed.y += fk * ( 0.035 * sin( uTime * 3.3 + fph ) + 0.015 * sin( uTime * 8.1 + fph * 1.7 + position.x * 2.0 ) ) * uWindDir.z;
+	transformed.z += fk * 0.025 * sin( uTime * 2.4 + fph * 0.7 ) * uWindDir.z;`,
+};
+function clothMaterial(m, kind) {
+  const c = m.clone();
+  c.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = windU.uTime; sh.uniforms.uWindDir = windU.uWindDir;
+    sh.vertexShader = 'uniform float uTime; uniform vec3 uWindDir;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\n' + FLUTTER[kind] + '\n#endif');
+  };
+  c.customProgramCacheKey = () => 'cloth-' + kind;
+  return c;
+}
 
 const CHUNK = 200;
 const FAR = { low: 210, high: 400, max: 550 };   // hide distance by quality
@@ -30,7 +55,10 @@ export class RoofProps {
         if (!o.isMesh || !o.geometry?.attributes?.position) return;
         const g = o.geometry.clone().applyMatrix4(inv.clone().multiply(o.matrixWorld));
         tameMaterial(o.material);
-        ps.push({ geometry: g, material: o.material });
+        // D31: cloth parts of laundry lines / tarps flutter (?look=0 or ?flutter=0: static as before)
+        const kind = /laundry/.test(t[1]) ? 'laundry' : /tarp/.test(t[1]) ? 'tarp' : null;
+        const flut = kind && /cloth/i.test(o.material.name || '') && CFG.lookOn !== false && !/[?&]flutter=0/.test(location.search);
+        ps.push({ geometry: g, material: flut ? clothMaterial(o.material, kind) : o.material });
       });
       if (ps.length) parts.set(t[1], ps);
     });

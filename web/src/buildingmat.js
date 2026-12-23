@@ -5,6 +5,7 @@
 // No textures: windows, shutters, cages, shop shutters, corrugation, tiles, stains are drawn from these numbers, so every
 // lot differs. Detail is averaged out by pixel footprint (fwidth) so far buildings do not shimmer.
 import * as THREE from 'three';
+import { giU, GI_VERT_DECL, GI_VERT, GI_FRAG_DECL, GI_FRAG } from './gi.js';
 
 const Q = new URLSearchParams(location.search);
 const qnum = (k, d) => (Q.has(k) && Number.isFinite(parseFloat(Q.get(k))) ? parseFloat(Q.get(k)) : d);
@@ -259,7 +260,7 @@ vec3 facade0(vec2 p, vec3 wall, float seed, float st, float kind, float fh, floa
     if (isE > 0.5) {                        // eatery: striped awning (muted pair) over the opening
       vec3 aw = pickCol(fract(seed * 0.29), SRGB(150, 118, 106), SRGB(112, 124, 136), SRGB(160, 148, 116), SRGB(118, 132, 120));
       aw = mix(aw, SRGB(206, 202, 192), step(0.5, fract(u / 0.6)) * 0.7) * mix(0.75, 1.0, smoothstep(shT - 0.05, shT + 0.4, v));
-      col = mix(col, aw, bx(vec2(u - L * 0.5, v - shT - 0.22), vec2(L * 0.5 - 0.12, 0.24), e));
+      col = mix(col, aw, bx(vec2(u - L * 0.5, v - shT - 0.22), vec2(L * 0.5 - 0.12, 0.24), e) * gPF);   // near cells: the 3D awning replaces it
     }
     return col;
   }
@@ -705,9 +706,10 @@ export const setNearDetail = (on, tex, grid) => { U.uNear.value = on ? 1 : 0; if
 export const setRoofProps = (on, d0, d1) => { U.uRP.value = on ? 1 : 0; if (d0) U.uRPD.value.set(d0, d1); };
 export const aoUniform = U.uAO.value; // (ambient strength, direct share, gamma, floor): tuned live via app.ao
 
-// Baked per-vertex ambient occlusion (_AO, 0 occluded .. 1 open) on Bldg_*/Ground_* meshes: scales the indirect light fully and
-// the sun a little (dark alleys). Call after every other material patch (it wraps their onBeforeCompile). No _AO in the
-// file -> nothing changes. Meshes that share a material but lack the attribute get 1.0.
+// Baked per-vertex light (pipeline ao.py + gi.py) on Bldg_*/Ground_*/Near_*/Detail_* meshes: _AO (sky visibility, 0 occluded .. 1 open)
+// scales the indirect light fully and the sun a little (dark alleys); _GI (one bounce of the default sun, D31) adds warm fill; plus a
+// wall-foot contact shadow (gi.js). Call after every other material patch (it wraps their onBeforeCompile). No _AO in the file -> nothing
+// changes. Meshes using a wrapped material (this root or an earlier tile) but lacking the attributes get _ao = 1, _gi = 0 (same batch layout).
 export function setupAO(root) {
   if (Q.get('bao') === '0') return 0;
   const mats = new Set(), rendered = [];
@@ -716,29 +718,31 @@ export function setupAO(root) {
     rendered.push(o);
     if (o.geometry.attributes._ao) for (const m of Array.isArray(o.material) ? o.material : [o.material]) mats.add(m);
   });
-  if (!mats.size) return 0;
   for (const o of rendered) {
-    if (o.geometry.attributes._ao) continue;
-    if (!(Array.isArray(o.material) ? o.material : [o.material]).some((m) => mats.has(m))) continue;
-    const n = o.geometry.attributes.position.count;
-    o.geometry.setAttribute('_ao', new THREE.BufferAttribute(new Float32Array(n).fill(1), 1));
+    const ga = o.geometry.attributes;
+    if (ga._ao && ga._gi) continue;
+    if (!(Array.isArray(o.material) ? o.material : [o.material]).some((m) => mats.has(m) || m?.userData?.aoWrapped)) continue;
+    const n = ga.position.count;
+    if (!ga._ao) o.geometry.setAttribute('_ao', new THREE.BufferAttribute(new Float32Array(n).fill(1), 1));
+    if (!ga._gi) o.geometry.setAttribute('_gi', new THREE.BufferAttribute(new Float32Array(n), 1));
   }
+  if (!mats.size) return 0;
   for (const m of mats) {
     if (m.userData.aoWrapped) continue;
     m.userData.aoWrapped = true;
     const prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
     m.onBeforeCompile = function (sh, r) {
       prev.call(this, sh, r);
-      sh.uniforms.uAO = U.uAO;
+      sh.uniforms.uAO = U.uAO; sh.uniforms.uGI = giU.uGI; sh.uniforms.uGIc = giU.uGIc;
       sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute float _ao; varying float vAOv;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\n vAOv = _ao;');
+        .replace('#include <common>', '#include <common>\nattribute float _ao; varying float vAOv; ' + GI_VERT_DECL)
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n vAOv = _ao;' + GI_VERT);
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying float vAOv; uniform vec4 uAO;')
-        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ float a = mix(1.0, mix(uAO.w, 1.0, pow(clamp(vAOv, 0.0, 1.0), uAO.z)), uAO.x);\n reflectedLight.indirectDiffuse *= a; reflectedLight.indirectSpecular *= a; reflectedLight.directDiffuse *= mix(1.0, a, uAO.y); }');
+        .replace('#include <common>', '#include <common>\nvarying float vAOv; uniform vec4 uAO; ' + GI_FRAG_DECL)
+        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ float a = mix(1.0, mix(uAO.w, 1.0, pow(clamp(vAOv, 0.0, 1.0), uAO.z)), uAO.x);\n reflectedLight.indirectDiffuse *= a; reflectedLight.indirectSpecular *= a; reflectedLight.directDiffuse *= mix(1.0, a, uAO.y); }' + GI_FRAG);
     };
     const base = key();
-    m.customProgramCacheKey = () => base + '+ao';
+    m.customProgramCacheKey = () => base + '+ao+gi1';
     m.needsUpdate = true;
   }
   return mats.size;

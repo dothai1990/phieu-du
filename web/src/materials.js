@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { tameMaterial } from './assets.js';
 import { patchBuildingMaterials, isBuildingMaterial, patchRoads, setupAO, atlasUniforms } from './buildingmat.js';
-import { patchGroundMaterial, isGrassMaterial, patchPavementMaterial, isPavementMaterial } from './groundmat.js';
+import { patchGroundMaterial, isGrassMaterial, patchPavementMaterial, isPavementMaterial, patchAsphaltMaterial } from './groundmat.js';
 
 const GROUND_OFFSET = { M_grass: 2, M_pavement: 3, M_asphalt: 4 }; // same numbers as assets.js mergeTiles (v1)
 const TEX_KEYS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap', 'bumpMap'];
@@ -50,7 +50,7 @@ export class MaterialStore {
     if (isBuildingMaterial(m)) patchBuildingMaterials(rootOf(m), null);
     if (this.ground && isGrassMaterial(m)) patchGroundMaterial(m);
     if (this.ground && isPavementMaterial(m)) patchPavementMaterial(m);
-    if (m.name === 'M_asphalt') patchRoads(rootOf(m));
+    if (m.name === 'M_asphalt' && !(this.ground && patchAsphaltMaterial(m))) patchRoads(rootOf(m)); // D31 street shader (groundmat.js); v2 look without ground
     for (const k of TEX_KEYS) if (m[k]) this.tex.add(m[k]);
   }
 

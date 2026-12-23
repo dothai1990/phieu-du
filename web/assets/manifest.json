@@ -22,7 +22,7 @@
  "files": {
   "city": {
    "file": "city.glb",
-   "bytes": 28988184,
+   "bytes": 26499924,
    "desc": "nền, đường, vỉa hè, nước hồ (Water), nhà Bldg_<ix>_<iz>, chi tiết không va chạm Detail_<ix>_<iz>_NoCol"
   },
   "trees": {
@@ -48,7 +48,7 @@
   "colliders": null,
   "nearDetail": {
    "file": "near_detail.glb",
-   "bytes": 31945360,
+   "bytes": 29371516,
    "desc": "chi tiết 3D gần camera: Near_<ix>_<iz>_NoCol (ban công, chuồng cọp, mái che, tầng lấn, tầng tum)"
   },
   "props": {
@@ -58,7 +58,7 @@
   },
   "roofProps": {
    "file": "roofprops.json",
-   "bytes": 919842,
+   "bytes": 910262,
    "desc": "vị trí đồ trên mái: {props:[{t,x,y,z,ry,s}]} tọa độ cảnh"
   },
   "facadeAtlas": {
@@ -221,13 +221,15 @@
    "desc": "tree library asset"
   }
  },
- "totalBytes": 96661619,
+ "totalBytes": 91589935,
  "attribution": [
   "© OpenStreetMap contributors (ODbL)",
   "Textures + vỏ cây: ambientCG.com (CC0)",
   "Ảnh tham chiếu cây: Wikimedia Commons (xem data/raw/trees/refs/refs.json)",
   "Chữ trên biển hiệu: font Inter (SIL OFL 1.1), đã vẽ sẵn vào texture",
-  "Ảnh cửa và mặt tiền (Wikimedia Commons, bản phái sinh CC BY-SA 4.0): Richard Mortel from Riyadh, Saudi Arabia (CC BY 2.0); The Hanoian (CC BY-SA 4.0); I Love Triệu Đà (CC BY-SA 4.0); Phương Huy (CC BY-SA 4.0); Ji-Elle (CC BY-SA 4.0);  This Photo was taken by Supanut Arunoprayote. Feel free to use any of my images, but please mention me as the author and may send me a message. (สามารถใช้ภาพได (CC BY 4.0). Chi tiết từng ảnh: web/assets/facade_atlas/meta.json"
+  "Ảnh cửa và mặt tiền (Wikimedia Commons, bản phái sinh CC BY-SA 4.0): Richard Mortel from Riyadh, Saudi Arabia (CC BY 2.0); The Hanoian (CC BY-SA 4.0); I Love Triệu Đà (CC BY-SA 4.0); Phương Huy (CC BY-SA 4.0); Ji-Elle (CC BY-SA 4.0);  This Photo was taken by Supanut Arunoprayote. Feel free to use any of my images, but please mention me as the author and may send me a message. (สามารถใช้ภาพได (CC BY 4.0). Chi tiết từng ảnh: web/assets/facade_atlas/meta.json",
+  "Chiều cao nhà: Google Open Buildings 2.5D Temporal (CC BY 4.0; Sirko và cs. 2023, arXiv:2310.11622; dữ liệu Copernicus Sentinel), ước lượng từ ảnh vệ tinh, có thể lệch 1–2 tầng",
+  "Chiều cao nhà (bổ sung): GlobalBuildingAtlas LoD1, TU München (CC BY-NC 4.0; Zhu và cs. 2025, ESSD 17, 6647), chỉ dùng phi thương mại"
  ],
  "shared": {
   "treeModels": {
@@ -373,10 +375,10 @@
    "id": "ha-noi",
    "name": "Hà Nội · Hồ Gươm",
    "file": "regions/ha-noi/region.json",
-   "bytes": 70752,
+   "bytes": 71085,
    "thumb": null,
    "tiles": 72,
-   "regionBytes": 66166986
+   "regionBytes": 61095598
   }
  ],
  "defaultRegion": "ha-noi"

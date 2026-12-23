@@ -124,15 +124,16 @@ export class Lake {
   }
 
   setQuality(cfg) {
-    const wx = cfg.water; // D22 (max): sharper + blurred mirror, extra ripple detail, trees/grass drawn in it
-    const key = cfg.waterRes + (wx ? 'x' : '');
+    const wx = cfg.water; // D22 (max) / D31 (high): blurred mirror, extra ripple detail (max: trees/grass drawn in it)
+    const look = CFG.lookOn !== false; // D31 murky lake (?look=0 = before)
+    const key = cfg.waterRes + (wx ? 'x' + (wx.taps || 12) : '') + (look ? 'L' : '');
     if (this.high && this.highKey !== key) { this.group.remove(this.high); this.high.material.dispose(); this.high = null; } // mirror size / shader changed
     for (const t of [this.normals, this.lowTex]) t.anisotropy = cfg.anisotropy || 4;
     if (cfg.reflection && !this.high) {
       const w = new Water(this.geom, {
         textureWidth: cfg.waterRes, textureHeight: cfg.waterRes,
         waterNormals: this.normals, sunDirection: this.stage.sunDir.clone(), sunColor: 0xffe2b8,
-        waterColor: 0x3a5030, distortionScale: 0.25, fog: true, alpha: 0.96,
+        waterColor: look ? 0x3b4d33 : 0x3a5030, distortionScale: look ? 0.11 : 0.25, fog: true, alpha: 0.96,
       });
       w.material.uniforms.size.value = 20; // normal map tile ~5 m
       // stronger mirror at steep angles (stock rf0 = 0.02 reads as dark open water)
@@ -140,6 +141,7 @@ export class Lake {
       w.material.fragmentShader = w.material.fragmentShader
         .replace('float rf0 = 0.02;', 'float rf0 = 0.14;')
         .replace('reflectionSample + specularLight', 'reflectionSample * vec3( 0.72, 0.84, 0.62 ) + specularLight');
+      if (look) this._patchLook(w);
       if (wx) this._patchMax(w, wx);
       this.highKey = key;
       const orig = w.onBeforeRender;
@@ -162,8 +164,26 @@ export class Lake {
     this.low.visible = !cfg.reflection;
   }
 
-  // Max-only shader additions: roughness blur of the mirror (12 taps, wider with distance) and a finer ripple layer.
+  // D31 (high + max): Hoan Kiem is opaque jade/olive-green water. Body colour lit by the sky instead of the stock view-dependent scatter,
+  // lower Fresnel floor (looking down shows the murky body, grazing angles mirror the city), reflections dimmed by the murk (brown-green, not
+  // lime), and the ripple strength varies over ~250 m patches (calm glassy areas next to wind-ruffled ones) so the normal map tiling breaks up.
+  _patchLook(w) {
+    const u = w.material.uniforms;
+    u.uBody = { value: 0.6 }; // body brightness (linear gain on waterColor: the HDR scene is lit with sun 3.4 + sky)
+    u.uTint = { value: new THREE.Vector3(0.8, 0.86, 0.7) };
+    w.material.fragmentShader = w.material.fragmentShader
+      .replace('uniform float time;', 'uniform float time; uniform float uBody; uniform vec3 uTint;')
+      .replace('vec3 surfaceNormal = normalize( noise.xzy * vec3( 1.5, 1.0, 1.5 ) );', `float calm = texture2D( normalSampler, worldPosition.xz * 0.0041 + vec2( time * 0.011, time * 0.007 ) ).r;
+					float rip = mix( 0.28, 1.05, smoothstep( 0.38, 0.66, calm ) );
+					vec3 surfaceNormal = normalize( noise.xzy * vec3( 1.5 * rip, 1.0, 1.5 * rip ) );`)
+      .replace('float rf0 = 0.14;', 'float rf0 = 0.06;')
+      .replace('vec3 scatter = max( 0.0, dot( surfaceNormal, eyeDirection ) ) * waterColor;', 'vec3 scatter = waterColor * uBody * ( 0.75 + 0.25 * eyeDirection.y );')
+      .replace('reflectionSample * vec3( 0.72, 0.84, 0.62 ) + specularLight', 'reflectionSample * uTint + specularLight * 0.6');
+  }
+
+  // Shader additions for cfg.water (max, and high since D31): roughness blur of the mirror (taps, wider with distance) and a finer ripple layer.
   _patchMax(w, wx) {
+    const taps = wx.taps || 12;
     const u = w.material.uniforms;
     u.uBlur = { value: new THREE.Vector2(wx.blur / w.material.uniforms.mirrorSampler.value.image.width, wx.blur / w.material.uniforms.mirrorSampler.value.image.height) };
     u.uDetail = { value: wx.detail };
@@ -175,11 +195,11 @@ export class Lake {
 					vec3 reflectionSample = vec3( texture2D( mirrorSampler, muv ) );
 					{
 						vec2 br = uBlur * ( 0.45 + 0.55 * smoothstep( 8.0, 160.0, distance ) );
-						for ( int i = 0; i < 12; i ++ ) {
-							float a = float( i ) * 2.39996, r = sqrt( ( float( i ) + 0.5 ) / 12.0 );
+						for ( int i = 0; i < ${taps}; i ++ ) {
+							float a = float( i ) * 2.39996, r = sqrt( ( float( i ) + 0.5 ) / ${taps.toFixed(1)} );
 							reflectionSample += texture2D( mirrorSampler, muv + vec2( cos( a ), sin( a ) ) * r * br ).rgb;
 						}
-						reflectionSample /= 13.0;
+						reflectionSample /= ${(taps + 1).toFixed(1)};
 					}`);
   }
 

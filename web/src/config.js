@@ -24,6 +24,16 @@ export const CFG = {
   ao: { radius: 0.55, intensity: 1.0 },
   bloom: { strength: 0.1, radius: 0.45, threshold: 6 }, // threshold 6 (was 1.8): only the sun disc and its halo bloom; lit walls and clouds no longer spill a veil over the frame
   grade: { vignette: 0.22, warm: 1.0, saturation: 1.1 },
+  // D31 look (2026-12-23; ?look=0 = the values above). Calibrated with web/tools/grade_refs.py against 14 Wikimedia daytime photos of Hoan Kiem / Hanoi streets
+  // (data/raw/grade_refs, local): the game was darker (luma 0.31 vs 0.38), its blacks lifted (p2 0.105 vs 0.05) and greener (R/G 0.94 vs 1.05).
+  // grade (display space, after tone mapping): lift = black point, contrast = S-curve mix, wb = RGB gain, green = lime vegetation pulled toward olive.
+  look: {
+    exposure: 1.05,
+    grade: { vignette: 0.2, warm: 1.0, saturation: 1.0, lift: 0.035, contrast: 0.2, wb: [1.03, 1.0, 0.97], green: 0.3 },
+  },
+  // D31 eye adaptation defaults (per level: quality.*.autoExposure). key = log2 HDR luminance that keeps the base exposure; strength = share of the
+  // difference corrected (1 = full); minEv/maxEv = stops around the base; up/down = time constants (s) when brightening / darkening; every = frames per reading.
+  autoExposure: { key: -2.5, strength: 0.5, minEv: -0.7, maxEv: 0.6, up: 0.8, down: 1.6, every: 6 },
   camFov: 62,
   camNear: 0.06,
   camNearMax: 0.8, // near plane at altitude; far stuff needs the depth precision
@@ -81,7 +91,10 @@ export const CFG = {
   },
   quality: {
     low: { pixelRatio: 1, shadowSize: 1024, reflection: false, waterRes: 256, ao: { on: true, scale: 0.5, samples: 8 }, bloom: false, aa: 'fxaa', grain: 0.02 },
-    high: { pixelRatio: 1.25, shadowSize: 2048, reflection: true, waterRes: 512, ao: { on: true, scale: 0.6, samples: 8 }, bloom: true, aa: 'smaa', grain: 0.032 },
+    high: { pixelRatio: 1.25, shadowSize: 2048, reflection: true, waterRes: 512, ao: { on: true, scale: 0.6, samples: 8 }, bloom: true, aa: 'smaa', grain: 0.032,
+      // D31: eye adaptation, cloud shadows (strength = light taken by a cloud, size m, drift m/s), bloom on sunlit highlights, height fog, cheap mirror blur
+      autoExposure: true, clouds: { strength: 0.32, size: 300, speed: 3.5 }, bloomThreshold: 3.2, bloomStrength: 0.07,
+      hfog: { on: true, base: 0.78 }, water: { blur: 2.2, detail: 0.3, taps: 6, trees: false, grass: false } },
     // D22 "Tối đa" (strong PCs). Every heavy feature has its own knob here; URL ?cfg= cannot reach nested keys, edit this block to tune.
     // Target ~60 fps at 1440p on an RTX 3070-class GPU; on an iGPU it only has to run.
     max: {
@@ -96,7 +109,9 @@ export const CFG = {
       godrays: { on: true, scale: 0.5, samples: 40, intensity: 0.42, density: 0.9, decay: 0.965, threshold: 0.9, clamp: 5 },
       dof: { on: false, focus: 6, range: 5, strength: 5 }, // depth of field: off by default; focus/range in metres, strength = max blur radius (px)
       hfog: { on: true, base: 0.78, boost: 1.9, scaleH: 38, y0: -0.6 }, // height fog: density x base everywhere, plus boost x exp(-(y-y0)/scaleH) near the ground
-      water: { blur: 3.2, detail: 0.5, trees: true, grass: true }, // mirror blur (px), extra ripple detail, trees at LOD0 / grass in the mirror
+      water: { blur: 3.2, detail: 0.5, taps: 12, trees: true, grass: true }, // mirror blur (px), extra ripple detail, blur taps, trees at LOD0 / grass in the mirror
+      autoExposure: true, clouds: { strength: 0.35, size: 300, speed: 3.5 }, bloomThreshold: 2.6, // D31 (see high)
+      grade: { vignette: 0.26 }, // D31: a touch more vignette with the film grain at max
       grass: { density: 2, range: 1.5 },
       trees: { lod0: 1.5, far: 1.35, translucency: 0.55, impostorShadow: true },
     },

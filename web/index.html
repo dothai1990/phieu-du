@@ -6,6 +6,7 @@
 <title>Phiêu Du</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="src/style.css">
+<link rel="stylesheet" href="src/startscreen.css">
 <script type="importmap">
 {
   "imports": {
@@ -24,6 +25,20 @@
   <div id="edgehint" style="position:absolute;left:50%;bottom:16%;transform:translateX(-50%);font-size:14px;opacity:0;transition:opacity .5s;pointer-events:none;text-shadow:0 1px 4px rgba(0,0,0,.7)">Hết khu vực</div>
   <div id="hinthint">H &nbsp;Phím</div>
 </div>
+
+<section id="where" class="screen" hidden>
+  <h1>Bạn muốn đến đâu?</h1>
+  <div id="wPick" class="wpane">
+    <div id="wList" class="wlist"></div>
+    <form id="wSearch" class="wsearch" hidden>
+      <input id="wQ" type="search" placeholder="Gõ tên một nơi, ví dụ Hồ Gươm" maxlength="120" autocomplete="off" spellcheck="false">
+      <button class="primary" type="submit">Tìm</button>
+    </form>
+    <p id="wMsg" class="wmsg" hidden></p>
+  </div>
+  <div id="wAsk" class="wpane" hidden></div>
+  <div id="wBuild" class="wpane" hidden></div>
+</section>
 
 <section id="start" class="screen">
   <h1>Phiêu Du</h1>
@@ -56,6 +71,7 @@
     </div>
   </div>
   <div class="row">
+    <button class="link" id="btnWhere">Đi nơi khác</button>
     <button class="link" data-open="hints">Phím</button>
     <button class="link" data-open="credits">Nguồn dữ liệu</button>
   </div>

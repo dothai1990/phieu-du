@@ -10,7 +10,7 @@ SKIP_EXT = (".blend", ".blend1", ".part", ".log", ".done", ".tmp")  # local junk
 # D30 height sources: the Google 2.5D tile (1.6 GB) + manifests and the GBA cut stay local; the tracked data/raw/heights/<region>.json
 # is what the build reads, and `python pipeline/heights_sidecar.py <region>` re-fetches both caches (resumable) when it must be regenerated.
 # POI source caches (Overpass + Overture, ~14 MB): `python pipeline/poi_facade.py --region <id> --fetch` re-downloads; data/raw/poi/<id>.json is tracked.
-LOCAL_ONLY_DIRS = ("facade_refs/", "heights/google/", "heights/gba/", "poi/ha-noi/")
+LOCAL_ONLY_DIRS = ("facade_refs/", "grade_refs/", "heights/google/", "heights/gba/", "poi/ha-noi/")
 LOCAL_ONLY_KEEP = ("refs.json",)
 
 

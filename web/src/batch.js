@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { isNoCol } from './assets.js';
 
-const COL_DROP = ['normal', 'uv', 'color', '_ba', '_bl', '_el', '_ao']; // collision copies keep position + index only
+const COL_DROP = ['normal', 'uv', 'color', '_ba', '_bl', '_el', '_ao', '_gi']; // collision copies keep position + index only
 const VSTEP = 1 << 15;                                                  // vertices copied per step (one cell mesh may be split over steps)
 const CHUNK = 1 << 19;                                                  // elements copied per step when a group buffer is regrown (2 MB of Float32)
 const _m = new THREE.Matrix4(), _n = new THREE.Matrix3();
@@ -147,6 +147,7 @@ export class TileBatcher {
     if (e.vcount + vn > e.vcap || e.icount + inn > e.icap) yield* this._growSteps(e, layoutGeo, e.vcount + vn, e.icount + inn);
     const g = e.mesh.geometry;
     g.index.array.fill(0, part.i0, part.i0 + inn); // stale tail (a shifted-out part) must not draw
+    g.index.addUpdateRange(part.i0, inn); g.index.needsUpdate = true; // upload the zeros too: the GPU copy past icount still holds old indices after an unload
     e.vcount += vn; e.icount += inn; e.parts.push(part);
     g.setDrawRange(0, e.icount);
     return { e, part };

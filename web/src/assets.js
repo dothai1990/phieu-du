@@ -235,7 +235,7 @@ export function mergeTiles(root, { cell = 100, tile = 300 } = {}) {
     for (const o of g.meshes) {
       o.visible = false; o.castShadow = false; o.userData.collisionOnly = true;
       // collision needs positions + index only
-      for (const k of ['normal', 'uv', 'color', '_ba', '_bl', '_el', '_ao']) o.geometry.deleteAttribute(k);
+      for (const k of ['normal', 'uv', 'color', '_ba', '_bl', '_el', '_ao', '_gi']) o.geometry.deleteAttribute(k);
     }
     tiles.push(mesh);
   }
@@ -290,7 +290,7 @@ export function* mergeTileSteps(root, key, getMat, sink = null) {
       if (isNoCol(o)) { drop.push(o); continue; } // only ever drawn: the merged copy replaces it
       o.visible = false; o.castShadow = false; o.userData.collisionOnly = true;
       o.material = getMat(o.material, false); // never drawn: no primer sample
-      for (const k of ['normal', 'uv', 'color', '_ba', '_bl', '_el', '_ao']) o.geometry.deleteAttribute(k);
+      for (const k of ['normal', 'uv', 'color', '_ba', '_bl', '_el', '_ao', '_gi']) o.geometry.deleteAttribute(k);
       cols.push(o);
     }
     yield;

@@ -55,7 +55,7 @@ def cable(S, p0, p1, sag, col, r=.012, seg=6):
         kit.tube(S, a, b, r, col, 3)
 
 
-SIDEWALK_H = .12
+SIDEWALK_H = .15             # D31: = groundgen.APRON_H (raised pavement behind the kerb)
 
 
 def sidewalk(S, f, L, width, rng):
@@ -152,8 +152,8 @@ def build(roads, buildings, bounds, lake, own=None, spans_out=None):
         d, q, tag = sg.nearest(m, 40.0)
         walk = 0.0
         if q is not None:      # sidewalk = space between facade and the road edge (road half-width from its class)
-            walk = min(2.2, d - G.ROADS.get(hw_of.get(tag, "residential"), (6, 0, ""))[0] / 2 - .3)
-        if walk >= 1.0 and xmin < m[0] < xmax and ymin < m[1] < ymax and not G.on_water(m, lake):
+            walk = min(4.0, d - G.ROADS.get(hw_of.get(tag, "residential"), (6, 0, ""))[0] / 2 - G.KERB_W - G.APRON_W)   # D31: facade up to the groundgen apron
+        if walk >= 0.25 and xmin < m[0] < xmax and ymin < m[1] < ymax and not G.on_water(m, lake):
             sidewalk(sides.setdefault(G.cell_of(*m), Soup()), f, L, walk, rng)
         else:
             walk = 0.0

@@ -1,0 +1,50 @@
+{
+ "21.026693,105.836611": {
+  "name": "Văn Miếu",
+  "context": "Hà Nội, Việt Nam",
+  "label": "Văn Miếu — Hà Nội, Việt Nam",
+  "name_en": null,
+  "lat": 21.026693,
+  "lon": 105.836611,
+  "bbox": {
+   "south": 21.0266431,
+   "north": 21.0267431,
+   "west": 105.8365613,
+   "east": 105.8366613
+  },
+  "osm": "node/8234749164",
+  "category": "railway",
+  "type": "stop",
+  "kind": "landmark",
+  "country_code": "vn",
+  "importance": 0.2249,
+  "route": "direct",
+  "via": "van mieu",
+  "score": 0.6662,
+  "match": 1.0
+ },
+ "10.462227,105.637305": {
+  "name": "Khu phố Văn Miếu",
+  "context": "Cao Lãnh, Tỉnh Đồng Tháp, Việt Nam",
+  "label": "Khu phố Văn Miếu — Cao Lãnh, Tỉnh Đồng Tháp, Việt Nam",
+  "name_en": null,
+  "lat": 10.462227,
+  "lon": 105.637305,
+  "bbox": {
+   "south": 10.4567748,
+   "north": 10.4679552,
+   "west": 105.6323541,
+   "east": 105.6422267
+  },
+  "osm": "relation/21194548",
+  "category": "boundary",
+  "type": "administrative",
+  "kind": "district",
+  "country_code": "vn",
+  "importance": 0.1601,
+  "route": "direct",
+  "via": "van mieu",
+  "score": 0.62,
+  "match": 0.85
+ }
+}

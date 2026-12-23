@@ -133,6 +133,8 @@ def gutter(N, lot, e, f, rs):
 def lot_roof_edges(N, lot):
     if not BH5.ON or lot.get("whole") or "edges" not in lot or lot.get("_mod") is not None:
         return
+    if lot.get("_raised"):                                   # D31 mái tôn chống nóng: roof floats on posts, no eave/gutter at the wall top
+        return
     typ, H, seed = lot["typ"], lot["H"], lot["seed"]
     if typ == BG.T_MOD:
         return

@@ -225,7 +225,11 @@ export class TileStream {
     const j = this.job, start = now();
     do {
       const s0 = now();
-      const r = j.gen.next();
+      let r;
+      try { r = j.gen.next(); } catch (err) {               // a throw mid-attach must not strand a half-reserved part in 'attaching'
+        console.warn('stream: attach failed', j.tile.key, err?.message || err);
+        this.batcher.removeTile(j.tile.key); this.job = null; j.tile.state = 'error'; j.tile.errAt = now(); this.stats.errors++; return;
+      }
       const ms = now() - s0;
       j.ms += ms; j.steps++; j.maxStep = Math.max(j.maxStep, ms);
       if (this.prof) this.prof.push({ t: s0, k: 'attach', key: j.tile.key, l: (typeof r.value === 'string' ? r.value : this._lbl) || 'end', ms: +ms.toFixed(2) });

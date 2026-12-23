@@ -286,6 +286,10 @@ const PAVE_MAP = (ao) => /* glsl */`
   col *= mix(vec3(1.0), vec3(0.85, 0.95, 0.7), wall * 0.25);
   // vertical faces (kerbs, plinths): plain concrete, vertex colour still applies
   col = mix(vec3(0.16, 0.155, 0.145) * (0.8 + 0.4 * pN(vec2(vGW.x + vGW.z, vGW.y) * 5.0)), col, top);
+  // D31 granite kerb top (groundgen KERB_TOP = 0.16 m, 1 cm over the 0.15 m apron): speckled grey stone, worn, grime where it meets the wall shade
+  if (top * step(0.155, vGW.y) * step(vGW.y, 0.168) > 0.5) {
+    col = vec3(0.35, 0.34, 0.325) * (0.84 + 0.32 * pN(p * 43.0)) * (0.88 + 0.24 * pN(p * 2.7 + 6.0)) * (1.0 - 0.35 * stain) * (1.0 - 0.3 * wall);
+  }
   diffuseColor.rgb = col;
   pvH = h; pvK = dl * (1.0 - smoothstep(0.012, 0.05, fw));
 }
@@ -327,3 +331,138 @@ export function patchPavementMaterial(mat) {
 export const isPavementMaterial = (m) => !!m && m.name === 'M_pavement';
 
 export const isGrassMaterial = (m) => !!m && /grass/i.test(m.name || '');
+
+// ---- Asphalt (M_asphalt, D31 real streets) --------------------------------------------------------------------------------------------
+// Why: the road was one flat grey sheet. pipeline/groundgen.py (_street) now gives kerbed roads road-local data: uv = (s/4, t/4) with s = metres
+// along the way (mod 72) and t = lateral metres (+ left); COLOR_0 bytes R = junction-mouth distance, G = zebra distance, B = half width + paint
+// profile (see groundgen.py header of the D31 block). From that the shader draws worn white paint (edge / centre / lane lines, zebras at the
+// OSM footway=crossing ways, stop lines on the approach half), a concrete gutter with drain grates and wet stains, tyre tracks, repair patches,
+// cracks and manhole lids. Old tiles (grey vertex colour, B >= 219) keep the v2 look. Far away the detail fades to its average.
+const ROAD_DECL = /* glsl */`
+varying vec3 vRW; varying vec2 vRUv;
+float rH(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float rN(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(rH(i), rH(i + vec2(1.0, 0.0)), f.x), mix(rH(i + vec2(0.0, 1.0)), rH(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+// antialiased band of width w around c; thinner than a pixel -> fades to its coverage
+float rBand(float x, float c, float w, float fw) { fw = max(fw, 1e-4); return clamp((w * 0.5 - abs(x - c)) / fw + 0.5, 0.0, 1.0) * min(1.0, 2.0 * w / fw); }
+float rHW(float i) { return i < 0.5 ? 2.0 : i < 1.5 ? 2.5 : i < 2.5 ? 3.0 : i < 3.5 ? 3.25 : i < 4.5 ? 3.5 : i < 5.5 ? 4.5 : i < 6.5 ? 5.5 : 7.0; } // = groundgen.MARK_HW
+vec3 rSrgb(vec3 c) { return mix(c * 12.92, 1.055 * pow(max(c, vec3(1e-6)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)) * 255.0; }
+float rWet = 0.0;
+`;
+
+const ROAD_MAP = /* glsl */`
+#include <map_fragment>
+{
+  vec2 w = vRW.xz;
+  float l = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+  float fw = length(fwidth(w));
+  float dq = 1.0 - smoothstep(0.03, 0.2, fw);
+  float k = 0.88 + 0.24 * rN(w * 0.09);
+  k *= 1.0 + 0.1 * (rN(w * 0.31 + 9.0) - 0.5) - 0.1 * (rN(w * 0.18 + 40.0) - 0.5);
+  k *= 1.0 + (rN(w * 7.0) - 0.5) * 0.16 * dq + (rN(w * 23.0) - 0.5) * 0.1 * dq;
+  vec3 col = vec3(l * 0.95) * vec3(1.03, 1.0, 0.95) * k;
+#ifdef RD_VC
+  vec3 code = rSrgb(vColor.rgb);
+#else
+  vec3 code = vec3(255.0);
+#endif
+  if (code.b > 219.0) {
+#ifdef RD_VC
+    col *= vColor.rgb; // legacy tile: per-road grey tone
+#endif
+  } else {
+    float cb = floor((code.b - 52.0) / 3.0 + 0.5);
+    float hwI = floor(cb / 6.0 + 0.01), mode = cb - hwI * 6.0;
+    float hw = rHW(hwI);
+    float dj = (code.r - 52.0) / 6.0 - 2.0, dz = (code.g - 52.0) / 6.0;
+    float s = vRUv.x * 4.0, t = vRUv.y * 4.0, at = abs(t);
+    float fs = max(fwidth(s), 1e-4), ft = max(fwidth(t), 1e-4), fz = max(fwidth(dz), 1e-4);
+    bool one = mode > 3.5;
+    float lanes = one ? max(1.0, floor(2.0 * hw / 3.2 + 0.3)) : max(1.0, floor(hw / 3.2 + 0.3));
+    float lw = one ? 2.0 * hw / lanes : hw / lanes;
+    float inJ = 1.0 - smoothstep(-0.5, 1.5, dj);
+    // tyre tracks: two darker polished bands per lane
+    float lt = one ? mod(t + hw, lw) : mod(at, lw);
+    float tyre = (rBand(lt, lw * 0.5 - 0.8, 0.6, ft) + rBand(lt, lw * 0.5 + 0.8, 0.6, ft)) * (0.55 + 0.45 * rN(vec2(s * 0.05, t))) * (1.0 - inJ);
+    col *= 1.0 - 0.12 * tyre;
+    // repair patches: rectangles in road coordinates (darker new tar or bleached old)
+    vec2 pc = vec2(floor(s / 6.0), floor((t + 8.0) / 2.4)), pf = vec2(fract(s / 6.0), fract((t + 8.0) / 2.4));
+    vec2 pin = vec2(0.08 + 0.3 * rH(pc + 1.3), 0.08 + 0.3 * rH(pc + 8.1));
+    float inPatch = step(0.9, rH(pc + 3.7)) * rBand(pf.x, 0.5, 1.0 - 2.0 * pin.x, fs / 6.0) * rBand(pf.y, 0.5, 1.0 - 2.0 * pin.y, ft / 2.4) * step(at, hw - 0.45);
+    col = mix(col, col * (rH(pc + 5.0) > 0.5 ? 0.7 : 1.16), inPatch);
+    // cracks: noise iso-lines stretched along the road, near only
+    float cn = abs(rN(vec2(s * 0.35, t * 1.6) + 17.0) - 0.5);
+    col *= 1.0 - 0.45 * (1.0 - smoothstep(0.004, 0.012 + fw * 1.5, cn)) * smoothstep(0.55, 0.75, rN(vec2(s, t) * 0.11 + 4.0)) * dq;
+    // gutter: 35 cm concrete strip at the kerb, a joint every metre, grime in the corner
+    float gut = smoothstep(hw - 0.35 - ft, hw - 0.35 + ft, at);
+    vec3 gc = vec3(0.30, 0.29, 0.27) * (0.85 + 0.3 * rN(w * 3.0)) * (1.0 - 0.35 * rBand(mod(s, 1.0), 0.5, 0.02, fs) * dq);
+    gc *= 1.0 - 0.5 * smoothstep(hw - 0.12, hw, at);
+    col = mix(col, gc, gut);
+    // wet stains along the gutter (darker + glossy)
+    rWet = smoothstep(0.5, 0.72, rN(vec2(s * 0.12, at * 0.6) + 23.0)) * smoothstep(hw - 1.3, hw - 0.25, at) * (1.0 - inJ);
+    col *= 1.0 - 0.38 * rWet;
+    // drain grate every 24 m per side, in the gutter
+    float sg = mod(s + (t > 0.0 ? 12.0 : 0.0), 24.0);
+    float drain = rBand(sg, 12.0, 0.62, fs) * rBand(at, hw - 0.19, 0.34, ft) * (1.0 - inJ);
+    float slot = rBand(fract(sg * 16.0), 0.5, 0.45, fs * 16.0);
+    col = mix(col, mix(vec3(0.025), vec3(0.12, 0.11, 0.10), slot * dq + (1.0 - dq) * 0.4), drain);
+    // manhole lid every 36 m at a hashed lateral spot
+    float ms = mod(s, 36.0) - 18.0;
+    float mt = (rH(vec2(floor(s / 36.0), 2.0)) - 0.5) * max(0.0, hw - 1.3) * 1.4;
+    float mr = length(vec2(ms, t - mt));
+    float lid = (1.0 - smoothstep(0.3, 0.3 + fw, mr)) * step(2.4, hw) * (1.0 - inJ);
+    col = mix(col, vec3(0.07, 0.065, 0.06) * (0.8 + 0.2 * rBand(fract((ms + t) * 12.0), 0.5, 0.5, fw * 12.0) * dq), lid);
+    col = mix(col, vec3(0.17, 0.165, 0.16), rBand(mr, 0.33, 0.05, fw) * step(2.4, hw) * (1.0 - inJ) * dq);
+    // paint
+    float paint = 0.0;
+    float dash = rBand(mod(s, 9.0), 1.5, 3.0, fs), clr = step(3.4, dz) * smoothstep(0.5, 2.0, dj);
+    if (mode > 0.5) {
+      float edgeOn = (abs(mode - 2.0) < 0.5 || abs(mode - 3.0) < 0.5 || abs(mode - 5.0) < 0.5) ? 1.0 : 0.0;
+      paint = edgeOn * rBand(at, hw - 0.5, 0.15, ft) * smoothstep(0.5, 2.0, dj);
+      if (!one) {
+        paint = max(paint, rBand(t, 0.0, 0.15, ft) * (abs(mode - 3.0) < 0.5 ? 1.0 : dash) * clr);
+        for (float q = 1.0; q < 4.0; q += 1.0) if (q < lanes) paint = max(paint, rBand(at, q * lw, 0.12, ft) * dash * clr);
+      } else {
+        for (float q = 1.0; q < 6.0; q += 1.0) if (q < lanes) paint = max(paint, rBand(t + hw, q * lw, 0.12, ft) * dash * clr);
+      }
+    }
+    // zebra (any kerbed road with an OSM crossing): 3 m long bars parallel to the road, 0.5 m paint / 0.5 m gap
+    paint = max(paint, rBand(dz, 0.0, 3.0, fz) * rBand(fract((t + hw + 0.25) / 1.0), 0.5, 0.5, ft) * step(at, hw - 0.6));
+    // stop line 0.4 m wide, 1.2 m before the zebra, on the half where traffic comes in (right-hand traffic; one-way = along the way)
+    float gdot = dFdx(dz) * dFdx(s) + dFdy(dz) * dFdy(s); // < 0: the crossing is ahead (+s)
+    float app = one ? step(gdot, 0.0) : (gdot < 0.0 ? step(t, 0.0) : step(0.0, t));
+    paint = max(paint, rBand(dz, 2.7, 0.4, fz) * app * step(at, hw - 0.4) * step(0.5, mode));
+    float wear = clamp(smoothstep(0.25, 0.75, rN(vec2(s * 0.7, t * 2.0) + 50.0)) * 0.5 + 0.5 * mix(0.6, smoothstep(0.2, 0.6, rN(w * 6.0)), dq), 0.0, 1.0);
+    wear *= 1.0 - 0.6 * tyre;
+    col = mix(col, vec3(0.6, 0.6, 0.56) * (0.9 + 0.1 * k), paint * wear * 0.92);
+    rWet *= 1.0 - paint;
+  }
+  diffuseColor.rgb = col;
+}
+`;
+
+// Returns true when patched. Shares GROUND (no textures needed: it reads the glb asphalt photo for grain). Chains any earlier onBeforeCompile;
+// buildingmat.setupAO wraps this one later and keeps the baked _ao working.
+export function patchAsphaltMaterial(mat) {
+  if (!mat || mat.name !== 'M_asphalt') return false;
+  if (mat.userData.roadPatched === mat.uuid) return true;
+  mat.userData.roadPatched = mat.uuid;
+  const prevCompile = mat.onBeforeCompile;
+  mat.onBeforeCompile = function (sh, r) {
+    prevCompile?.call(this, sh, r);
+    const vc = this.vertexColors ? '#define RD_VC 1\n' : '';
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', 'varying vec3 vRW; varying vec2 vRUv;\n#include <common>')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n vRW = (modelMatrix * vec4(transformed, 1.0)).xyz; vRUv = uv;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\n' + vc + ROAD_DECL)
+      .replace('#include <map_fragment>', ROAD_MAP)
+      .replace('#include <color_fragment>', '')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor *= mix(1.0, 0.35, rWet);');
+  };
+  mat.customProgramCacheKey = () => 'road-asphalt-d31' + (mat.vertexColors ? 'c' : '');
+  mat.needsUpdate = true;
+  return true;
+}

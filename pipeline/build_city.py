@@ -13,7 +13,7 @@ sys.path.insert(0, HERE)
 import bpy, mathutils, numpy as np  # noqa: E402
 from mathutils import Vector  # noqa: E402
 import geo, osmdata as O, zone as Z, citygen as C, groundgen as G, trees as T, wires as W, bldg as BG  # noqa: E402
-import bh5 as BH5, ao as AO, neardetail as ND, rooftop as RP, signage as SG, tiles as TL, tilebuild as TB  # noqa: E402
+import bh5 as BH5, ao as AO, gi as GI, neardetail as ND, rooftop as RP, signage as SG, tiles as TL, tilebuild as TB  # noqa: E402
 
 ROOT = os.path.dirname(HERE)
 WORK = os.path.join(ROOT, "data", "work")
@@ -351,9 +351,17 @@ def soup_to_object(name, paths, M, ao_hm=None):
         ex = np.concatenate([z["ex"] if "ex" in z.files else np.zeros((len(z["pos"]), 4), np.float32) for z in zs])
     has_ex = bool(np.abs(ex).sum() > 0)
     cols = [pos, uv, col.astype(np.float32)] + ([ex] if has_ex else [])
-    has_ao = ao_hm is not None and name.startswith(("Bldg_", "Ground_"))
-    if has_ao:       # baked per-corner AO (contract: float vertex attribute _AO on every Bldg_* / Ground_* primitive)
-        cols.append((AO.bake(ao_hm, pos) if not name.startswith("Ground_Base") else np.ones(len(pos), np.float32))[:, None])
+    gi_on = os.environ.get("BAKE_GI") != "0"            # BAKE_GI=0: old contract (only _AO on Bldg_/Ground_), for before/after checks
+    facade = gi_on and ao_hm is not None and name.startswith(("Near_", "Detail_"))
+    has_ao = ao_hm is not None and (name.startswith(("Bldg_", "Ground_")) or facade)
+    if has_ao:       # baked per-corner light (D31): _AO sky visibility + _GI one-bounce sun (pipeline/gi.py) on Bldg_/Ground_/Near_/Detail_
+        if not gi_on:
+            l_ao, l_gi = (AO.bake(ao_hm, pos) if not name.startswith("Ground_Base") else np.ones(len(pos), np.float32)), None
+        elif name.startswith("Ground_Base"):
+            l_ao, l_gi = np.ones(len(pos), np.float32), np.zeros(len(pos), np.float32)
+        else:
+            l_ao, l_gi = GI.bake(ao_hm, pos, facade=facade)
+        cols += ([l_gi[:, None]] if l_gi is not None else []) + [l_ao[:, None]]        # AO stays the last column
     key = np.concatenate(cols, axis=1)
     uniq, inv = np.unique(key, axis=0, return_inverse=True)
     inv = inv.reshape(-1)
@@ -389,6 +397,8 @@ def soup_to_object(name, paths, M, ao_hm=None):
         ee = me.attributes.new("_el", "FLOAT", "POINT"); ee.data.foreach_set("value", uniq[:, 12].astype(np.float32))   # = facade wall length (m), 0 on roofs
     if has_ao:
         eo = me.attributes.new("_ao", "FLOAT", "POINT"); eo.data.foreach_set("value", uniq[:, -1].astype(np.float32))
+        if gi_on:
+            eg = me.attributes.new("_gi", "FLOAT", "POINT"); eg.data.foreach_set("value", uniq[:, -2].astype(np.float32))
     for m in used:
         me.materials.append(M[C.MATS[m]])
     ob = bpy.data.objects.new(name, me)
@@ -532,13 +542,13 @@ def _export_nodes(names, path, M, ao_hm=None, near=False, cells=None):
     objs = []
     for nm in names:
         cd = cells or CELLS
-        ob = soup_to_object(nm, TL.city_paths(cd, nm) if not near else os.path.join(cd, nm + ".npz"), M, None if near else ao_hm)
+        ob = soup_to_object(nm, TL.city_paths(cd, nm) if not near else os.path.join(cd, nm + ".npz"), M, ao_hm)
         if ob:
             bpy.context.scene.collection.objects.link(ob); objs.append(ob)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     if objs:
         if near:      # same settings as step_near: coarser Draco quantisation, no NORMAL (all faces flat)
-            export_glb(objs, path, quant=dict(position=14, normal=8, texcoord=12, color=8), export_normals=bool(os.environ.get("NEAR_NORMALS")))
+            export_glb(objs, path, quant=dict(position=14, normal=8, texcoord=12, color=8, generic=10), export_normals=bool(os.environ.get("NEAR_NORMALS")))
         else:
             export_glb(objs, path)
         import glb_patch
@@ -580,8 +590,8 @@ def step_tiles():
                 TL.write_atomic(os.path.join(td, fn), b)
             elif os.path.exists(os.path.join(td, fn)):
                 os.remove(os.path.join(td, fn))
-        fc = TL.fingerprint([p for nm in city_by_t.get(t, []) for p in TL.city_paths(CELLS, nm)], "city|%s|%s|%s" % (TL.TILE_FORMAT, hm_fp, bver)) if t in city_by_t else ""
-        fn_ = TL.fingerprint([os.path.join(CELLS, nm + ".npz") for nm in near_by_t.get(t, [])], "near|%s|%s|%s" % (TL.TILE_FORMAT, bver, os.environ.get("NEAR_NORMALS", ""))) if t in near_by_t else ""
+        fc = TL.fingerprint([p for nm in city_by_t.get(t, []) for p in TL.city_paths(CELLS, nm)], "city|%s|%s|%s|gi%s" % (TL.TILE_FORMAT, hm_fp, bver, GI.baked_sun())) if t in city_by_t else ""
+        fn_ = TL.fingerprint([os.path.join(CELLS, nm + ".npz") for nm in near_by_t.get(t, [])], "near|%s|%s|%s|%s|gi%s" % (TL.TILE_FORMAT, bver, os.environ.get("NEAR_NORMALS", ""), hm_fp, GI.baked_sun())) if t in near_by_t else ""
         fps[t] = (fc, fn_)
         import hashlib
         gen[t] = hashlib.sha256(("|".join([TL.TILE_FORMAT, bver, fc, fn_, hashlib.sha256(pb or b"").hexdigest(), hashlib.sha256(tb or b"").hexdigest()])).encode()).hexdigest()[:8]
@@ -612,7 +622,7 @@ def step_tiles():
             if kind == "city":
                 n = _export_nodes(city_by_t[t], os.path.join(td, "city.glb"), M, ao_hm)
             else:
-                n = _export_nodes(near_by_t[t], os.path.join(td, "near.glb"), M, near=True)
+                n = _export_nodes(near_by_t[t], os.path.join(td, "near.glb"), M, ao_hm, near=True)
             TL.write_atomic(os.path.join(wd, kind + ".done"), fp.encode())         # marker last
             log("tile", TL.tkey(t), kind, n, "tris  (%d/%d, %.0fs)" % (k + 1, len(jobs), time.time() - t0))
         if feat_todo:
@@ -666,7 +676,7 @@ def _opt(argv, name, default=None):
     return argv[argv.index(name) + 1] if name in argv else default
 
 
-GEN_FILES = ("ao.py", "bh5.py", "bldg.py", "build_city.py", "citygen.py", "geo.py", "glb_patch.py", "groundgen.py", "kit.py", "neardetail.py", "osmdata.py", "prim.py", "region.py", "roofedge.py",
+GEN_FILES = ("ao.py", "gi.py", "bh5.py", "bldg.py", "build_city.py", "citygen.py", "geo.py", "glb_patch.py", "groundgen.py", "kit.py", "neardetail.py", "osmdata.py", "prim.py", "region.py", "roofedge.py",
              "poi_facade.py", "rooftop.py", "signage.py", "tilebuild.py", "tiles.py", "trees.py", "wires.py", "winunit.py", "wlayout.py", "zone.py",
              "styles/__init__.py", "styles/hanoi.py")     # sources that shape tile content (not previews/checks)
 
@@ -678,6 +688,7 @@ def _gen_id(rc):
     for f in GEN_FILES:
         h.update(f.encode()); h.update(open(os.path.join(HERE, f), "rb").read())
     h.update(json.dumps(rc.raw, sort_keys=True).encode())
+    h.update(("gi-sun %r" % (GI.baked_sun(),)).encode())       # baked light follows the default sun of web/src/config.js
     root = os.path.dirname(HERE)
     for rel in (rc.raw.get("heightsSidecar"), "data/raw/poi/%s.json" % rc.id):   # data that shapes tiles: heights (D4) + POI classes
         if rel and os.path.exists(os.path.join(root, rel)):
@@ -718,7 +729,7 @@ def tile_export(rc, t, wd, M, gen):
     ao_hm = AO.load_hmap(os.path.join(wd, "hmap.npz"))
     names = TL.export_names(cdir)
     nc = _export_nodes(names, os.path.join(td, "city.glb"), M, ao_hm, cells=cdir)
-    nn = _export_nodes([n for v in TL.split_near(cdir).values() for n in v], os.path.join(td, "near.glb"), M, near=True, cells=cdir)
+    nn = _export_nodes([n for v in TL.split_near(cdir).values() for n in v], os.path.join(td, "near.glb"), M, ao_hm, near=True, cells=cdir)
     props = TL.split_props(cdir).get(t)
     for fn, b in (("props.json", TL.dump_json({"props": props, "info": TL.PROPS_INFO}) if props else None),
                   ("trees.json", open(os.path.join(wd, "trees.json"), "rb").read() if json.load(open(os.path.join(wd, "trees.json"), encoding="utf8"))["trees"] else None)):

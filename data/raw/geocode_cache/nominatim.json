@@ -1276,6 +1276,45 @@
 ],
 "status": 200
 },
+"hồ gươm||8": {
+"body": [
+{
+"address": {
+"city": "Hà Nội",
+"country": "Việt Nam",
+"country_code": "vn",
+"suburb": "Phường Hoàn Kiếm"
+},
+"addresstype": "lake",
+"boundingbox": [
+"21.0259534",
+"21.0316445",
+"105.8511725",
+"105.8535692"
+],
+"category": "water",
+"display_name": "Hồ Hoàn Kiếm, Phường Hoàn Kiếm, Hà Nội, 11024, Việt Nam",
+"importance": 0.44650336583499306,
+"lat": "21.0288313",
+"lon": "105.8525357",
+"name": "Hồ Hoàn Kiếm",
+"namedetails": {
+"alt_name": "Hồ Gươm",
+"name": "Hồ Hoàn Kiếm",
+"name:en": "Hoàn Kiếm Lake",
+"name:ja": "ホアンキエム湖",
+"name:vi": "Hồ Hoàn Kiếm",
+"name:zh": "还剑湖",
+"old_name": "Hồ Lục Thủy"
+},
+"osm_id": 198437,
+"osm_type": "relation",
+"place_rank": 20,
+"type": "lake"
+}
+],
+"status": 200
+},
 "hồ hoàn kiếm||8": {
 "body": [
 {
@@ -1558,6 +1597,10 @@
 "status": 200
 },
 "nha tho lon ha noi||8": {
+"body": [],
+"status": 200
+},
+"nhà thờ lớn hà nội||8": {
 "body": [],
 "status": 200
 },
@@ -2673,6 +2716,291 @@
 "status": 200
 },
 "van mieu quoc tu giam||8": {
+"body": [
+{
+"address": {
+"city": "Hà Nội",
+"country": "Việt Nam",
+"country_code": "vn",
+"suburb": "Phường Văn Miếu - Quốc Tử Giám"
+},
+"addresstype": "religious",
+"boundingbox": [
+"21.0273173",
+"21.0302821",
+"105.8351368",
+"105.8368658"
+],
+"category": "landuse",
+"display_name": "Văn Miếu - Quốc Tử Giám, Phường Văn Miếu - Quốc Tử Giám, Hà Nội, 11508, Việt Nam",
+"importance": 0.4396350872746759,
+"lat": "21.0287903",
+"lon": "105.8359533",
+"name": "Văn Miếu - Quốc Tử Giám",
+"namedetails": {
+"alt_name": "Temple of Confucius",
+"name": "Văn Miếu - Quốc Tử Giám",
+"name:en": "Temple of Literature",
+"name:vi": "Văn Miếu - Quốc Tử Giám",
+"name:zh": "文廟"
+},
+"osm_id": 1582902103,
+"osm_type": "way",
+"place_rank": 24,
+"type": "religious"
+},
+{
+"address": {
+"city": "Hà Nội",
+"country": "Việt Nam",
+"country_code": "vn",
+"suburb": "Phường Văn Miếu - Quốc Tử Giám"
+},
+"addresstype": "suburb",
+"boundingbox": [
+"21.0077057",
+"21.0304393",
+"105.8296874",
+"105.8415692"
+],
+"category": "boundary",
+"display_name": "Phường Văn Miếu - Quốc Tử Giám, Hà Nội, 11508, Việt Nam",
+"importance": 0.35585735640848576,
+"lat": "21.0191312",
+"lon": "105.8361676",
+"name": "Phường Văn Miếu - Quốc Tử Giám",
+"namedetails": {
+"name": "Phường Văn Miếu - Quốc Tử Giám",
+"name:en": "Van Mieu - Quoc Tu Giam Ward",
+"name:ja": "ヴァンミエウ=クォットゥーザム坊",
+"name:vi": "Phường Văn Miếu - Quốc Tử Giám"
+},
+"osm_id": 19331655,
+"osm_type": "relation",
+"place_rank": 12,
+"type": "administrative"
+}
+],
+"status": 200
+},
+"van mieu||8": {
+"body": [
+{
+"address": {
+"city": "Hà Nội",
+"country": "Việt Nam",
+"country_code": "vn",
+"suburb": "Phường Văn Miếu - Quốc Tử Giám"
+},
+"addresstype": "railway",
+"boundingbox": [
+"21.0266431",
+"21.0267431",
+"105.8365613",
+"105.8366613"
+],
+"category": "railway",
+"display_name": "Văn Miếu, Phố Quốc Tử Giám, Thanh Giám, Phường Văn Miếu - Quốc Tử Giám, Hà Nội, 11508, Việt Nam",
+"importance": 0.22489365626900393,
+"lat": "21.0266931",
+"lon": "105.8366113",
+"name": "Văn Miếu",
+"namedetails": {
+"name": "Văn Miếu",
+"name:vi": "Văn Miếu",
+"name:zh": "文廟"
+},
+"osm_id": 8234749164,
+"osm_type": "node",
+"place_rank": 30,
+"type": "stop"
+},
+{
+"address": {
+"city": "Cao Lãnh",
+"country": "Việt Nam",
+"country_code": "vn",
+"state": "Tỉnh Đồng Tháp",
+"suburb": "Phường Cao Lãnh"
+},
+"addresstype": "neighbourhood",
+"boundingbox": [
+"10.4567748",
+"10.4679552",
+"105.6323541",
+"105.6422267"
+],
+"category": "boundary",
+"display_name": "Khu phố Văn Miếu, Phường Cao Lãnh, Cao Lãnh, Tỉnh Đồng Tháp, Việt Nam",
+"importance": 0.16005500190737773,
+"lat": "10.4622269",
+"lon": "105.6373046",
+"name": "Khu phố Văn Miếu",
+"namedetails": {
+"name": "Khu phố Văn Miếu",
+"name:vi": "Khu phố Văn Miếu"
+},
+"osm_id": 21194548,
+"osm_type": "relation",
+"place_rank": 18,
+"type": "administrative"
+}
+],
+"status": 200
+},
+"văn miếu - quốc tử giám — hà nội, việt nam||8": {
+"body": [
+{
+"address": {
+"city": "Hà Nội",
+"country": "Việt Nam",
+"country_code": "vn",
+"suburb": "Phường Văn Miếu - Quốc Tử Giám"
+},
+"addresstype": "office",
+"boundingbox": [
+"21.0175909",
+"21.0181333",
+"105.8305563",
+"105.8311655"
+],
+"category": "office",
+"display_name": "Ngân hàng Nhà nước Việt Nam, 504, Phố Xã Đàn, Quan Thổ, Phường Văn Miếu - Quốc Tử Giám, Hà Nội, 11508, Việt Nam",
+"importance": 0.5088760680666313,
+"lat": "21.0178621",
+"lon": "105.8308609",
+"name": "Ngân hàng Nhà nước Việt Nam",
+"namedetails": {
+"name": "Ngân hàng Nhà nước Việt Nam",
+"name:en": "State Bank of Vietnam",
+"name:vi": "Ngân hàng Nhà nước Việt Nam"
+},
+"osm_id": 721835316,
+"osm_type": "way",
+"place_rank": 30,
+"type": "government"
+},
+{
+"address": {
+"city": "Hà Nội",
+"country": "Việt Nam",
+"country_code": "vn",
+"suburb": "Phường Văn Miếu - Quốc Tử Giám"
+},
+"addresstype": "commercial",
+"boundingbox": [
+"21.0252116",
+"21.0258596",
+"105.8410409",
+"105.8414135"
+],
+"category": "landuse",
+"display_name": "Tập đoàn Đường sắt Quốc gia Việt Nam, 118, Phường Văn Miếu - Quốc Tử Giám, Hà Nội, 11508, Việt Nam",
+"importance": 0.4229600238656843,
+"lat": "21.0253891",
+"lon": "105.8412249",
+"name": "Tập đoàn Đường sắt Quốc gia Việt Nam",
+"namedetails": {
+"name": "Tập đoàn Đường sắt Quốc gia Việt Nam",
+"name:en": "Vietnam Railways",
+"name:vi": "Tập đoàn Đường sắt Quốc gia Việt Nam"
+},
+"osm_id": 1217817535,
+"osm_type": "way",
+"place_rank": 24,
+"type": "commercial"
+},
+{
+"address": {
+"city": "Hà Nội",
+"country": "Việt Nam",
+"country_code": "vn",
+"suburb": "Phường Văn Miếu - Quốc Tử Giám"
+},
+"addresstype": "tourism",
+"boundingbox": [
+"21.0303010",
+"21.0310417",
+"105.8366452",
+"105.8374214"
+],
+"category": "tourism",
+"display_name": "Bảo tàng Mỹ thuật Việt Nam, 66, Phố Nguyễn Thái Học, Yên Thế, Phường Văn Miếu - Quốc Tử Giám, Hà Nội, 11508, Việt Nam",
+"importance": 0.41335888403333815,
+"lat": "21.0306897",
+"lon": "105.8370461",
+"name": "Bảo tàng Mỹ thuật Việt Nam",
+"namedetails": {
+"name": "Bảo tàng Mỹ thuật Việt Nam",
+"name:en": "Vietnam Fine Arts Museum",
+"name:vi": "Bảo tàng Mỹ thuật Việt Nam",
+"name:zh": "越南美术馆"
+},
+"osm_id": 1582902098,
+"osm_type": "way",
+"place_rank": 30,
+"type": "museum"
+},
+{
+"address": {
+"city": "Hà Nội",
+"country": "Việt Nam",
+"country_code": "vn",
+"suburb": "Phường Văn Miếu - Quốc Tử Giám"
+},
+"addresstype": "commercial",
+"boundingbox": [
+"21.0271919",
+"21.0277575",
+"105.8362265",
+"105.8367672"
+],
+"category": "landuse",
+"display_name": "Tổng Công ty Dược Việt Nam, 12, Phường Văn Miếu - Quốc Tử Giám, Hà Nội, 11508, Việt Nam",
+"importance": 0.0800728305485618,
+"lat": "21.0274924",
+"lon": "105.8364947",
+"name": "Tổng Công ty Dược Việt Nam",
+"namedetails": {
+"name": "Tổng Công ty Dược Việt Nam"
+},
+"osm_id": 702456263,
+"osm_type": "way",
+"place_rank": 24,
+"type": "commercial"
+},
+{
+"address": {
+"city": "Hà Nội",
+"country": "Việt Nam",
+"country_code": "vn",
+"suburb": "Phường Văn Miếu - Quốc Tử Giám"
+},
+"addresstype": "commercial",
+"boundingbox": [
+"21.0155128",
+"21.0161245",
+"105.8407822",
+"105.8412802"
+],
+"category": "landuse",
+"display_name": "Tổng công ty Xi măng Việt Nam, 228, Phường Văn Miếu - Quốc Tử Giám, Hà Nội, 11508, Việt Nam",
+"importance": 0.0800728305485618,
+"lat": "21.0157384",
+"lon": "105.8410676",
+"name": "Tổng công ty Xi măng Việt Nam",
+"namedetails": {
+"name": "Tổng công ty Xi măng Việt Nam"
+},
+"osm_id": 1177836562,
+"osm_type": "way",
+"place_rank": 24,
+"type": "commercial"
+}
+],
+"status": 200
+},
+"văn miếu quốc tử giám||8": {
 "body": [
 {
 "address": {

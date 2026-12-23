@@ -13,6 +13,7 @@ import { CFG, wantedQuality } from './config.js';
 import { GodRaysPass, DofPass, CascadedSun, setAnisotropy } from './maxfx.js';
 import { loadGroundTextures, GROUND } from './groundmat.js';
 import { windU } from './treemat.js';
+import { ExposurePass, patchCloudShadows, updateClouds } from './look.js';
 
 export function sunDirection() {
   const az = THREE.MathUtils.degToRad(CFG.sunAzimuthDeg);
@@ -53,10 +54,14 @@ const TONE = { aces: THREE.ACESFilmicToneMapping, agx: THREE.AgXToneMapping, neu
 
 // Display-space finish after tone mapping: warm highlights / neutral shadows, slight saturation,
 // vignette, and a hair of noise so the sky gradient does not band in 8 bit.
-const GRADE_UNIFORMS = 'uniform float uVignette; uniform float uWarm; uniform float uSat; uniform float uAspect; uniform float uGrain; uniform float uTime;\n';
+const GRADE_UNIFORMS = 'uniform float uVignette; uniform float uWarm; uniform float uSat; uniform float uAspect; uniform float uGrain; uniform float uTime;\n' +
+  'uniform float uLift; uniform float uContrast; uniform vec3 uWB; uniform float uGreen;\n';
 const GRADE_BODY = `
   vec3 c = gl_FragColor.rgb;
+  c = max((c - uLift) / (1.0 - uLift), 0.0);             // D31 black point (the haze lifted shadows above real photos)
+  c = mix(c, c * c * (3.0 - 2.0 * c), uContrast) * uWB;   // gentle display S-curve + white balance toward warm-grey Hanoi daylight
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  c = mix(c, vec3(l) * vec3(1.0, 1.0, 0.92), clamp((c.g - max(c.r, c.b)) * 3.0, 0.0, 1.0) * uGreen); // lime greens -> olive
   c += vec3(0.030, 0.012, -0.028) * uWarm * smoothstep(0.35, 0.95, l);
   c = mix(vec3(l), c, uSat);
   vec2 d = (vUv - 0.5) * vec2(uAspect, 1.0);
@@ -95,6 +100,9 @@ export class Stage {
     this.camera = new THREE.PerspectiveCamera(CFG.camFov, 1, CFG.camNear, CFG.camFar);
     this.sunDir = sunDirection();
     patchFog(this.sunDir, new THREE.Color(CFG.fogSunColor), CFG.fogSunPower);
+    this.look = params.get('look') !== '0'; // D31 look (exposure, grade, clouds, lake); ?look=0 = the look before 2026-12-23 for A/B
+    CFG.lookOn = this.look;
+    patchCloudShadows(this.sunDir);
     windU.uSunDirW.value.copy(this.sunDir);
     this.csmSun = new CascadedSun(this);
 
@@ -184,6 +192,11 @@ export class Stage {
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), CFG.bloom.strength, CFG.bloom.radius, CFG.bloom.threshold);
     composer.addPass(this.bloom);
 
+    // D31 eye adaptation: measures the HDR frame right before tone mapping (enabled per quality in setQuality)
+    this.exposure = new ExposurePass(r, { base: CFG.exposure, ...CFG.autoExposure });
+    this.exposure.enabled = false;
+    composer.addPass(this.exposure);
+
     this.output = new OutputPass();
     const m = this.output.material;
     m.fragmentShader = m.fragmentShader
@@ -192,6 +205,7 @@ export class Stage {
     Object.assign(this.output.uniforms, {
       uVignette: { value: CFG.grade.vignette }, uWarm: { value: CFG.grade.warm },
       uSat: { value: CFG.grade.saturation }, uAspect: { value: 1.6 }, uGrain: { value: 0.012 }, uTime: { value: 0 },
+      uLift: { value: 0 }, uContrast: { value: 0 }, uWB: { value: new THREE.Vector3(1, 1, 1) }, uGreen: { value: 0 },
     });
     composer.addPass(this.output);
 
@@ -274,7 +288,7 @@ export class Stage {
       }
     }
     // height fog is on while fogDensity < 0 (see patchFog)
-    const hf = cfg.hfog;
+    const hf = cfg.hfog && (this.look || this.quality === 'max') ? cfg.hfog : null; // D31: Cao gets the height fog too
     this._fogBase = hf?.on && P.get('hfog') !== '0' ? -CFG.fogDensity * hf.base : CFG.fogDensity;
     this.scene.fog.density = this._fogBase * (1 + (this._edgeFog || 0) * CFG.bounds.fogBoost);
     if (this.composer) {
@@ -284,6 +298,18 @@ export class Stage {
       this.output.uniforms.uGrain.value = cfg.grain ?? 0.012;
       this.bloom.enabled = cfg.bloom;
       this.bloom.strength = cfg.bloomStrength ?? CFG.bloom.strength;
+      this.bloom.threshold = (this.look && cfg.bloomThreshold) || CFG.bloom.threshold;
+      // D31 grade (all levels, costs nothing) + exposure: base per look, eye adaptation where the level asks for it
+      const g = this.look ? { ...CFG.grade, ...CFG.look.grade, ...(cfg.grade || {}) } : { ...CFG.grade, lift: 0, contrast: 0, wb: [1, 1, 1], green: 0 };
+      const u = this.output.uniforms;
+      u.uVignette.value = g.vignette; u.uWarm.value = g.warm; u.uSat.value = g.saturation;
+      u.uLift.value = g.lift; u.uContrast.value = g.contrast; u.uWB.value.fromArray(g.wb); u.uGreen.value = g.green;
+      const base = P.has('exp') ? parseFloat(P.get('exp')) : this.look ? CFG.look.exposure : CFG.exposure;
+      const ae = this.look && !!cfg.autoExposure && !P.has('exp') && P.get('ae') !== '0';
+      Object.assign(this.exposure.opts, CFG.autoExposure, cfg.autoExposure === true ? {} : cfg.autoExposure || {});
+      if (ae !== this.exposure.enabled || this.exposure.opts.base !== base) this.exposure.reset(base);
+      this.exposure.enabled = ae;
+      this.renderer.toneMappingExposure = base;
       this.fxaa.enabled = cfg.aa === 'fxaa';
       this.smaa.enabled = cfg.aa === 'smaa';
       this.godrays.enabled = !!cfg.godrays?.on && P.get('godrays') !== '0';
@@ -401,6 +427,9 @@ export class Stage {
   }
 
   render() {
+    const now = performance.now(), dt = Math.min(0.1, (now - (this._tPrev || now)) / 1000);
+    this._tPrev = now;
+    updateClouds(dt, this.look && this.cfg?.clouds && this.params.get('clouds') !== '0' ? this.cfg.clouds : null);
     this.csmSun.update();
     if (this.godrays?.enabled) this._aimGodRays();
     if (this.composer) {

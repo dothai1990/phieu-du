@@ -16,5 +16,16 @@
 ]
 },
 "status": 200
+},
+"en|nhà thờ lớn hà nội": {
+"body": {
+"suggestion": null,
+"titles": [
+"St. Joseph's Cathedral, Hanoi",
+"Hanoi",
+"Noi Bai International Airport"
+]
+},
+"status": 200
 }
 }

@@ -10,37 +10,37 @@
   -400
  ],
  "aabb": [
-  596.11,
+  596.27,
   -9.0,
   -591.18,
   631.47,
-  24.23,
+  14.27,
   -417.53
  ],
- "gen": "4e8d73f3",
+ "gen": "dee61f30",
  "osm": "0e3032c1",
  "files": {
   "city": {
    "file": "tiles/3_-3/city.glb",
-   "bytes": 40580,
-   "sha256": "786e0af92309261cfd4302235848b48070ea42fca24a7f4bdb4be9c2b71fe005",
-   "tris": 973,
-   "gpu": 170434,
+   "bytes": 32240,
+   "sha256": "1d240e8a169f38adad637f87fa58a14b5ea363fed304552f56867ad746fbd0cd",
+   "tris": 741,
+   "gpu": 124626,
    "nodes": 4
   },
   "near": {
    "file": "tiles/3_-3/near.glb",
-   "bytes": 88700,
-   "sha256": "bcfff1762f7da0685f048efaa20aaa3fae598da1fb418a7ac3932bd75d759a3f",
-   "tris": 7482,
-   "gpu": 451872,
+   "bytes": 62672,
+   "sha256": "acf40cb2713d2a016b16fbe197d0d504b327e572de5ca76414cdba4bd800e5f5",
+   "tris": 4684,
+   "gpu": 285872,
    "nodes": 2
   },
   "props": {
    "file": "tiles/3_-3/props.json",
-   "bytes": 1584,
-   "sha256": "7f1b4083ada6e53ceb19bf8eb94c01f3a3e48f75b734391dd2c476d2c43f8486",
-   "n": 21
+   "bytes": 833,
+   "sha256": "fc4c0ed50ebfdfa72a2865f0946a9ac89c07e3e9823388c40ca1b49de9eca2da",
+   "n": 10
   }
  },
  "version": 2,

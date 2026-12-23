@@ -117,6 +117,7 @@ def step_prep(rc, t, wd):
     use_style(rc)
     set_osm(rc, t)
     Z.configure(rc)
+    BG.use_poi(rc.id)                                   # POI shopfront table of THIS region (bldg defaults to ha-noi)
     lake = O.load_lake() or O.NOLAKE
     B, R, gr = O.load_buildings(), O.load_roads(), O.load_green()
     K = Z.prepare(B, lake)

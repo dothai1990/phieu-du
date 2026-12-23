@@ -1,0 +1,42 @@
+{
+ "version": 1,
+ "region": "van-mieu",
+ "snapshots": {
+  "base": {
+   "dir": "van-mieu/base",
+   "fetched": "2026-12-23",
+   "bbox": [
+    21.0261,
+    105.832308,
+    21.0315,
+    105.83806
+   ],
+   "layers": [
+    "buildings",
+    "highways",
+    "water",
+    "green",
+    "trees",
+    "landmarks"
+   ]
+  }
+ },
+ "tiles": {
+  "-10_-1": {
+   "snapshot": "base"
+  },
+  "-10_0": {
+   "snapshot": "base"
+  },
+  "-9_-1": {
+   "snapshot": "base"
+  },
+  "-9_0": {
+   "snapshot": "base"
+  }
+ },
+ "owners": {
+  "info": "P3 fills: OSM building id -> tile key that owns it (plan 2.3, filled at the first build of each tile); empty until then",
+  "buildings": {}
+ }
+}

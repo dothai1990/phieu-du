@@ -44,7 +44,8 @@ def _save(source):
     os.makedirs(CACHE_DIR, exist_ok=True)
     p = _path(source)
     tmp = p + ".part"
-    with open(tmp, "w", encoding="utf-8") as f:
+    with open(tmp, "w", encoding="utf-8", newline="
+") as f:
         json.dump(_store(source), f, ensure_ascii=False, sort_keys=True, indent=0)
         f.write("\n")
     os.replace(tmp, p)  # atomic: a power cut never leaves a half-written cassette
@@ -87,7 +88,7 @@ def fetch_json(source, key, url, trim=None, data=None, timeout=40):
     """Cached GET/POST returning {"status": int|str, "body": <trimmed json or error text>}.
 
     `trim(body)` reduces the response before it is cached (keeps cassettes small). Errors (non-200) are NOT cached,
-    so a later run retries them; offline misses return {"status": "offline-miss"}.
+    so a later run retries them; neither is a 200 whose trim returns None; offline misses return {"status": "offline-miss"}.
     """
     st = _store(source)
     if key in st:
@@ -103,7 +104,10 @@ def fetch_json(source, key, url, trim=None, data=None, timeout=40):
         body = json.loads(raw.decode("utf-8"))
     except ValueError as e:
         return {"status": "bad-json", "body": str(e)}
-    v = {"status": 200, "body": trim(body) if trim else body}
+    tb = trim(body) if trim else body
+    if tb is None:                                   # trim rejected a 200 (e.g. Overpass timeout remark): not cached, caller tries the next mirror
+        return {"status": "bad-body", "body": None}
+    v = {"status": 200, "body": tb}
     st[key] = v
     _save(source)
     return v

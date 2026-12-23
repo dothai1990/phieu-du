@@ -1,7 +1,7 @@
 """Ground layer generators: road ribbons + kerbs, grass, lake water, stone embankment, ground base. Pure Python on top of citygen.Soup."""
 import math
 import osmdata as O
-from citygen import Soup
+from citygen import Soup, shade
 
 CELL = 100.0
 WATER_Y = -0.6
@@ -258,9 +258,186 @@ def _emit_clipped(S, mat, verts, tris, rect, z, uvs, col, skip=None):
     return n
 
 
+# ---------------------------------------------------------------- D31: real street surfaces (tile path only; v1 build_ground_buckets is unchanged)
+# The carriageway sits LOW (2.5-4.5 cm over Ground_Base, crowned up to 6 cm), a granite kerb rises to 16 cm and a 1.4 m raised pavement apron
+# (15 cm) runs behind it, so the street reads as a sunken road between kerbs instead of one flat sheet.
+# Road-local data for web/src/groundmat.js patchAsphaltMaterial (M_asphalt of kerbed roads only):
+#   TEXCOORD_0 = ((s - 72*floor(s_i/72)) / 4, t / 4): s = metres along the OSM way (same value in every tile), t = lateral metres (+ = left of
+#     the way direction). 72 m is a common multiple of every shader period (dash 9, drain 24, manhole 36, patch 6/12/18): the per-quad offset
+#     keeps the UV range small for the 14-bit Draco quantization and is invisible.
+#   COLOR_0 as sRGB bytes (build_city stores them linear; the shader converts back): R = 52 + 6*(dj+2), dj = metres to the nearest junction mouth
+#     (-2..31); G = 52 + 6*dz, dz = metres to the nearest OSM zebra (footway=crossing way), 0..33; B = 52 + 3*(hwIdx*6 + mode) <= 193
+#     (legacy grey roads have R=G=B >= 224). Bytes stay >= 52 so the 10-bit linear quantization still decodes to +-0.6 of a byte.
+ROAD_Z = {"primary": .045, "primary_link": .04, "secondary": .04, "secondary_link": .035, "tertiary": .035, "tertiary_link": .032,
+          "unclassified": .03, "residential": .03, "living_street": .028, "service": .025}
+KERB_TOP, KERB_W, APRON_H, APRON_W = 0.16, 0.18, 0.15, 1.4
+MARK_HW = (2.0, 2.5, 3.0, 3.25, 3.5, 4.5, 5.5, 7.0)       # half widths the shader table knows (= ROADS widths / 2 of the KERBED classes)
+P72 = 72.0
+
+
+def mark_mode(r):
+    """Paint profile from OSM tags: 0 none, 1 dashed centre, 2 dashed centre + edges, 3 solid centre + edges, 4 one-way lane lines, 5 one-way lanes + edges.
+    Hà Nội: arterials have lane / edge paint, tertiary streets a dashed centre at most, residential lanes and the Old Quarter alleys none."""
+    t = r.get("tags", {}); hw = r["hw"]
+    one = t.get("oneway") in ("yes", "1", "-1") or t.get("junction") == "roundabout"
+    try:
+        lanes = int(str(t.get("lanes", "0")).split(";")[0])
+    except ValueError:
+        lanes = 0
+    if hw in ("primary", "primary_link", "secondary", "secondary_link"):
+        return 5 if one else (3 if lanes >= 4 else 2)
+    if hw in ("tertiary", "tertiary_link"):
+        return (4 if lanes >= 2 else 0) if one else 1
+    return 0
+
+
+def road_code(r, hw):
+    i = min(range(len(MARK_HW)), key=lambda k: abs(MARK_HW[k] - hw))
+    return 52 + 3 * (i * 6 + mark_mode(r))
+
+
+def is_crossing(r):
+    t = r.get("tags", {})
+    return t.get("footway") == "crossing" or t.get("cycleway") == "crossing" or t.get("path") == "crossing" or (r["hw"] in ("footway", "path", "cycleway") and "crossing" in t)
+
+
+def _seg_x(a, b, c, d):
+    """-> t along a-b where segments a-b and c-d cross, or None."""
+    rx, ry = b[0] - a[0], b[1] - a[1]; sx, sy = d[0] - c[0], d[1] - c[1]
+    den = rx * sy - ry * sx
+    if abs(den) < 1e-12:
+        return None
+    t = ((c[0] - a[0]) * sy - (c[1] - a[1]) * sx) / den
+    u = ((c[0] - a[0]) * ry - (c[1] - a[1]) * rx) / den
+    return t if 0.0 <= t <= 1.0 and 0.0 <= u <= 1.0 else None
+
+
+def _cum(pts):
+    c = [0.0]
+    for a, b in zip(pts, pts[1:]):
+        c.append(c[-1] + math.hypot(b[0] - a[0], b[1] - a[1]))
+    return c
+
+
+def street_events(roads):
+    """-> {road index: (junctions [(s, half width of the widest other road)], zebras [s sorted])} for the kerbed roads.
+    Junction = shared OSM node with >= 3 branches (two ways meeting end to end are one street); zebra = a footway=crossing way crossing the centreline."""
+    node = {}
+    asph = [ri for ri, r in enumerate(roads) if r["hw"] in KERBED]
+    for ri in asph:
+        pts = roads[ri]["pts"]
+        for vi, p in enumerate(pts):
+            node.setdefault((round(p[0], 2), round(p[1], 2)), []).append((ri, vi == 0 or vi == len(pts) - 1))
+    cross = []
+    for r in roads:
+        if is_crossing(r) and len(r["pts"]) >= 2:
+            xs = [p[0] for p in r["pts"]]; ys = [p[1] for p in r["pts"]]
+            cross.append((r["pts"], min(xs), min(ys), max(xs), max(ys)))
+    ev = {}
+    for ri in asph:
+        pts = roads[ri]["pts"]; cum = _cum(pts)
+        js = []
+        for vi, p in enumerate(pts):
+            at = node.get((round(p[0], 2), round(p[1], 2)), ())
+            if sum(1 if end else 2 for _, end in at) < 3:
+                continue
+            ohw = max((ROADS[roads[rj]["hw"]][0] / 2 for rj, _ in at if rj != ri), default=0.0)
+            if ohw > 0:
+                js.append((cum[vi], ohw))
+        zs = []
+        rx = [p[0] for p in pts]; ry = [p[1] for p in pts]
+        for cp, cx0, cy0, cx1, cy1 in cross:
+            if cx1 < min(rx) or cx0 > max(rx) or cy1 < min(ry) or cy0 > max(ry):
+                continue
+            for i in range(len(pts) - 1):
+                for c, d in zip(cp, cp[1:]):
+                    t = _seg_x(pts[i], pts[i + 1], c, d)
+                    if t is not None:
+                        zs.append(round(cum[i] + t * (cum[i + 1] - cum[i]), 4))
+        ev[ri] = (js, sorted(set(zs)))
+    return ev
+
+
+def _piece_s(piece, pts, cum):
+    """Arc length (m along the full OSM way) of the first point of a clipped piece."""
+    p = piece[0]
+    i = min(range(len(pts) - 1), key=lambda k: O.seg_dist(p, pts[k], pts[k + 1])[0])
+    return cum[i] + math.hypot(p[0] - pts[i][0], p[1] - pts[i][1])
+
+
+def _with_breaks(piece, s0, marks):
+    """Insert a vertex at every s in marks (zebra centres) so the per-vertex distance is exact there."""
+    out = [piece[0]]; s = s0
+    for a, b in zip(piece, piece[1:]):
+        L = math.hypot(b[0] - a[0], b[1] - a[1])
+        for m in marks:
+            if s + 0.05 < m < s + L - 0.05:
+                f = (m - s) / L
+                out.append((a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f))
+        out.append(b); s += L
+    return out
+
+
+def _street(get, r, ri, piece, s0, ev, grid, lake):
+    """One clipped piece of a kerbed road: crowned carriageway (2 quads per 4 m step) + kerb face/top + raised apron with its outer face."""
+    hw = ROADS[r["hw"]][0] / 2
+    js, zs = ev.get(ri, ((), ()))
+    pts = resample(_with_breaks(piece, s0, zs), 4.0)
+    if len(pts) < 2:
+        return
+    sv = [s0]
+    for a, b in zip(pts, pts[1:]):
+        sv.append(sv[-1] + math.hypot(b[0] - a[0], b[1] - a[1]))
+    dj = [min([abs(s - sj) - oh for sj, oh in js] or [99.0]) for s in sv]
+    dz = [min([abs(s - sz) for sz in zs] or [99.0]) for s in sv]
+    z0 = ROAD_Z[r["hw"]]; crown = min(0.06, 0.008 * hw); code = road_code(r, hw)
+    L, R = offsets(pts, hw)
+    sides = {1: (L, offsets(pts, hw + KERB_W)[0], offsets(pts, hw + KERB_W + APRON_W)[0]),
+             -1: (R, offsets(pts, hw + KERB_W)[1], offsets(pts, hw + KERB_W + APRON_W)[1])}
+    col = lambda k: (52 + int(round(min(200.0, max(0.0, (dj[k] + 2) * 6)))), 52 + int(round(min(200.0, max(0.0, dz[k] * 6)))), code, 255)
+    zc = lambda k: z0 + crown * min(1.0, max(0.0, (dj[k] - 1.0) / 6.0))     # flat inside junctions (crossing crowns would cut each other)
+    kcol, acol = (200, 200, 195, 255), (205, 205, 208, 255)
+    for i in range(len(pts) - 1):
+        mid = ((pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2)
+        if on_water(mid, lake):
+            continue
+        S = get(mid)
+        base = P72 * math.floor(sv[i] / P72)
+        u0, u1 = (sv[i] - base) / 4.0, (sv[i + 1] - base) / 4.0
+        c0, c1 = col(i), col(i + 1)
+        C0, C1 = (pts[i][0], pts[i][1], zc(i)), (pts[i + 1][0], pts[i + 1][1], zc(i + 1))
+        S.quad("asphalt", (L[i][0], L[i][1], z0), (L[i + 1][0], L[i + 1][1], z0), C1, C0, (0, 0, 1),
+               [(u0, hw / 4), (u1, hw / 4), (u1, 0.0), (u0, 0.0)], [c0, c1, c1, c0])
+        S.quad("asphalt", C0, C1, (R[i + 1][0], R[i + 1][1], z0), (R[i][0], R[i][1], z0), (0, 0, 1),
+               [(u0, 0.0), (u1, 0.0), (u1, -hw / 4), (u0, -hw / 4)], [c0, c1, c1, c0])
+        dx, dy = pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]
+        l = math.hypot(dx, dy) or 1
+        for sg, (E, K, A) in sides.items():
+            a, b = E[i], E[i + 1]
+            km = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+            if any(tag[0] != ri and d < tag[1] - 0.3 for d, tag in grid.within(km, 12.0)):
+                continue                                    # kerb would stand inside another road (junction mouth)
+            out = (-dy / l * sg, dx / l * sg, 0)
+            S.quad("pavement", (a[0], a[1], z0), (b[0], b[1], z0), (b[0], b[1], KERB_TOP), (a[0], a[1], KERB_TOP), (-out[0], -out[1], 0),
+                   [(u0, 0), (u1, 0), (u1, .04), (u0, .04)], kcol)
+            ka, kb = K[i], K[i + 1]
+            S.quad("pavement", (a[0], a[1], KERB_TOP), (b[0], b[1], KERB_TOP), (kb[0], kb[1], KERB_TOP), (ka[0], ka[1], KERB_TOP), (0, 0, 1),
+                   [(u0, 0), (u1, 0), (u1, .05), (u0, .05)], kcol)
+            aa, ab = A[i], A[i + 1]
+            am = ((ka[0] + kb[0] + aa[0] + ab[0]) / 4, (ka[1] + kb[1] + aa[1] + ab[1]) / 4)
+            om = ((aa[0] + ab[0]) / 2, (aa[1] + ab[1]) / 2)
+            if on_water(am, lake) or on_water(om, lake) or any(tag[0] != ri and d < tag[1] + 0.2 for p_ in (am, om) for d, tag in grid.within(p_, 12.0)):
+                continue                                    # apron would cover another road or the lake
+            S.quad("pavement", (ka[0], ka[1], APRON_H), (kb[0], kb[1], APRON_H), (ab[0], ab[1], APRON_H), (aa[0], aa[1], APRON_H), (0, 0, 1),
+                   [(ka[0] / 3, ka[1] / 3), (kb[0] / 3, kb[1] / 3), (ab[0] / 3, ab[1] / 3), (aa[0] / 3, aa[1] / 3)], acol)
+            S.quad("pavement", (aa[0], aa[1], 0.0), (ab[0], ab[1], 0.0), (ab[0], ab[1], APRON_H), (aa[0], aa[1], APRON_H), out,
+                   [(u0, 0), (u1, 0), (u1, .04), (u0, .04)], shade(acol, .8))
+
+
 def build_tile_ground(roads, lake, green, rect, tess, cell0):
     """Roads + kerbs + grass of ONE tile -> {cell: Soup}. roads/green = tile + context margin (full OSM geometry). cell0 = (ix0, iz0) = first cell of the tile;
-    every piece lands in one of the tile's 4 cells (clamped). Road polylines are cut at the rect BEFORE the 4 m resampling."""
+    every piece lands in one of the tile's 4 cells (clamped). Road polylines are cut at the rect BEFORE the 4 m resampling.
+    D31: kerbed roads go through _street (sunken crowned carriageway, kerb, apron, road-local UV/colour for the web asphalt shader)."""
     x0, y0, x1, y1 = rect
     buckets = {}
 
@@ -273,14 +450,19 @@ def build_tile_ground(roads, lake, green, rect, tess, cell0):
         w, h, _ = ROADS.get(r["hw"], (4, .08, "asphalt"))
         if r["hw"] in KERBED:
             grid.add_line(r["pts"], (ri, w / 2))
+    ev = street_events(roads)
     for ri, r in enumerate(roads):
-        if r["hw"] not in ROADS:
+        if r["hw"] not in ROADS or is_crossing(r):          # zebra ways are painted on the asphalt, not laid as a paver strip across it
             continue
         w, h, mat = ROADS[r["hw"]]
         hw = w / 2
         tone = 0.88 + 0.12 * ((r["id"] * 2654435761) % 1000) / 1000.0
         col = (int(255 * tone),) * 3 + (255,)
+        cum = _cum(r["pts"]) if r["hw"] in KERBED else None
         for piece in clip_polyline(r["pts"], rect):
+            if cum is not None:
+                _street(get, r, ri, piece, _piece_s(piece, r["pts"], cum), ev, grid, lake)
+                continue
             pts = resample(piece, 4.0)
             if len(pts) < 2:
                 continue
@@ -289,20 +471,11 @@ def build_tile_ground(roads, lake, green, rect, tess, cell0):
                 mid = ((pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2)
                 if on_water(mid, lake):
                     continue
-                S = get(mid)
+                if any(d < tag[1] + 0.6 for d, tag in grid.within(mid, 12.0)):
+                    continue                                # footway mapped on the carriageway / kerb line: the apron is the pavement there
                 sc = 4.0 if mat == "asphalt" else 2.0
                 q = [(L[i][0], L[i][1], h), (L[i + 1][0], L[i + 1][1], h), (R[i + 1][0], R[i + 1][1], h), (R[i][0], R[i][1], h)]
-                S.quad(mat, *q, (0, 0, 1), [(p[0] / sc, p[1] / sc) for p in q], col)
-                if r["hw"] in KERBED:
-                    for side, sg in ((L, 1), (R, -1)):
-                        a, b = side[i], side[i + 1]
-                        km = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
-                        if any(tag[0] != ri and d < tag[1] - 0.3 for d, tag in grid.within(km, 12.0)):
-                            continue
-                        dx, dy = pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]
-                        l = math.hypot(dx, dy) or 1
-                        nrm = (-dy / l * sg, dx / l * sg, 0)
-                        S.quad("pavement", (a[0], a[1], 0), (b[0], b[1], 0), (b[0], b[1], h), (a[0], a[1], h), nrm, [(0, 0), (1, 0), (1, .1), (0, .1)], (200, 200, 195, 255))
+                get(mid).quad(mat, *q, (0, 0, 1), [(p[0] / sc, p[1] / sc) for p in q], col)
     for g in green:
         ring = g["ring"]
         xs = [p[0] for p in ring]; ys = [p[1] for p in ring]

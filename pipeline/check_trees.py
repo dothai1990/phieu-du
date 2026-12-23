@@ -25,14 +25,15 @@ def v1():
 
 
 def staged(a):
-    import tiles as TL, region as R, tilebuild as TB
+    import tiles as TL, region as R, tilebuild as TB, trees as T
     import styles
     if "--work" in a:
         TL.WORK = os.path.abspath(a[a.index("--work") + 1])
     rid = a[a.index("--region") + 1] if "--region" in a else "ha-noi"
     rc = R.load(rid)
     st = styles.load(rc.style)
-    spacing, rank = st.SPACING, st.RANK
+    spacing, rank = dict(st.SPACING), dict(st.RANK)
+    spacing.setdefault("row", T.ROW_SPACING); rank.setdefault("row", 2.5)       # D31 street rows (trees.py)
     sel = a[a.index("--tiles") + 1]
     tiles = [t for t in rc.area_tiles() if TB.is_done(TL.work_dir(t, rid), "tile")] if sel == "all-built" else sorted({rc.parse_tkey(k) for k in sel.split(",") if k})
     errs, allt, owner = [], [], {}

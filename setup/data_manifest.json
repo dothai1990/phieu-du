@@ -73,17 +73,25 @@
    "size": 57862,
    "sha256": "47cc03d9258fbd7caf9845c7816f3aed89dd93a03d75e9d20bcb7d711fd82341"
   },
+  "geocode_cache/makeregion_picks.json": {
+   "size": 1149,
+   "sha256": "b8a4459c460e69d8986c7c68082a1c6f017ded50fb4f29eb72968eade210177a"
+  },
   "geocode_cache/nominatim.json": {
-   "size": 62040,
-   "sha256": "a5555b5876eec790d885a6d8d8ba7e8a18b7fbf49b614615d9920e028930dc55"
+   "size": 69842,
+   "sha256": "4ddd8c5a8bc645fbc642c8746e69b4fcc32952ff44c1fb9cdefe4d29e4e28d26"
   },
   "geocode_cache/overpass.json": {
-   "size": 2243,
-   "sha256": "7c9dad6c6193fb764d229b4328022f941c85bcdd1494cd624318dae2a33a41c7"
+   "size": 3531,
+   "sha256": "85f0bec368ea93c9e7a57584d5d40ea87eb24ee1e74ffc7b025b263158715aba"
   },
   "geocode_cache/wikipedia.json": {
-   "size": 269,
-   "sha256": "a855e5a579c8ecfc9381c015695ffed2d5a6263eee35ffb96328849eea32e69a"
+   "size": 442,
+   "sha256": "6acf683e7d8756c185e5bbb34a48b838acaeddca5081291daaba192503a9c96f"
+  },
+  "grade_refs/refs.json": {
+   "size": 4932,
+   "sha256": "824202408bbfad36c16a4c017fcc1dfd84303ce3d2d7808a33d995546d1c1341"
   },
   "heights/calib_hanoi.json": {
    "size": 114127,
@@ -92,6 +100,10 @@
   "heights/ha-noi.json": {
    "size": 423336,
    "sha256": "2e00dd8c2d97b16e47880126fe78aeb6d82a2cfc7c8e8cf704376e4bfa38dd68"
+  },
+  "heights/van-mieu.json": {
+   "size": 11321,
+   "sha256": "dade517da4b41154c137192ee2a31668f6cbb201f4a9eaf7ebeb7e64ae8cdf0e"
   },
   "hires/DaySkyHDRI063B_4K.exr": {
    "size": 14720660,
@@ -364,6 +376,34 @@
   "osm/ha-noi/tiles/4_0.json.gz": {
    "size": 41094,
    "sha256": "fcb6823a77911869db5dcffc3c7dadf408b0650276b72163cdd65e46738760b0"
+  },
+  "osm/van-mieu/base/buildings.json": {
+   "size": 205070,
+   "sha256": "654a369befff7f2c700a0db65e7befbaee88b81c07192cd0abf8f8e98e17fca0"
+  },
+  "osm/van-mieu/base/green.json": {
+   "size": 59279,
+   "sha256": "88ca853b0a9a4343f41888271e5839b4773f4481d533541ac1d495ceffd9e54c"
+  },
+  "osm/van-mieu/base/highways.json": {
+   "size": 278011,
+   "sha256": "d60158d73c40473cce84cde431e363a52ca63ac7533dd99f88747af628af0377"
+  },
+  "osm/van-mieu/base/landmarks.json": {
+   "size": 19488,
+   "sha256": "d675ea0d6f1d3d92a8f0aec14682a231bd46bc8a78be99a6b6c8bc74b3cf47b9"
+  },
+  "osm/van-mieu/base/trees.json": {
+   "size": 24755,
+   "sha256": "eaf9b0932d17318c6f8cd474782ee67c0a6437bb87baef74bb0eec73ffcb4666"
+  },
+  "osm/van-mieu/base/water.json": {
+   "size": 6976,
+   "sha256": "8e3326f243ac55c7dcf4d72437bf09d1c77467d5b52f7b465f9d5e5096c99b01"
+  },
+  "osm/van-mieu/ledger.json": {
+   "size": 658,
+   "sha256": "0c07545a5c5f03c0025700b883909fb81fcef037f775e7ff5f856c417a45080a"
   },
   "pigeon/atlas.png": {
    "size": 379406,

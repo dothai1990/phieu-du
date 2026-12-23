@@ -17,13 +17,13 @@
   0.13,
   809.98
  ],
- "gen": "e69a2b90",
+ "gen": "978472b5",
  "osm": "0e3032c1",
  "files": {
   "city": {
    "file": "tiles/-1_4/city.glb",
    "bytes": 4324,
-   "sha256": "388fee3aef7b934f6ea68ac172ba9203953e823d9c835a1b3042fc751d13bdea",
+   "sha256": "153aa57767f1c40c9632360050b33745a7b1917bfde6f35c74a1370dcf987539",
    "tris": 40,
    "gpu": 3144,
    "nodes": 2

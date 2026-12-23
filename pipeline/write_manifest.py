@@ -1,7 +1,8 @@
 """Write web/assets/manifest.json from the files present. Re-run (python pipeline/write_manifest.py) after landmarks.glb /
 pigeon.glb appear: they are listed only if the files exist."""
 import glob, json, os, sys
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
 import geo, tiles as TL
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -19,9 +20,13 @@ ATTR = ["© OpenStreetMap contributors (ODbL)", "Textures: ambientCG (CC0)", "Es
 def height_credits():
     """D30: credit the satellite height sources only when a data/raw/heights/<region>.json sidecar (pipeline/heights_sidecar.py) used them."""
     used = set()
-    for p in sorted(glob.glob(os.path.join(ROOT, "data", "raw", "heights", "*.json"))):
-        if not os.path.basename(p).startswith("calib_"):
-            used |= {k for k, v in json.load(open(p, encoding="utf8")).get("_meta", {}).get("counts", {}).items() if v}
+    for rp in sorted(glob.glob(os.path.join(HERE, "regions", "*.json"))):       # only sidecars a region config names (a stray/other file must not add a credit)
+        with open(rp, encoding="utf8") as f:
+            rel = json.load(f).get("heightsSidecar")
+        p = os.path.join(ROOT, rel) if rel else None
+        if p and os.path.exists(p):
+            with open(p, encoding="utf8") as f:
+                used |= {k for k, v in json.load(f).get("_meta", {}).get("counts", {}).items() if v}
     out = []
     if "google" in used:
         out.append("Chiều cao nhà: Google Open Buildings 2.5D Temporal (CC BY 4.0; Sirko và cs. 2023, arXiv:2310.11622; dữ liệu Copernicus Sentinel), ước lượng từ ảnh vệ tinh, có thể lệch 1–2 tầng")
