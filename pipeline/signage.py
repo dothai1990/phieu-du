@@ -5,8 +5,12 @@ materials (paint / iron / cloth), colours from the vertex colour: boards are sin
 1-2 soft blotches, a drip stain), never lettering, never brand-like colour pairs. Deterministic: own random stream per lot edge (the rest of
 lot_detail and the window units never see these draws). Pots / shrubs stand on the pavement in front of the wall only where the street is wide enough.
 """
-import contextlib, math, random
+import contextlib, math, os, random
 from prim import wquad, squad, hquad, strip, shade, col4, cyl, dome
+import propgeo as PG
+import propmodels as PM
+
+OLD = os.environ.get("ND_OLD_PROPS") == "1"     # 1 = old flat sign rims/brackets/pots/hood (A/B compare)
 from groundgen import ROADS
 
 HALF = {}          # street name -> largest half carriageway width (m); filled by set_roads (build_city), else no pavement plants
@@ -132,12 +136,19 @@ def sign_stack(N, f, ua, ub, gh, clamp, rs, col_set):
             return
         col = shade(pick(rs, col_set), rs.uniform(0.86, 1.08))
         if frame:
-            rim(N, f, u0, u1, v0, v1, w, th, pick(rs, RUST), yaw)
+            rc = pick(rs, RUST)
+            if OLD or yaw:
+                rim(N, f, u0, u1, v0, v1, w, th, rc, yaw)
         wf = board(N, f, u0, u1, v0, v1, w, th, col, yaw)
+        if frame and not (OLD or yaw):                        # real edge frame standing proud of the face (was a flat quad behind)
+            PM.sign_frame(N, f, u0, u1, v0, v1, wf, rc)
         if mk:
             marks(N, f, wf, u0, u1, v0, v1, col, rs)
         if w >= 0.3:
-            brackets(N, f, (u0 + 0.18, u1 - 0.18), v1 - 0.06, w, (60, 58, 56))
+            if OLD or yaw:
+                brackets(N, f, (u0 + 0.18, u1 - 0.18), v1 - 0.06, w, (60, 58, 56))
+            else:
+                PM.sign_brackets(N, f, (u0 + 0.18, u1 - 0.18), v0 + 0.06, w, (60, 58, 56))
         if hang > 0:                                          # two chains from the board above
             for u in (u0 + 0.1, u1 - 0.1):
                 strip(N, "iron", f.P(u, w + th * 0.5, v1), f.P(u, w + th * 0.5, v1 + hang), 0.02, (70, 68, 66), f.dir(1, 0))
@@ -184,7 +195,13 @@ def blade(N, f, u, v1, hb, p0, p1, th, col, rs):
         for uu, sg in ((ua - 0.008, -1.0), (ub + 0.008, 1.0)):
             squad(N, f, "paint", p0 + m, p1 - m, v0 + 0.15, v1 - 0.15, uu, shade(col, k), sg)
     ac = pick(rs, RUST)
-    strip(N, "iron", f.P(u, 0.0, v1 + 0.5), f.P(u, p1 - 0.05, v1 + 0.04), 0.035, ac, f.dir(1, 0))
+    if OLD:
+        strip(N, "iron", f.P(u, 0.0, v1 + 0.5), f.P(u, p1 - 0.05, v1 + 0.04), 0.035, ac, f.dir(1, 0))
+    else:                                                       # arm with a real section + top/bottom wall plates
+        X = PG.Xf.wall(f, 0.0, 0.0, 0.0)
+        PM.beam(N, X, "paint", (u, 0.005, v1 + 0.5), (u, p1 - 0.05, v1 + 0.04), 0.022, 0.022, ac)
+        PG.bbox(N, X, "paint", u - 0.025, u + 0.025, 0.0, p0 + 0.01, v1 - 0.05, v1 - 0.01, ac)
+        PG.bbox(N, X, "paint", u - 0.025, u + 0.025, 0.0, p0 + 0.01, v0 + 0.05, v0 + 0.09, ac)
     return v0
 
 
@@ -200,7 +217,12 @@ def tarp(N, f, u0, u1, vtop, dep, drop, col, rs, poles):
     N.quad("cloth", f.P(um, dep, vtop - drop - sag), f.P(u1, dep, vtop - drop), f.P(u1, dep, vtop - drop - ed), f.P(um, dep, vtop - drop - sag - ed), f.dir(0, 1), None, col4(shade(col, 0.75)))
     if poles:
         for u in (u0 + 0.04, u1 - 0.04):
-            strip(N, "iron", f.P(u, dep - 0.03, 0.0), f.P(u, dep - 0.03, vtop - drop), 0.035, (86, 80, 72), f.dir(1, 0))
+            if OLD:
+                strip(N, "iron", f.P(u, dep - 0.03, 0.0), f.P(u, dep - 0.03, vtop - drop), 0.035, (86, 80, 72), f.dir(1, 0))
+            else:                                               # round steel pole on a small base
+                X = PG.Xf.wall(f, 0.0, 0.0, 0.0)
+                PG.rod(N, X, "iron", (u, dep - 0.03, 0.0), (u, dep - 0.03, vtop - drop), 0.018, 5, (86, 80, 72))
+                PG.bbox(N, X, "paint", u - 0.06, u + 0.06, dep - 0.09, dep + 0.03, 0.0, 0.04, (110, 108, 104), skip=("-z",))
 
 
 def flap(N, f, u0, u1, vtop, ln, col, rs):
@@ -222,7 +244,15 @@ def foliage(N, x, y, z0, r, h, rs, bloom=False, n=6, rings=2):
 
 
 def pot(N, x, y, z0, r, h, col, n=6):
-    cyl(N, "paint", x, y, z0, r, h, n, col, r_top=r * 1.18, cap=False)
+    """Tapered pot with a rolled lip and soil (was an open cone)."""
+    if OLD:
+        cyl(N, "paint", x, y, z0, r, h, n, col, r_top=r * 1.18, cap=False)
+        return
+    X = PG.Xf((x, y, z0))
+    rt = r * 1.18
+    PG.lathe(N, X, "paint", [(r, 0.0), (rt, h - 0.04), (rt + 0.02, h - 0.03), (rt + 0.02, h), (rt - 0.01, h)], n,
+             [shade(col, 0.8), col, shade(col, 1.08), shade(col, 1.08), shade(col, 0.9)])
+    PG.disc(N, X, "paint", 0, 0, h - 0.04, rt - 0.01, n, (66, 50, 38))
 
 
 def plant(N, f, u, w, rs, kind=None):
@@ -330,7 +360,10 @@ def class_front(N, f, ua, ub, gh, clamp_top, rp, pc, H):
         wquad(N, f, "paint", ua, 0.0, ub, 0.3, 0.07, (74, 74, 76)); hquad(N, f, "paint", ua, ub, 0.0, 0.07, 0.3, (90, 90, 92))
         board(N, f, ua + 0.05, ub - 0.05, top + 0.2, min(top + 0.75, gh - 0.1 if clamp_top is None else clamp_top - 0.1), 0.05, 0.08, pick(rp, NEUTRAL))
     elif pc == 2:                                             # roller shutter: hood box over the opening
-        board(N, f, ua + 0.05, ub - 0.05, top, top + 0.26, 0.02, 0.22, (128, 128, 124))
+        if OLD:
+            board(N, f, ua + 0.05, ub - 0.05, top, top + 0.26, 0.02, 0.22, (128, 128, 124))
+        else:
+            PM.shutter_hood(N, f, ua + 0.05, ub - 0.05, top)
     elif pc == 3:                                             # open eatery: stools stacked by the piers, a low table, a blank menu board
         for u in (ua + 0.25, ub - 0.25)[:1 + (rp.random() < 0.6)]:
             stool_stack(N, f, u, 0.12, rp.choice((3, 4, 5)), pick(rp, PLASTIC))

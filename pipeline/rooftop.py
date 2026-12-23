@@ -151,8 +151,15 @@ def p_box():
     return S
 
 
-LIB = {"tank": lambda: p_tank(False), "tank2": lambda: p_tank(True), "solar": p_solar, "antenna": p_antenna, "dish": p_dish, "tarp": lambda: p_tarp(False),
-       "tarp2": lambda: p_tarp(True), "plant": p_plant, "laundry": p_laundry, "ac": p_ac, "box": p_box}
+# LIB_LO = the old box-like library (<= 300 tris): exported as PropLod_<t> next to the real models for a later distance LOD in props.js
+# (props.js only reads Prop_<t>, so these nodes are ignored today). PROPS_OLD=1 puts the old models back as Prop_<t>.
+LIB_LO = {"tank": lambda: p_tank(False), "tank2": lambda: p_tank(True), "solar": p_solar, "antenna": p_antenna, "dish": p_dish, "tarp": lambda: p_tarp(False),
+          "tarp2": lambda: p_tarp(True), "plant": p_plant, "laundry": p_laundry, "ac": p_ac, "box": p_box}
+import os as _os
+import propmodels as PM
+LIB = dict(LIB_LO) if _os.environ.get("PROPS_OLD") == "1" else {
+    "tank": PM.tank_steel, "tank2": PM.tank_blue, "solar": PM.solar, "antenna": PM.antenna, "dish": PM.dish, "tarp": lambda: PM.tarp(False),
+    "tarp2": lambda: PM.tarp(True), "plant": PM.plants, "laundry": PM.laundry, "ac": PM.ac_roof, "box": PM.shed}
 
 
 # ------------------------------------------------------------------ placement

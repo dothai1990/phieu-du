@@ -14,6 +14,7 @@ import bpy, mathutils, numpy as np  # noqa: E402
 from mathutils import Vector  # noqa: E402
 import geo, osmdata as O, zone as Z, citygen as C, groundgen as G, trees as T, wires as W, bldg as BG  # noqa: E402
 import bh5 as BH5, ao as AO, gi as GI, neardetail as ND, rooftop as RP, signage as SG, tiles as TL, tilebuild as TB  # noqa: E402
+import clutter as CL  # noqa: E402  (D31 clutter hook: near export merges Clut_/ClutW_)
 
 ROOT = os.path.dirname(HERE)
 WORK = os.path.join(ROOT, "data", "work")
@@ -494,15 +495,28 @@ def step_props():
     reset_scene()
     M = build_materials()
     objs = []
-    for t, fn in RP.LIB.items():
-        S = fn()
-        tmp = os.path.join(WORK, "prop_%s.npz" % t)                  # reuse soup_to_object via a temp npz
-        S.save(tmp)
-        ob = soup_to_object("Prop_" + t, tmp, M)
-        os.remove(tmp)
-        bpy.context.scene.collection.objects.link(ob); objs.append(ob)
-        log("prop", t, len(ob.data.polygons), "tris")
-    export_glb(objs, os.path.join(ASSETS, "props.glb"))
+    for pre, lib in (("Prop_", RP.LIB), ("PropLod_", RP.LIB_LO)):   # PropLod_<t> = old low models, kept for a later distance LOD (props.js ignores them)
+        for t, fn in lib.items():
+            S = fn()
+            tmp = os.path.join(WORK, "prop_%s.npz" % t)                  # reuse soup_to_object via a temp npz
+            S.save(tmp)
+            ob = soup_to_object(pre + t, tmp, M)
+            os.remove(tmp)
+            if pre == "Prop_":                                           # real models: weld + smooth below 40 deg (round tanks/pipes, crisp bevels)
+                import bmesh
+                bm = bmesh.new(); bm.from_mesh(ob.data)
+                bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0005)
+                bm.to_mesh(ob.data); bm.free()
+                for p in ob.data.polygons:
+                    p.use_smooth = True
+                ob.data.set_sharp_from_angle(angle=math.radians(40))
+            bpy.context.scene.collection.objects.link(ob); objs.append(ob)
+            log("prop", pre + t, len(ob.data.polygons), "tris")
+    out = os.environ.get("PROPS_OUT") or os.path.join(ASSETS, "props.glb")     # PROPS_OUT: test builds write elsewhere (never web/assets)
+    export_glb(objs, out)
+    if os.environ.get("PROPS_OUT"):
+        log("props ->", out, "(test: roofprops/manifest not written)")
+        return
     items = []
     for f in sorted(os.listdir(CELLS)):
         if f.startswith("RoofProps_") and f.endswith(".json"):
@@ -542,7 +556,7 @@ def _export_nodes(names, path, M, ao_hm=None, near=False, cells=None):
     objs = []
     for nm in names:
         cd = cells or CELLS
-        ob = soup_to_object(nm, TL.city_paths(cd, nm) if not near else os.path.join(cd, nm + ".npz"), M, ao_hm)
+        ob = soup_to_object(nm, TL.city_paths(cd, nm) if not near else CL.near_paths(cd, nm), M, ao_hm)     # D31 clutter: Near_ + Clut_ + ClutW_
         if ob:
             bpy.context.scene.collection.objects.link(ob); objs.append(ob)
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -677,7 +691,7 @@ def _opt(argv, name, default=None):
 
 
 GEN_FILES = ("ao.py", "gi.py", "bh5.py", "bldg.py", "build_city.py", "citygen.py", "geo.py", "glb_patch.py", "groundgen.py", "kit.py", "neardetail.py", "osmdata.py", "prim.py", "region.py", "roofedge.py",
-             "poi_facade.py", "rooftop.py", "signage.py", "tilebuild.py", "tiles.py", "trees.py", "wires.py", "winunit.py", "wlayout.py", "zone.py",
+             "poi_facade.py", "clutter.py", "rooftop.py", "signage.py", "tilebuild.py", "tiles.py", "trees.py", "wires.py", "winunit.py", "wlayout.py", "zone.py",
              "styles/__init__.py", "styles/hanoi.py")     # sources that shape tile content (not previews/checks)
 
 
@@ -729,7 +743,7 @@ def tile_export(rc, t, wd, M, gen):
     ao_hm = AO.load_hmap(os.path.join(wd, "hmap.npz"))
     names = TL.export_names(cdir)
     nc = _export_nodes(names, os.path.join(td, "city.glb"), M, ao_hm, cells=cdir)
-    nn = _export_nodes([n for v in TL.split_near(cdir).values() for n in v], os.path.join(td, "near.glb"), M, ao_hm, near=True, cells=cdir)
+    nn = _export_nodes(CL.near_nodes(cdir), os.path.join(td, "near.glb"), M, ao_hm, near=True, cells=cdir)     # D31 clutter: cells with clutter only get a Near_ node too
     props = TL.split_props(cdir).get(t)
     for fn, b in (("props.json", TL.dump_json({"props": props, "info": TL.PROPS_INFO}) if props else None),
                   ("trees.json", open(os.path.join(wd, "trees.json"), "rb").read() if json.load(open(os.path.join(wd, "trees.json"), encoding="utf8"))["trees"] else None)):
@@ -738,7 +752,7 @@ def tile_export(rc, t, wd, M, gen):
         elif os.path.exists(os.path.join(td, fn)):
             os.remove(os.path.join(td, fn))
     cells = {"city": sorted({(int(m.group(2)), int(m.group(3))) for m in map(TL.CITY_RE.match, names) if m}),
-             "near": sorted({(int(m.group(1)), int(m.group(2))) for m in map(TL.NEAR_RE.match, (n for v in TL.split_near(cdir).values() for n in v)) if m})}
+             "near": sorted({(int(m.group(1)), int(m.group(2))) for m in map(TL.NEAR_RE.match, CL.near_nodes(cdir)) if m})}     # D31 clutter
     cells = {k: [list(c) for c in v] for k, v in cells.items()}
     TL.write_tile_json(t, gen, TB.osm_id_of(rc, t), cells, rid)
     log("tile", TL.tkey(t), "exported: city", nc, "tris, near", nn, "tris")

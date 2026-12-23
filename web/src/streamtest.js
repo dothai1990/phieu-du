@@ -48,7 +48,9 @@ export async function streamPrepare(app) {
     near: stl?.counts?.near ?? -1, wantNear: srec?.files?.near?.nodes || 0, city: stl?.state === 'attached' };
   CFG.stream.collideR = 1e5; // every tile collides: the world the old checks were written for
   const t0 = performance.now();
-  await until(() => stream.idle() && [...stream.tiles.values()].every((t) => !t.needCol || t.colDone || t.state === 'error'), 60000);
+  // 180 s (was 60): BVH for all 72 tiles needs ~40 s on an idle iGPU laptop but > 60 s while other jobs load the CPU (2026-12-23: the 35e97f6 code
+  // also stopped at 65/72); the checks after it still want every tile, only the wait is longer. __streamPrepMs shows how long it took.
+  await until(() => stream.idle() && [...stream.tiles.values()].every((t) => !t.needCol || t.colDone || t.state === 'error'), 180000);
   await sleep(600);
   app.__streamPrepMs = Math.round(performance.now() - t0);
   app.__w1bAll = w1bSnapshot(app); // every tile attached: the per-tile layers must add up to the v1 globals
@@ -101,7 +103,7 @@ export async function streamChecks(app, check) {
     const glob = res.filter((n) => /\/assets\/(near_detail\.glb|trees\.json|roofprops\.json|city\.glb|landmarks\.glb)(\?|$)/.test(n));
     const tileFiles = res.filter((n) => /\/tiles\/[-\d]+_[-\d]+\/(near\.glb|props\.json|trees\.json)/.test(n)).length;
     check('w1b-no-global-files', !glob.length && !a.nearDetail && !a.trees && !a.roofProps, `global files fetched: ${glob.map((n) => n.split('/').pop()).join(',') || 'none'}; per-tile near/props/trees files fetched: ${tileFiles}`);
-    check('w1b-counts-per-tile', !w.badTile?.length && w.tiles === w.all, `${w.tiles}/${w.all} tiles attached; trees ${w.trees}, props ${w.props}, near cells ${w.nearCells} (region.json: ${w.wantTrees} / ${w.wantProps} / ${w.wantNear}); mismatches: ${(w.badTile || []).slice(0, 4).join(' | ') || 'none'}`);
+    check('w1b-counts-per-tile', !w.badTile?.length && w.tiles === w.all, `${w.tiles}/${w.all} tiles attached after ${app.__streamPrepMs} ms; trees ${w.trees}, props ${w.props}, near cells ${w.nearCells} (region.json: ${w.wantTrees} / ${w.wantProps} / ${w.wantNear}); mismatches: ${(w.badTile || []).slice(0, 4).join(' | ') || 'none'}`);
     // v1 totals come from the v1 files themselves (trees.json / roofprops.json / near_detail node count in the manifest-era 234), so a rebuild cannot leave a stale number here
     const v1 = {};
     try { v1.trees = (await (await fetch(new URL('../assets/trees.json', import.meta.url))).json()).trees.length; v1.props = (await (await fetch(new URL('../assets/roofprops.json', import.meta.url))).json()).props.length; } catch (e) { v1.err = String(e); }

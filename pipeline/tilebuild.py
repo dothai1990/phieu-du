@@ -14,6 +14,7 @@ import json, os, pickle, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import bh5 as BH5, osmdata as O, zone as Z, groundgen as G, citygen as C, bldg as BG, ao as AO, neardetail as ND, rooftop as RP, signage as SG, wires as W, tiles as TL, trees as T  # noqa: E402
+import clutter as CL  # noqa: E402  (D31 clutter hook)
 
 CTX = 64.0                 # context margin (m): AO probes 48 m, facade/street search 18 m, party-wall gaps 3 m
 WIRE_PAD = 42.0            # wires are computed this much beyond the rect (a span is <= 48 m, its far pole needs facades within 22 m: 42 + 22 = 64 = CTX), then filtered by span-start owner
@@ -162,7 +163,7 @@ def step_cells(rc, t, wd):
     use_style(rc)
     P = load_prep(wd)
     cdir = cells_dir(wd)
-    clean(cdir, r"^(Bldg_|Detail_|Near_|RoofProps_)")
+    clean(cdir, r"^(Bldg_|Detail_|Near_|RoofProps_)")          # D31 clutter: Near_*_Clut / _ClutW too (ClutW is rewritten by step_wires, which reruns after cells)
     SG.set_roads(P["roads"])
     rg = BG.road_grid(P["roads"])
     lots = BG.make_lots(P["buildings"], rg)         # context buildings too: party-wall visibility, AO, facade search need the neighbours
@@ -174,16 +175,19 @@ def step_cells(rc, t, wd):
         if l["b"]["own"]:
             by_cell.setdefault(clamp_cell(G.cell_of(*l["c"]), t), []).append(l)
     for c, ll in sorted(by_cell.items()):
-        S = C.Soup(); D = C.Soup(); NS = C.Soup(); props = []
+        S = C.Soup(); D = C.Soup(); NS = C.Soup(); KS = C.Soup(); props = []     # KS: D31 facade clutter (clutter.py)
         for l in ll:
             if l["whole"]:
                 C.gen_building(S, l["b"], D)
             else:
                 BG.gen_lot(S, l, grid, rg)
                 ND.lot_detail(NS, l, grid, rg)
+                CL.lot_clutter(KS, l, grid)             # D31 clutter hook: after lot_detail (reuses its edge["_w"] window layout)
                 props += BH5.warp_props(RP.place(l))
         if NS.n_tris():
             NS.save(os.path.join(cdir, G.cell_name("Near", c) + "_NoCol.npz"), warp=True)
+        if KS.n_tris():                             # D31 clutter -> Clut_<cell>.npz, merged into Near_<cell>_NoCol at export (clutter.near_paths)
+            KS.save(os.path.join(cdir, G.cell_name("Near", c) + "_Clut.npz"), warp=True)
         if props:
             with open(os.path.join(cdir, G.cell_name("RoofProps", c) + ".json"), "w", newline="\n") as fp:
                 json.dump(props, fp, separators=(",", ":"))
@@ -199,17 +203,18 @@ def step_cells(rc, t, wd):
 def step_wires(rc, t, wd):
     P = load_prep(wd)
     cdir = cells_dir(wd)
-    clean(cdir, r"^(Wire_|Side_)")
+    clean(cdir, r"^(Wire_|Side_|Near_.*_ClutW\.npz$)")                # D31 clutter: Near_<cell>_ClutW too
     Z.configure(rc)
     x0, y0, x1, y1 = rect_b(t)
     spans = []
-    bk, sd = W.build(P["roads"], P["buildings"], (x0 - WIRE_PAD, y0 - WIRE_PAD, x1 + WIRE_PAD, y1 + WIRE_PAD), P["lake"], own=TL.rect_of(t), spans_out=spans)
+    nw = {}                                          # D31 clutter: pole tangles / extra cables (near layer)
+    bk, sd = W.build(P["roads"], P["buildings"], (x0 - WIRE_PAD, y0 - WIRE_PAD, x1 + WIRE_PAD, y1 + WIRE_PAD), P["lake"], own=TL.rect_of(t), spans_out=spans, near_out=nw)
     mine = tile_cells(t)
     n = 0
-    for pre, d in (("Wire", bk), ("Side", sd)):
+    for pre, d in (("Wire", bk), ("Side", sd), ("NearW", nw)):
         for c, S in sorted(d.items()):
             if c in mine:                            # poles / drop cables / spans already are (own=rect); parked bikes + sidewalks (by position) are cut here
-                S.save(os.path.join(cdir, G.cell_name(pre, c) + ".npz")); n += S.n_tris()
+                S.save(os.path.join(cdir, (G.cell_name("Near", c) + "_ClutW" if pre == "NearW" else G.cell_name(pre, c)) + ".npz")); n += S.n_tris()   # D31 clutter: Near_<cell>_ClutW
     TL.write_atomic(os.path.join(wd, "wires_debug.json"), TL.dump_json(sorted(spans)))      # (road id, sample index, start x, y, end x, y) of every span this tile wrote
     log(TL.tkey(t), "wires/sidewalk tris", n, "spans", len(spans))
 

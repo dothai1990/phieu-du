@@ -15,6 +15,11 @@ import winunit as WU
 import signage as SG
 import roofedge as RE
 from prim import Fr, wquad, squad, hquad, wbox, obox, strip, shade, col4, cyl
+import os
+import propgeo as PG
+import propmodels as PM
+
+ND_OLD_AC = os.environ.get("ND_OLD_PROPS") == "1"     # 1 = old box-like AC units / awnings / blade signs (A/B compare)
 
 
 def mute(c, s=0.62, v=0.86):
@@ -82,19 +87,48 @@ def run_ok(runs, u0, u1, vb):
 
 # ------------------------------------------------------------------ parts
 def awning(N, f, u0, u1, vtop, rng):
+    """Shop awning: striped fabric that sags between wall and front bar (3 segments), scalloped valance, metal frame (wall rail, front bar,
+    rafters, struts). Same rng draws as the old flat version (dep, drop, colour, stripe shades). ND_OLD_PROPS=1 = old flat sheet."""
     dep = rng.uniform(0.9, 1.4); drop = rng.uniform(0.3, 0.45); val = 0.2
     c1, c2 = AWN[rng.randrange(len(AWN))]
     n = max(2, int(round((u1 - u0) / 0.7)))      # D28 size trade: wider stripes
     sw = (u1 - u0) / n
+    if ND_OLD_AC:
+        for k in range(n):
+            c = shade(c1 if k % 2 == 0 else c2, rng.uniform(0.86, 1.02))
+            ua, ub = u0 + k * sw, u0 + (k + 1) * sw
+            N.quad("cloth", f.P(ua, 0, vtop), f.P(ub, 0, vtop), f.P(ub, dep, vtop - drop), f.P(ua, dep, vtop - drop), (f.n[0] * drop, f.n[1] * drop, dep), None, col4(c))
+            wquad(N, f, "cloth", ua, vtop - drop - val, ub, vtop - drop, dep, shade(c, 0.78))
+        for u in (u0, u1):
+            N.tri("cloth", [f.P(u, 0, vtop), f.P(u, dep, vtop - drop), f.P(u, 0, vtop - drop)], [(0, 0)] * 3, col4(shade(c1, 0.8)))
+        for u in (u0 + 0.05, u1 - 0.05):      # two thin arms
+            strip(N, "iron", f.P(u, 0, vtop - 0.1), f.P(u, dep, vtop - drop - val), 0.03, (60, 58, 56), f.dir(1, 0))
+        return
+    sag = min(0.09, dep * 0.07)
+    prof = [(dep * s, vtop - drop * s - sag * math.sin(math.pi * s)) for s in (0.0, 1 / 3, 2 / 3, 1.0)]
+    vb = vtop - drop
     for k in range(n):
         c = shade(c1 if k % 2 == 0 else c2, rng.uniform(0.86, 1.02))
         ua, ub = u0 + k * sw, u0 + (k + 1) * sw
-        N.quad("cloth", f.P(ua, 0, vtop), f.P(ub, 0, vtop), f.P(ub, dep, vtop - drop), f.P(ua, dep, vtop - drop), (f.n[0] * drop, f.n[1] * drop, dep), None, col4(c))
-        wquad(N, f, "cloth", ua, vtop - drop - val, ub, vtop - drop, dep, shade(c, 0.78))
-    for u in (u0, u1):
-        N.tri("cloth", [f.P(u, 0, vtop), f.P(u, dep, vtop - drop), f.P(u, 0, vtop - drop)], [(0, 0)] * 3, col4(shade(c1, 0.8)))
-    for u in (u0 + 0.05, u1 - 0.05):      # two thin arms
-        strip(N, "iron", f.P(u, 0, vtop - 0.1), f.P(u, dep, vtop - drop - val), 0.03, (60, 58, 56), f.dir(1, 0))
+        for i in range(3):
+            (wa, va), (wb, vb_) = prof[i], prof[i + 1]
+            N.quad("cloth", f.P(ua, wa, va), f.P(ub, wa, va), f.P(ub, wb, vb_), f.P(ua, wb, vb_), (f.n[0] * (va - vb_), f.n[1] * (va - vb_), wb - wa), None, col4(shade(c, 0.97 + 0.03 * i)))
+        um = (ua + ub) / 2                                        # scalloped valance: two panels whose hem dips at the stripe middle
+        cv = col4(shade(c, 0.78))
+        N.quad("cloth", f.P(ua, dep, vb), f.P(um, dep, vb), f.P(um, dep, vb - val - 0.04), f.P(ua, dep, vb - val + 0.02), f.dir(0, 1), None, cv)
+        N.quad("cloth", f.P(um, dep, vb), f.P(ub, dep, vb), f.P(ub, dep, vb - val + 0.02), f.P(um, dep, vb - val - 0.04), f.dir(0, 1), None, cv)
+    for u, s in ((u0, -1), (u1, 1)):                              # side cheeks follow the sag
+        P = [f.P(u, w, v) for w, v in prof]
+        for i in range(1, 3):
+            N.tri_hint("cloth", [f.P(u, 0, vb), P[i], P[i + 1]], [(0, 0)] * 3, [col4(shade(c1, 0.8))] * 3, f.dir(s, 0))
+        N.tri_hint("cloth", [f.P(u, 0, vb), P[0], P[1]], [(0, 0)] * 3, [col4(shade(c1, 0.8))] * 3, f.dir(s, 0))
+    X = PG.Xf.wall(f, 0.0, 0.0, 0.0)
+    fc = (64, 62, 60)
+    PG.bbox(N, X, "paint", u0, u1, 0.0, 0.05, vtop - 0.02, vtop + 0.04, fc, skip=("-y",))                       # wall rail
+    PG.rod(N, X, "iron", (u0, dep, vb - 0.015), (u1, dep, vb - 0.015), 0.016, 4, fc)                          # front bar
+    for u in ((u0 + 0.04, u1 - 0.04) if u1 - u0 < 3.2 else (u0 + 0.04, (u0 + u1) / 2, u1 - 0.04)):
+        PG.tube(N, X, "iron", [(u, 0.02, vtop - 0.025), (u, dep / 2, prof[1][1] - 0.04 - sag * 0.3), (u, dep, vb - 0.03)], 0.011, 4, fc)
+        PG.rod(N, X, "iron", (u, 0.0, vtop - 0.55), (u, dep * 0.62, vtop - drop * 0.62 - sag - 0.03), 0.01, 4, fc)
 
 
 def slab_balcony(N, f, ua, ub, base, d, wallcol, ironc):
@@ -165,10 +199,22 @@ def tt_ledge(N, f, ua, ub, base, wallcol, ironc):
     wbox(N, f, "paint", ua, ub, 0.77, 0.85, base + 0.05, base + 0.92, shade(wallcol, 0.88), bottom=False, back=True, cside=shade(wallcol, 0.8))
 
 
+def bal_bars(N, f, ua, ub, z0, z1, w, ironc):
+    """Balusters only: the city mesh has the slab + rail frame (pipeline/massing2.py city_balconies, lot['_cbal'])."""
+    n = max(2, int((ub - ua) / 0.5))
+    for k in range(n + 1):
+        u = ua + 0.03 + (ub - ua - 0.06) * k / n
+        wquad(N, f, "iron", u - 0.014, z0, u + 0.014, z1, w, ironc)
+
+
 def ac_unit(N, f, uc, v0):
-    """Split-system outdoor unit on a wall bracket: box + dark fan grille + short pipe."""
-    wbox(N, f, "paint", uc - 0.4, uc + 0.4, 0.0, 0.32, v0, v0 + 0.55, (206, 205, 198), bottom=True, cside=(186, 185, 178))
-    wquad(N, f, "iron", uc - 0.32, v0 + 0.08, uc - 0.02, v0 + 0.48, 0.325, (52, 54, 56))
+    """Split-system outdoor unit on L-brackets (propmodels.ac_wall): bevelled casing, fan grille rings, pipe pair into the wall, drain hose.
+    Above FULL_MAX_Z: lean version (casing + fan disc + arms), as the window units do. ND_OLD_PROPS=1 = old box."""
+    if ND_OLD_AC:
+        wbox(N, f, "paint", uc - 0.4, uc + 0.4, 0.0, 0.32, v0, v0 + 0.55, (206, 205, 198), bottom=True, cside=(186, 185, 178))
+        wquad(N, f, "iron", uc - 0.32, v0 + 0.08, uc - 0.02, v0 + 0.48, 0.325, (52, 54, 56))
+        return
+    PM.ac_wall(N, f, uc, v0, lod=1 if v0 < FULL_MAX_Z else 0)
 
 
 def garment(N, f, c0, kind, col, rng):
@@ -203,12 +249,21 @@ def laundry_pole(N, f, uc, v, rng):
 
 
 def blade_sign(N, f, u, v0, rng):
-    """Shop sign hanging perpendicular to the wall: plain weathered board, no text (D25)."""
+    """Shop sign hanging perpendicular to the wall: plain weathered board, no text (D25). Real slab with bevelled edges on an iron arm
+    (arm + strut + two hangers). ND_OLD_PROPS=1 = old flat board."""
     c = mute([(150, 146, 136), (128, 134, 132), (168, 160, 142), (176, 170, 158), (118, 112, 104)][rng.randrange(5)], 0.5, 0.9)
-    squad(N, f, "paint", 0.04, 0.9, v0, v0 + 0.5, u - 0.03, c, -1.0)
-    squad(N, f, "paint", 0.04, 0.9, v0, v0 + 0.5, u + 0.03, shade(c, 0.9), 1.0)
-    hquad(N, f, "paint", u - 0.03, u + 0.03, 0.04, 0.9, v0 + 0.5, (60, 60, 60), True)
-    strip(N, "iron", f.P(u, 0.0, v0 + 0.7), f.P(u, 0.9, v0 + 0.5), 0.03, (50, 50, 50), f.dir(1, 0))
+    if ND_OLD_AC:
+        squad(N, f, "paint", 0.04, 0.9, v0, v0 + 0.5, u - 0.03, c, -1.0)
+        squad(N, f, "paint", 0.04, 0.9, v0, v0 + 0.5, u + 0.03, shade(c, 0.9), 1.0)
+        hquad(N, f, "paint", u - 0.03, u + 0.03, 0.04, 0.9, v0 + 0.5, (60, 60, 60), True)
+        strip(N, "iron", f.P(u, 0.0, v0 + 0.7), f.P(u, 0.9, v0 + 0.5), 0.03, (50, 50, 50), f.dir(1, 0))
+        return
+    X = PG.Xf.wall(f, 0.0, 0.0, 0.0)
+    PG.bbox(N, X, "paint", u - 0.03, u + 0.03, 0.12, 0.9, v0, v0 + 0.5, shade(c, 0.8), bev=0.012, cside=c)
+    PG.bbox(N, X, "paint", u - 0.012, u + 0.012, 0.0, 0.98, v0 + 0.58, v0 + 0.61, (52, 52, 52))
+    PM.beam(N, X, "paint", (u, 0.005, v0 + 0.25), (u, 0.42, v0 + 0.585), 0.02, 0.005, (52, 52, 52))
+    for w in (0.2, 0.84):
+        PG.rod(N, X, "iron", (u, w, v0 + 0.5), (u, w, v0 + 0.58), 0.005, 3, (52, 52, 52))
 
 
 def corner_extras(N, lot, rng):
@@ -311,6 +366,9 @@ FULL_MAX_Z = 6.8         # window tops above this height (m) get mid-detail unit
 
 def mod_offset(lot, e, wn):
     """Depth (m, +out) of the wall plane at this window: cantilevered upper floors / enclosed balcony box push it out, a set-back floor pulls it in."""
+    rec = lot.get("_rec")
+    if rec and rec["i"] == e["i"] and wn["v0"] < rec["hr"] - 0.05 and rec["u0"] <= wn["u"] <= rec["u1"]:
+        return -rec["r"]
     mod = lot.get("_mod")
     if not mod or mod["i"] != e["i"]:
         return 0.0
@@ -522,13 +580,18 @@ def lot_detail(N, lot, grid, rg):
             do_awn_done = True
         if typ == BG.T_TUBE:
             if fv > 0.7:
+                cb = lot.get("_cbal")
                 for base in fl:
                     for ua, ub, v0 in runs:
                         u0, u1 = max(ua, 0.15), min(ub, L - 0.15)
                         if u1 - u0 > 1.0 and v0 <= base - 0.1:
-                            slab_balcony(N, f, u0, u1, base, bal_d, wallcol, ironc)
+                            if cb:
+                                if cb["bars"]:
+                                    bal_bars(N, f, u0, u1, base + cb["z0"], base + cb["top"] - 0.05, cb["d"] - 0.045, cb["iron"])
+                            else:
+                                slab_balcony(N, f, u0, u1, base, bal_d, wallcol, ironc)
                             if rs.random() < 0.14:
-                                SG.balcony_plants(N, f, u0, u1, base, bal_d, rs)
+                                SG.balcony_plants(N, f, u0, u1, base, cb["d"] if cb else bal_d, rs)
         if typ in (BG.T_TUBE, BG.T_OLD, BG.T_TT) and (0.45 < fv < 0.7 or typ == BG.T_TT):
             for wn in wins:
                 if typ == BG.T_OLD and wn["fi"] > 0:
