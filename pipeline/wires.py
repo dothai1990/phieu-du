@@ -72,6 +72,30 @@ def sidewalk(S, f, L, width, rng):
 
 LANE_H = 7.2
 
+# 1228: poles stand on the pavement, never on the carriageway or a zebra. KERB_FIX=False reproduces the old placement (used by data/work/poles_1228/poles.py "before").
+KERB_FIX = True
+POLE_MARGIN = .4             # pole axis keeps this far outside the kerb line (kerb outer edge = half width + KERB_W)
+XING_CLEAR = 1.6             # pole axis keeps this far from a footway=crossing way (zebra half width ~1.5 + pole radius)
+SHIFTS = (0.0, 2.0, -2.0, 4.0, -4.0, 6.0, -6.0)      # along-street slides tried (m) when the first spot is on a side street / zebra; none fits -> pole dropped
+
+
+def road_grids(roads):
+    """-> (carriageway grid, crossing grid): SegGrids of the kerbed roads (tag = half width + kerb) and of the footway=crossing ways, the same widths groundgen draws."""
+    cg, xg = O.SegGrid(30.0), O.SegGrid(30.0)
+    for r in roads:
+        if G.is_crossing(r):
+            xg.add_line(r["pts"], 0.0)
+        elif r["hw"] in G.KERBED and r["hw"] in G.ROADS:
+            cg.add_line(r["pts"], G.ROADS[r["hw"]][0] / 2 + G.KERB_W)
+    return cg, xg
+
+
+def pole_clear(cg, xg, x, y, margin=POLE_MARGIN):
+    """True when (x, y) is outside every carriageway (+ kerb + margin) and off every zebra way."""
+    if any(d < tag + margin for d, tag in cg.within((x, y), 8.0 + margin)):
+        return False
+    return not xg.within((x, y), XING_CLEAR)
+
 
 def lane_pole(N, x, y, tx, ty, rs, fac, fgrid):
     """D31 near layer: concrete pole of an ordinary street (no cross-arm), 1-2 drop cables to the nearest facades, the tangle on most poles."""
@@ -132,12 +156,12 @@ def pole_clutter(N, x, y, ax, ay, tx, ty, rs, fac, fgrid, ph=POLE_H, light=False
                  rs.choice((.008, .01, .013)), 5)
 
 
-def build(roads, buildings, bounds, lake, own=None, spans_out=None, near_out=None):
+def build(roads, buildings, bounds, lake, own=None, spans_out=None, near_out=None, poles_out=None):
     """-> ({cell: Soup} NoCol detail, {cell: Soup} sidewalks): poles + cables along detail streets, drop cables, motorbikes.
     bounds = window (Blender x east / y north). own = scene rect [x0, z0, x1, z1] (half-open): poles and spans whose owner point lies outside it are not written
     (they stay in the pole list as span ends); None = write everything in the window. spans_out (list) receives (road id, k, x0, y0, x1, y1) of every written span.
     near_out (dict, D31 tiles): receives {cell: Soup} near-layer clutter (pole tangles / coils / boxes, extra drop and span cables), same owners as the
-    poles / spans; None (v1 build) = no clutter, Detail output unchanged."""
+    poles / spans; None (v1 build) = no clutter, Detail output unchanged. poles_out (list, check only) receives (road id, k, x, y, lane) of every written pole."""
     xmin, ymin, xmax, ymax = bounds
     nget = lambda p: near_out.setdefault(G.cell_of(p[0], p[1]), Soup())       # noqa: E731
     clut = near_out is not None and CL.ON
@@ -159,6 +183,7 @@ def build(roads, buildings, bounds, lake, own=None, spans_out=None, near_out=Non
     buckets, sides = {}, {}
     get = lambda p: buckets.setdefault(G.cell_of(p[0], p[1]), Soup())
     sg = Z.street_grid(roads)
+    cg, xg = road_grids(roads) if KERB_FIX else (None, None)
     npole = 0
     for ri, r in enumerate(roads):
         lane = False
@@ -187,10 +212,26 @@ def build(roads, buildings, bounds, lake, own=None, spans_out=None, near_out=Non
             if not side[s]:
                 continue
             lat = max(min(side[s]) - 1.25, 2.0)
+            if KERB_FIX:
+                lmin = G.ROADS.get(r["hw"], (6.0,))[0] / 2 + G.KERB_W + POLE_MARGIN      # first spot behind this street's own kerb
+                if lat < lmin:
+                    if min(side[s]) - .35 < lmin:                # no pavement between the kerb and the wall: no pole
+                        continue
+                    lat = lmin
+                for sh in SHIFTS:                                # side street / zebra under the spot: slide along the street, else drop
+                    qx, qy = x + tx * sh + s * px_ * lat, y + ty * sh + s * py_ * lat
+                    if pole_clear(cg, xg, qx, qy):
+                        break
+                else:
+                    continue
+                poles.append((qx, qy, s, tx, ty, si))
+                continue
             poles.append((x + s * px_ * lat, y + s * py_ * lat, s, tx, ty, si))
         for (x, y, s, tx, ty, k) in poles:
             if not mine(x, y):
                 continue
+            if poles_out is not None:
+                poles_out.append((r["id"], k, round(x, 3), round(y, 3), lane))
             if lane:
                 lane_pole(nget((x, y)), x, y, tx, ty, random.Random("lpole|%d|%d" % (r["id"], k)), F, FG)
                 continue
@@ -247,7 +288,6 @@ def build(roads, buildings, bounds, lake, own=None, spans_out=None, near_out=Non
         if rng.random() < .35:
             continue
         f = Frame(a, c)
-        ang = math.atan2(f.t[1], f.t[0])
         d, q, tag = sg.nearest(m, 40.0)
         walk = 0.0
         if q is not None:      # sidewalk = space between facade and the road edge (road half-width from its class)
@@ -256,12 +296,7 @@ def build(roads, buildings, bounds, lake, own=None, spans_out=None, near_out=Non
             sidewalk(sides.setdefault(G.cell_of(*m), Soup()), f, L, walk, rng)
         else:
             walk = 0.0
-        for _ in range(rng.randint(1, max(1, int(L / 3.0)))):
-            u = rng.uniform(.8, L - .8); w = rng.uniform(.75, 1.2)
-            p = f.P(u, 0, w)
-            if not (xmin < p[0] < xmax and ymin < p[1] < ymax) or (walk and w > walk - .3):
-                continue
-            kit.motorbike(get(p), p[0], p[1], ang + (math.pi / 2 if rng.random() < .3 else 0) + (math.pi if rng.random() < .5 else 0), rng, SIDEWALK_H if walk else 0.0)
+        # old box bikes dropped in both modes (tile mode: bikes_place -> bikes.json), so v1 and tiles stay equal for check_tiles; rng is per facade, no draw shifts
     return buckets, sides
 
 

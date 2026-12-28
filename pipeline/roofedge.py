@@ -138,6 +138,8 @@ def lot_roof_edges(N, lot):
     typ, H, seed = lot["typ"], lot["H"], lot["seed"]
     if typ == BG.T_MOD:
         return
+    if lot.get("_mansard"):          # frenchdepth mansard: the gutter hides behind the 50 cm corona; no tin eave / wall-top gutter
+        return
     rs = random.Random(int(seed * 1000) + 6101)
     rt = lot["rtype"]
     fronts = [e for e in lot["edges"] if e["kind"] == BG.K_FRONT and e["segs"] and e["L"] >= 2.4]

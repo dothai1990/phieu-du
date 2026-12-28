@@ -4,7 +4,9 @@
 // Fallback when the library is missing: simple trunk + crown instances (buildTrees).
 import * as THREE from 'three';
 import { windU, leafMaterial, barkMaterial, impostorMaterial, impostorDepthMaterial } from './treemat.js';
-import { CFG } from './config.js';
+import { installShadowMapDebug } from './shadowdbg.js';
+import { CFG, wantedQuality } from './config.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { bakeImpostor } from './treeimp.js';
 import { thinLeaves, thinBark } from './treemid.js';
 
@@ -111,7 +113,10 @@ export function buildTreesFallbackStream() {
 }
 
 // ---------------------------------------------------------------- species library
-const BASE = new URL('../assets/', import.meta.url).href;
+const BASE0 = new URL('../assets/', import.meta.url).href;
+// 2026-12-25: ?treelib=<dir relative to the page> loads lib.json, trees_models.glb and textures from a staging copy (test only)
+const TREELIB = (() => { try { const v = new URLSearchParams(location.search).get('treelib'); return v ? new URL(v.endsWith('/') ? v : v + '/', location.href).href : null; } catch (e) { return null; } })();
+const BASE = TREELIB || BASE0;
 const urlParams = new URLSearchParams(location.search);
 const LOD0_BASE = Number(urlParams.get('tlod0') || 52);   // LOD0 -> LOD1 switch distance for a 10 m tree (m)
 const LOD_FAR = Number(urlParams.get('tfar') || 1300);    // trees beyond this are not drawn
@@ -143,6 +148,22 @@ function instGeo(src, cap) {
 
 // D18 (?stream=1): pass an empty list, then group.userData.addTrees(key, list) / removeTrees(key) per streamed tile (after userData.whenReady).
 // Instance buffers per variant start small and double when a tile brings more trees; the impostors are baked once for the whole library.
+// ?dap=<t>: leaf shadow pass discards where a 2-octave value noise (shadow-map texel space) is below t (default 0.36; 0 = off).
+const DAPPLE = (() => { try { const v = parseFloat(new URLSearchParams(location.search).get('dap')); return Number.isFinite(v) ? v : 0.36; } catch (e) { return 0.36; } })();
+function dappleDepth(m) {
+  const prev = m.onBeforeCompile, key = m.customProgramCacheKey ? m.customProgramCacheKey() : 'leafDepth';
+  m.onBeforeCompile = (sh, r) => {
+    prev?.call(m, sh, r);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('void main() {', `float dpH( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
+float dpN( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( dpH( i ), dpH( i + vec2( 1.0, 0.0 ) ), f.x ), mix( dpH( i + vec2( 0.0, 1.0 ) ), dpH( i + vec2( 1.0, 1.0 ) ), f.x ), f.y ); }
+void main() {`)
+      .replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\n  if ( dpN( gl_FragCoord.xy * 0.11 ) * 0.6 + dpN( gl_FragCoord.xy * 0.37 + 7.0 ) * 0.4 < ' + DAPPLE.toFixed(3) + ' ) discard;');
+  };
+  m.customProgramCacheKey = () => key + 'Dap' + DAPPLE;
+  m.needsUpdate = true;
+}
+
 export function buildTreesFromModels(list, gltf, { shadows = true, renderer = null, stream = false } = {}) {
   const group = new THREE.Group();
   group.name = 'TreeInstances_models';
@@ -157,9 +178,18 @@ export function buildTreesFromModels(list, gltf, { shadows = true, renderer = nu
 
 async function init(group, list, gltf, shadows, st, renderer, stream) {
   const lib = await (await fetch(BASE + 'trees/lib.json', { cache: 'no-cache' })).json();
-  const [atlas, ...barkTex] = await Promise.all([loadTex(BASE + lib.atlas, { srgb: true }),
+  if (TREELIB) gltf = await new GLTFLoader().loadAsync(TREELIB + 'trees_models.glb');
+  const wq = wantedQuality();
+  // 2026-12-25: 4096 leaf atlas (lib.atlasHi) at Cao/Tối đa: near leaves at 1-2 m were magnified 2-4x on the 2048 atlas. ?tatlas=lo = 2048 only.
+  const hiAtlas = lib.atlasHi && (wq === 'high' || wq === 'max') && urlParams.get('tatlas') !== 'lo';
+  const [atlas, ...barkTex] = await Promise.all([loadTex(BASE + (hiAtlas ? lib.atlasHi : lib.atlas), { srgb: true, aniso: hiAtlas ? 8 : 4 }),
     ...lib.species.flatMap((sp) => [loadTex(BASE + sp.bark, { srgb: true, repeat: true }), loadTex(BASE + sp.barkN, { srgb: false, repeat: true })])]);
-  const leaf = leafMaterial(atlas), leafMid = leafMaterial(atlas, true);
+  // 2026-12-24: leaf normal atlas only when Cao/Tối đa is wanted at start (Thấp: no extra download / texture memory)
+  const atlasN = lib.atlasN && (wq === 'high' || wq === 'max') ? await loadTex(BASE + lib.atlasN, { srgb: false }).catch(() => null) : null;
+  const leaf = leafMaterial(atlas, false, atlasN), leafMid = leafMaterial(atlas, true, atlasN);
+  // 2026-12-28 review (ink-black tree shadows): the crown cards cover the shadow map completely. Cut stochastic ~10-40 cm holes into the LEAF
+  // shadow pass (noise on the shadow-map texel); PCF then blurs them into dapples with soft edges. ?dap=0 = off (old), ?dap=<0..0.6> = hole share.
+  if (DAPPLE > 0) for (const m of [leaf.depth, leafMid.depth]) dappleDepth(m);
 
   // flat variant table
   const vars = []; const spIndex = new Map();
@@ -256,14 +286,25 @@ async function init(group, list, gltf, shadows, st, renderer, stream) {
   // ---- per-frame update (main perspective camera only)
   const fr = new THREE.Matrix4(), planes = [], fru = new THREE.Frustum();
   let tStart = performance.now();
+  let aoSaved = null; // [geometry, instanceCount] stashed while the GTAO override pass renders (restored by scene.onAfterRender)
   const ctl = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ visible: true, colorWrite: false, depthWrite: false }));
   ctl.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
   ctl.frustumCulled = false; ctl.renderOrder = -1e6; ctl.name = 'TreeController';
   ctl.onBeforeRender = (renderer, scene, camera) => {
     if (!camera.isPerspectiveCamera || camera.position.y < -0.5) return; // mirror camera of the lake pass sits below the water
     if (scene.overrideMaterial) {
-      // GTAO draws the scene with an override material that cannot read instance attributes: draw no trees in that pass
-      for (const V of vars) { for (const me of [...V.m0, ...V.mM]) me.geometry.instanceCount = 0; if (V.m1) V.m1.geometry.instanceCount = 0; }
+      // GTAO draws the scene with an override material that cannot read instance attributes: draw no trees in that pass,
+      // then put the counts back when that render ends. Leaving them at 0 made the NEXT frame's shadow map (drawn before this
+      // controller runs) see no trees -> trees cast no shadow whenever AO was on (Cao/Tối đa).
+      if (!aoSaved) {
+        aoSaved = [];
+        for (const V of vars) for (const me of [...V.m0, ...V.mM, ...(V.m1 ? [V.m1] : [])]) { aoSaved.push([me.geometry, me.geometry.instanceCount]); me.geometry.instanceCount = 0; }
+      }
+      if (!scene.__treeAOHook) {
+        const prev = scene.onAfterRender;
+        scene.onAfterRender = function (r, s, c) { if (aoSaved) { for (const [g, n] of aoSaved) g.instanceCount = n; aoSaved = null; } return prev.call(this, r, s, c); };
+        scene.__treeAOHook = true;
+      }
       return;
     }
     if (st.warming) return;
@@ -402,5 +443,35 @@ async function init(group, list, gltf, shadows, st, renderer, stream) {
   group.userData.debugItems = () => items; // tools/flick.js: per-tree state (dm = distance this frame)
   group.userData.treeCount = (key) => (key === undefined ? items.length : (byTile.get(key)?.length || 0));
   if (renderer) bakeAll(renderer);
+  if (SHDBG) installShadowDebug(vars, renderer, group);
+  installShadowMapDebug(renderer); // ?shadowmapdbg=1
   st.ready = true;
+}
+
+// ?treeshadowdbg=1: counts tree draws in the shadow pass (window.__treeShadowDbg); ?treeshadowdbg=off: trees cast no shadow (A/B).
+const SHDBG = urlParams.get('treeshadowdbg');
+function installShadowDebug(vars, renderer, group) {
+  const d = { passes: 0, draws: 0, inst: 0, zero: 0, hidden: 0, byMat: {}, last: null };
+  window.__treeShadowDbg = d;
+  for (const V of vars) {
+    for (const me of [...V.m0, ...V.mM]) {
+      if (SHDBG === 'off') { me.castShadow = false; continue; }
+      me.onBeforeShadow = (r, o, cam, sc, g, mat) => {
+        d.draws++; d.inst += g.instanceCount; if (!g.instanceCount) d.zero++;
+        const k = (mat.customProgramCacheKey?.() || mat.type) + (mat.isMeshDepthMaterial ? '' : '!');
+        d.byMat[k] = (d.byMat[k] || 0) + 1;
+      };
+    }
+  }
+  if (!renderer) return;
+  const sm = renderer.shadowMap, orig = sm.render.bind(sm);
+  sm.render = (lights, scene, camera) => {
+    if (sm.enabled && (sm.autoUpdate || sm.needsUpdate)) {
+      d.passes++;
+      let vis = 0, n = 0;
+      for (const V of vars) for (const me of V.m0) { n += me.geometry.instanceCount; if (me.visible) vis++; }
+      d.last = { lights: lights.length, cast: lights.filter((l) => l.castShadow).length, treeInst: n, visMeshes: vis, cam: camera.type, ext: lights[0]?.shadow?.camera?.right };
+    }
+    return orig(lights, scene, camera);
+  };
 }

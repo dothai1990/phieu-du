@@ -227,14 +227,30 @@ def assign(buildings, pois):
 
 
 def region_bbox(region):
+    """(S, W, N, E) to fetch POIs for. ha-noi: its first area bbox (unchanged). Another region: its first OSM snapshot bbox (areas may be tile lists without a bbox,
+    and the snapshot is where the buildings come from)."""
     import region as R
     rc = R.load(region)
-    a = rc.d["areas"][0]["bbox"] if hasattr(rc, "d") else rc.areas[0]["bbox"]
+    if region != R.T.REGION_ID and rc.snapshots:
+        return tuple(next(iter(rc.snapshots.values()))["bbox"])
+    a = next(a["bbox"] for a in rc.areas if "bbox" in a)
     return a["south"], a["west"], a["north"], a["east"]
+
+
+def use_region_osm(region):
+    """Point osmdata at the region's own base snapshot (osmdata's default is the ha-noi v1 data) and return the region config."""
+    import osmdata as O, region as R
+    rc = R.load(region)
+    d = rc.base_osm_dir()
+    if region != R.T.REGION_ID and not os.path.abspath(d).startswith(os.path.abspath(rc.osm_root())):
+        raise SystemExit("no complete base snapshot for %s (got %s): run the osm step first" % (region, d))
+    O.use_source("snapshot", d); O.use_view(None)
+    return rc
 
 
 def build(region="ha-noi", fetch=False):
     import osmdata as O
+    use_region_osm(region)
     ensure_sources(region, fetch, region_bbox(region) if fetch else None)
     bl = [b for b in O.load_buildings() if not b.get("part")]
     res = assign(bl, load_pois(region))

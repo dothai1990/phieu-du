@@ -2,24 +2,40 @@
 export const CFG = {
   lakeY: -0.6,
   maxAlt: 150,
-  // Sun for a Hanoi late afternoon: west-south-west, low in the sky.
-  sunAzimuthDeg: 250, // compass angle, 0 = north, 90 = east
-  sunElevationDeg: 18, // matches the sun in assets/env/DaySkyHDRI063B_2K.exr (about 18-19 deg)
-  sunColor: 0xffd2a0,
-  sunIntensity: 3.4,
+  // Sun for a Hanoi morning, 9-10 o'clock (anh chốt 2026-12-24): east-south-east, ~40 deg (equinox 9:00 = az 110, el 41).
+  sunAzimuthDeg: 110, // compass angle, 0 = north, 90 = east; the HDRI is turned so its sun faces this (stage.js)
+  sunElevationDeg: 39.3, // = the sun measured in assets/env/DaySkyHDRI067B_2K.exr (39.34 deg, data/work/rebuild_1224/exr_sun.mjs); pipeline/gi.py bakes for this
+  sunColor: 0xffe2bc, // morning sun at ~40 deg: warm white (was 0xffd2a0 orange for 18 deg)
+  sunIntensity: 4.1, // 2026-12-28 street light: was 3.4 (x1.2, plan B of data/work/quick_1228; also scales gi.js bounce and the max-quality CSM light)
+  shadowIntensity: 0.85, // 2026-12-28: 1 = shadow takes all the sun (ink-black shade); 0.85 leaves 15 % (stage.js ?shi=)
+  shadowRadius: 3.5, // was 2.5 (PCF blur, texels); ?shr=
   exposure: 0.9,
   toneMapping: 4, // THREE.ACESFilmicToneMapping; tm=agx|neutral in the URL to compare
-  envIntensity: 2.0,
-  hemiIntensity: 0.25,
-  skyBackgroundIntensity: 2.6,
+  envIntensity: 1.43, // 2026-12-28: was 1.1 (x1.3). // sky light vs sun: shade ~2.5x darker than sunlit ground like the photo refs (was 2.0 + hemi 0.25 at 18 deg: shade only 25 % darker)
+  hemiIntensity: 0.12,
+  // 2026-12-25 light_1225: warm bounce from sunlit facades into street ground in sun shadow (groundmat.js STREET_BOUNCE): share of the sun's
+  // irradiance (gain), kept x open where the ground is sunlit, warm tint like gi.js. ?sb=0 = off.
+  streetBounce: { gain: 0.25, open: 0.25, tint: [1.0, 0.88, 0.72] }, // 0.25 chosen 2026-12-25 (light_1225 rawd: hangbai shaded road 53/1.10 vs photo 59/1.21; 0.15 + AO wrap = 46/1.28)
+  // 2026-12-24 light_1224: was 2.6 = sky at ~0.9 after ACES, then the grade wb (> 1) + warm clipped it to a pinkish white near the horizon.
+  // Lower + more saturated + a blue tint against the grade's warm push (stage.js patchSky; ?skyfix=0 = old sky). Env light unchanged.
+  skyBackgroundIntensity: 1.8,
+  skySaturation: 1.35,
+  skyTint: [0.94, 1.0, 1.07],
+  skySatFade: [0.3, 0.6], // saturation boost fades out over this texel chroma ((max-min)/max, linear): pale horizon only, deep blue untouched
+  // 2026-12-25 haze (stage.js patchSky, ?haze=0 = off): blend the visible sky toward one grey-blue colour (linear, after the intensity, before
+  // skyTint), `amount` at the horizon, gone by `top` degrees, x(1 + anti) in the anti-sun half. Photos: horizon sRGB 200-235, b/r 1.03-1.12.
+  skyHaze: { amount: 0.85, top: 25, anti: 0.2, r: 0.76, g: 0.79, b: 0.82 }, // main 2026-12-25: between tune sets hb (colour 0.8: lakeN b/r 1.29, photo 1.07) and hc (amount 0.9: hides the bright clouds)
+  // 2026-12-25 light_1225: aureole soft knee (linear sky after skyBackgroundIntensity; stage.js patchSky, ?knee=0 = off). The sky 4-30 deg off the sun is
+  // L 1.2-3 (light_1225/skysun.mjs) = flat white after ACES + grade; compressed above `knee` toward `cap`, colour ratios kept; disc (< `disc` deg) untouched.
+  skyKnee: { knee: 0.7, cap: 1.1, disc: 2.5 },
   skySunClip: 16, // cap of the HDRI sky texels (the sun disc is far brighter): keeps the disc, stops bloom / shafts washing out the frame
-  hdri: 'env/DaySkyHDRI063B_2K.exr', // under assets/, CC0 ambientCG
+  hdri: 'env/DaySkyHDRI067B_2K.exr', // under assets/, CC0 ambientCG; sun at u = 0.5 (du 0.01 deg) so no yaw offset
   hdriYawOffset: 0,
   // Slightly hazy, warm Hanoi air
-  fogColor: 0xa9b6be, // = HDRI horizon away from the sun x skyBackgroundIntensity, so far buildings meet the sky
+  fogColor: 0xa3b1bd, // = HDRI horizon away from the sun x skyBackgroundIntensity, so far buildings meet the sky (067B horizon is bluer/darker than 063B: old 0xa9b6be x ratio)
   fogSunColor: 0xe6cfa6, // haze toward the sun
   fogSunPower: 3,
-  fogDensity: 0.0010,
+  fogDensity: 0.0008, // 2026-12-24 photo-match: was 0.0010 (far lake shore washed out next to the photos)
   shadowNear: 34, // shadow box half-size at ground level (m); grows with altitude
   ao: { radius: 0.55, intensity: 1.0 },
   bloom: { strength: 0.1, radius: 0.45, threshold: 6 }, // threshold 6 (was 1.8): only the sun disc and its halo bloom; lit walls and clouds no longer spill a veil over the frame
@@ -28,12 +44,18 @@ export const CFG = {
   // (data/raw/grade_refs, local): the game was darker (luma 0.31 vs 0.38), its blacks lifted (p2 0.105 vs 0.05) and greener (R/G 0.94 vs 1.05).
   // grade (display space, after tone mapping): lift = black point, contrast = S-curve mix, wb = RGB gain, green = lime vegetation pulled toward olive.
   look: {
-    exposure: 1.05,
-    grade: { vignette: 0.2, warm: 1.0, saturation: 1.0, lift: 0.035, contrast: 0.2, wb: [1.03, 1.0, 0.97], green: 0.3 },
+    // 2026-12-24 photo-match (web/tools/photomatch*, docs/research/photomatch.md, 7 photos at the exact GPS spots): was exposure 1.05, lift 0.035, contrast 0.2,
+    // wb [1.03, 1, 0.97], warm 1, saturation 1 = blacks lifted (p2 32 vs 11), whites short (p98 217 vs 244), too yellow-green (B/G 0.91 vs 0.96).
+    // wb above 1 = white point (lets highlights reach white); its R > B > G split takes the green-yellow cast out.
+    exposure: 1.3, // 2026-12-28 street light: was 0.97 (plan B: with the new auto exposure, streets matched the photo luma better)
+    grade: { vignette: 0.2, warm: 0.65, saturation: 0.95, lift: 0.09, contrast: 0.45, wb: [1.11, 1.06, 1.085], green: 0.3 },
   },
   // D31 eye adaptation defaults (per level: quality.*.autoExposure). key = log2 HDR luminance that keeps the base exposure; strength = share of the
   // difference corrected (1 = full); minEv/maxEv = stops around the base; up/down = time constants (s) when brightening / darkening; every = frames per reading.
-  autoExposure: { key: -2.5, strength: 0.5, minEv: -0.7, maxEv: 0.6, up: 0.8, down: 1.6, every: 6 },
+  // skyWeight = metering weight of rows above the horizon (look.js _rowWeights; 1 = old centre-weighted metering incl. sky).
+  // 2026-12-25 light_1225: was strength 0.5, minEv -0.7, maxEv 0.6, up 0.8, down 1.6, sky metered fully -> ev 0.6..1.45 between views.
+  // 2026-12-28 street light: was key -2.5, strength 0.5, minEv -0.7, maxEv 0.6, up 0.8, down 1.6 (sat on the +0.6 clamp in dark streets).
+  autoExposure: { key: -3.3, strength: 0.35, minEv: -0.35, maxEv: 0.35, up: 2.5, down: 1.5, every: 6, skyWeight: 0.15 },
   camFov: 62,
   camNear: 0.06,
   camNearMax: 0.8, // near plane at altitude; far stuff needs the depth precision
@@ -94,7 +116,7 @@ export const CFG = {
     high: { pixelRatio: 1.25, shadowSize: 2048, reflection: true, waterRes: 512, ao: { on: true, scale: 0.6, samples: 8 }, bloom: true, aa: 'smaa', grain: 0.032,
       // D31: eye adaptation, cloud shadows (strength = light taken by a cloud, size m, drift m/s), bloom on sunlit highlights, height fog, cheap mirror blur
       autoExposure: true, clouds: { strength: 0.32, size: 300, speed: 3.5 }, bloomThreshold: 3.2, bloomStrength: 0.07,
-      hfog: { on: true, base: 0.78 }, water: { blur: 2.2, detail: 0.3, taps: 6, trees: false, grass: false } },
+      hfog: { on: true, base: 0.78 }, water: { blur: 4, detail: 0.12, taps: 6, trees: false, grass: false } }, // 2026-12-24 lake photo-match: was blur 2.2, detail 0.3
     // D22 "Tối đa" (strong PCs). Every heavy feature has its own knob here; URL ?cfg= cannot reach nested keys, edit this block to tune.
     // Target ~60 fps at 1440p on an RTX 3070-class GPU; on an iGPU it only has to run.
     max: {
@@ -102,14 +124,14 @@ export const CFG = {
       shadowSize: 4096,
       reflection: true, waterRes: 1536,
       ao: { on: true, scale: 1, samples: 16, radius: 0.45, intensity: 1.25, pdRings: 3 }, // radius/intensity = contact-shadow strength
-      bloom: true, bloomStrength: 0.09, aa: 'smaa', grain: 0.045, // TAA left out: three's TAA only accumulates while the camera is still (ghosting while flying)
+      bloom: true, bloomStrength: 0.09, aa: 'smaa', grain: 0.045, // aa = fallback with ?taa=0; TAA + contact shadows: nearfx.js NEAR_DEFAULTS (override here with taa:{...} / contactShadows:{...})
       anisotropy: 16,
       hires: true, // 4K HDRI + 2K ground set (pipeline/fetch_hires.py); falls back silently to the normal files
       csm: { on: true, cascades: 3, maxFar: 1400, mode: 'practical', margin: 300, bias: -0.0002, normalBias: 0.03, radius: 3, fade: true },
       godrays: { on: true, scale: 0.5, samples: 40, intensity: 0.42, density: 0.9, decay: 0.965, threshold: 0.9, clamp: 5 },
       dof: { on: false, focus: 6, range: 5, strength: 5 }, // depth of field: off by default; focus/range in metres, strength = max blur radius (px)
       hfog: { on: true, base: 0.78, boost: 1.9, scaleH: 38, y0: -0.6 }, // height fog: density x base everywhere, plus boost x exp(-(y-y0)/scaleH) near the ground
-      water: { blur: 3.2, detail: 0.5, taps: 12, trees: true, grass: true }, // mirror blur (px), extra ripple detail, blur taps, trees at LOD0 / grass in the mirror
+      water: { blur: 8, detail: 0.2, taps: 12, trees: true, grass: true }, // 2026-12-24: was blur 3.2, detail 0.5 (sharp cloud mirror, choppy); // mirror blur (px), extra ripple detail, blur taps, trees at LOD0 / grass in the mirror
       autoExposure: true, clouds: { strength: 0.35, size: 300, speed: 3.5 }, bloomThreshold: 2.6, // D31 (see high)
       grade: { vignette: 0.26 }, // D31: a touch more vignette with the film grain at max
       grass: { density: 2, range: 1.5 },

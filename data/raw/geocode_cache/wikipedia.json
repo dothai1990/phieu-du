@@ -27,5 +27,19 @@
 ]
 },
 "status": 200
+},
+"en|van meu quoc tu giam": {
+"body": {
+"suggestion": "van meu quoc tu guam",
+"titles": []
+},
+"status": 200
+},
+"vi|van meu quoc tu giam": {
+"body": {
+"suggestion": "van meu quốc tu giao",
+"titles": []
+},
+"status": 200
 }
 }

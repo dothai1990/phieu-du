@@ -9,10 +9,17 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import treegen_tex as TX
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ASSETS = os.path.join(ROOT, "web", "assets")
+ASSETS = os.environ.get("TREEGEN_ASSETS") or os.path.join(ROOT, "web", "assets")  # env: test into a scratch web root
 OUT = os.path.join(ASSETS, "trees")
 BARK_RAW = os.path.join(ROOT, "data", "raw", "trees", "bark")
 Y = np.array([0.0, 1.0, 0.0])
+LEAF_DENS = 1.7  # 2026-12-24: cards are ~0.72x the old size, so ~1.7x as many keep the crown cover
+STYLE = {}  # trunk style of the tree being built (main() sets it from BASE): flare, bump, phase
+# 2026-12-24 per species: (base flare, trunk bump, surface roots, root length x trunk radius). Xà cừ / si have big surface roots in Hà Nội.
+BASE = {"lieu": (0.25, 0.05, 4, 4.0), "locvung": (0.35, 0.06, 5, 4.5), "si": (0.45, 0.07, 9, 5.5), "sau": (0.3, 0.04, 5, 4.5),
+        "xacu": (0.5, 0.05, 8, 6.0), "phuong": (0.4, 0.05, 6, 5.0), "bang": (0.35, 0.05, 5, 4.5), "sua": (0.25, 0.05, 4, 4.0),
+        "banglang": (0.25, 0.06, 4, 4.0)}
+AO_CELL, AO_K = 0.55, 0.2  # crown AO grid cell (m) and extinction per m2 of leaf card per m3 (cards are ~half alpha + random tilt)
 
 
 def nrm(v):
@@ -54,15 +61,32 @@ class Mesh:
         s = np.concatenate([[0], np.cumsum(seg)])
         circ = 2 * math.pi * radii[0]
         ur = max(1, round(circ / uvr))
+        # radius grid R[i, j]; trunks (flute set) also get STYLE: base flare + sharp buttress ridges + low-frequency bumps (less tube-like)
+        st = STYLE if flute[0] else {}
+        fl, bump, ph = st.get("flare", 0.0), st.get("bump", 0.0), st.get("phase", (0.0, 0.0, 0.0))
+        R = np.zeros((n, sides + 1)); D = []
+        for i in range(n):
+            Di = []
+            for j in range(sides + 1):
+                a = 2 * math.pi * j / sides
+                Di.append(math.cos(a) * Ns[i] + math.sin(a) * Bs[i])
+                r = radii[i]
+                if flute[0]:  # buttress / fluting near the base
+                    rib = math.sin(flute[0] * a + 0.7)
+                    if fl:  # 2026-12-24: ridges peak sharper (roots run into the trunk), base swells
+                        rib = (abs(rib) ** 0.6) * 1.6 - 0.55
+                    r *= 1 + flute[1] * math.exp(-s[i] / 1.6) * rib
+                    r *= 1 + fl * math.exp(-s[i] / 0.55)
+                    if bump:
+                        r *= 1 + bump * (math.sin(2 * a + ph[0] + s[i] * 0.9) * 0.5 + math.sin(3 * a + ph[1] - s[i] * 1.7) * 0.3 + math.sin(s[i] * 2.3 + ph[2]) * 0.4)
+                R[i, j] = r
+            D.append(Di)
+        dR = np.gradient(R, s, axis=0) if n > 1 and s[-1] > 0 else np.zeros_like(R)
         P, Nn, UV = [], [], []
         for i in range(n):
             for j in range(sides + 1):
-                a = 2 * math.pi * j / sides
-                d = math.cos(a) * Ns[i] + math.sin(a) * Bs[i]
-                r = radii[i]
-                if flute[0]:  # buttress / fluting near the base
-                    r *= 1 + flute[1] * math.exp(-s[i] / 1.6) * math.sin(flute[0] * a + 0.7)
-                P.append(pts[i] + d * r); Nn.append(d); UV.append((ur * j / sides, s[i] / uvr))
+                d = D[i][j]
+                P.append(pts[i] + d * R[i, j]); Nn.append(nrm(d - T[i] * float(np.clip(dR[i, j], -3, 3)))); UV.append((ur * j / sides, s[i] / uvr))
         P = np.array(P); h = np.clip(P[:, 1], 0, None)
         idx = []
         for i in range(n - 1):
@@ -161,7 +185,7 @@ def leafify(T, rng, P):
     """Leaf cards along terminal branches. P['tiles'] = list of (tile id, card w, card h, weight)."""
     tiles = P["tiles"]; wts = np.array([t[3] for t in tiles], float); wts /= wts.sum()
     cc, cr = T.crown_c, T.crown_r
-    per = P.get("clusters", 3); cards = int(round(P.get("cards", 4) * P.get("dens", 1.7))); spread = P.get("spread", 0.5) * 1.1
+    per = P.get("clusters", 3); cards = int(round(P.get("cards", 4) * P.get("dens", 1.7) * LEAF_DENS)); spread = P.get("spread", 0.5) * 1.1
     t0 = P.get("leaf_t0", 0.35)
     horiz = P.get("horizontal", 0.0)
     for pts, d in T.pts_end:
@@ -174,10 +198,9 @@ def leafify(T, rng, P):
                 off = rng.normal(0, spread, 3) * np.array([1, 0.7, 1])
                 c = ctr + off
                 ti = rng.choice(len(tiles), p=wts)
-                tid, w, h, _ = tiles[ti]
+                tid = tiles[ti][0]; w, h = TX.TILES[tid][2:4]  # card = the tile's real size (photo leaves at true scale)
                 rad = nrm((c - cc) / cr)
-                depth = float(np.clip(np.linalg.norm((c - cc) / cr), 0, 1.3))
-                ao = float(np.clip(0.50 + 0.62 * depth ** 1.2, 0.5, 1.12)) * P.get("leaf_tint", 1.0) * rng.uniform(0.9, 1.08)
+                ao = P.get("leaf_tint", 1.0) * rng.uniform(0.9, 1.08)  # 2026-12-24: occlusion now from crown_ao() (leaf-density rays)
                 if horiz > 0:  # umbrella / tiered crowns: leaf plates lie almost flat
                     nc = nrm(Y * (0.6 + horiz) + rng.normal(0, 0.35, 3))
                 else:
@@ -190,7 +213,7 @@ def leafify(T, rng, P):
                 right = nrm(np.cross(up, nc))
                 up2 = math.cos(rot) * up + math.sin(rot) * right
                 right2 = nrm(np.cross(up2, nc))
-                sz = rng.uniform(0.85, 1.25) * P.get("leaf_scale", 1.15)
+                sz = rng.uniform(0.85, 1.2) * P.get("leaf_scale", 1.0)
                 snr = nrm(rad * 0.7 + Y * 0.3 + nc * 0.2)  # smoothed normal: soft crown lighting
                 T.leaf.card(c, right2, up2, w * sz / 2, h * sz / 2, TX.tile_uv(tid), (ao,) * 3, snr, flutter=1.0, phase=rng.random())
 
@@ -249,6 +272,63 @@ def roots(T, rng, count, pillars, base_r):
         T.bark.tube(pts, rads, 5 if pillar else 3, col=0.9, uvr=0.7, windk=0.4 if not pillar else 0.0)
 
 
+def surface_roots(T, rng, r0, count, lenk):
+    """2026-12-24: roots that leave the flared base and run out along the ground, sinking into it (xà cừ / si on Hà Nội pavements)."""
+    for k in range(count):
+        a = 2 * math.pi * (k + rng.uniform(-0.3, 0.3)) / count
+        L = r0 * lenk * rng.uniform(0.55, 1.2)
+        n = 7; pts = []; rads = []
+        wob = rng.uniform(-0.25, 0.25)
+        for i in range(n + 1):
+            t = i / n
+            aa = a + wob * t + 0.12 * math.sin(t * 5 + k)
+            rr = r0 * 0.55 + L * t
+            pts.append(np.array([rr * math.cos(aa), r0 * 0.42 * (1 - t) ** 1.6 + 0.02 - 0.07 * t ** 2, rr * math.sin(aa)]))
+            rads.append(r0 * 0.3 * (1 - t) ** 1.3 + 0.02)
+        T.bark.tube(pts, rads, 5, col=0.82, uvr=0.7, windk=0.0)
+
+
+def crown_ao(T, arrs):
+    """2026-12-24: per-vertex sky visibility through the crown. Leaf card area is splatted into a grid (AO_CELL), then 16 rays
+    (upper hemisphere + a little below the horizon, weighted toward the sky) march through it: vis = weighted mean of exp(-optical depth)."""
+    nb, nl = arrs
+    if len(nl[0]) < 4:
+        return None
+    LP = nl[0].reshape(-1, 4, 3).astype(float)
+    ctr = LP.mean(1); area = np.linalg.norm(np.cross(LP[:, 1] - LP[:, 0], LP[:, 3] - LP[:, 0]), axis=1)
+    allp = np.concatenate([nb[0], nl[0]]).astype(float)
+    lo = allp.min(0) - 2 * AO_CELL; dims = np.ceil((allp.max(0) + 2 * AO_CELL - lo) / AO_CELL).astype(int) + 1
+    dens = np.zeros(dims)
+    ci = np.clip(((ctr - lo) / AO_CELL).astype(int), 0, dims - 1)
+    np.add.at(dens, (ci[:, 0], ci[:, 1], ci[:, 2]), area)
+    sig = AO_K * dens / AO_CELL ** 3 * AO_CELL  # optical depth per step of one cell
+    K = 16; dirs = []; wts = []
+    for k in range(K):
+        y = 1.0 - (k + 0.5) / K * 1.12; r = math.sqrt(max(0.0, 1 - y * y)); a = k * 2.399963
+        dirs.append((r * math.cos(a), y, r * math.sin(a))); wts.append(max(0.08, y + 0.35))
+    wts = np.array(wts) / sum(wts)
+    nsteps = int(np.ceil(np.linalg.norm(dims) * 1.0))
+    out = []
+    for P in (nb[0], nl[0]):
+        P = P.astype(float); vis = np.zeros(len(P))
+        for d, w in zip(dirs, wts):
+            d = np.array(d); tau = np.zeros(len(P)); alive = np.ones(len(P), bool)
+            for s in range(nsteps):
+                q = P + d * (0.6 + s) * AO_CELL
+                g = ((q - lo) / AO_CELL).astype(int)
+                inside = np.all((g >= 0) & (g < dims), axis=1)
+                alive &= inside
+                if not alive.any():
+                    break
+                gi = g[alive]
+                tau[alive] += sig[gi[:, 0], gi[:, 1], gi[:, 2]]
+                if d[1] < 0:
+                    tau[alive & (q[:, 1] < 0)] += 3.0  # ground blocks rays below the horizon
+            vis += w * np.exp(-tau)
+        out.append(vis)
+    return out
+
+
 # ---------------------------------------------------------------- species
 def S(name, latin, bark, **kw):
     return dict(name=name, latin=latin, bark=bark, **kw)
@@ -269,7 +349,7 @@ def build_lieu(rng, v):
         d = tilt(Y * 0.9 + np.array([lean, 0, 0]) * 0.1, rng.uniform(0.55, 0.95), T.golden())
         limb(T, rng, top - Y * rng.uniform(0, 0.4), d, Rc * 1.25, 0.23, 0, levels, P)
     leafify(T, rng, P)
-    strands(T, rng, P, 150, "lieu_strand", 0.9, (1.6, 4.4), ground_clear=0.9, flutter=0.25, trunk=tp, keep=(3.2, th + 0.6), ragged=2.2)
+    strands(T, rng, P, 240, "lieu_strand", 0.45, (1.6, 4.4), ground_clear=0.9, flutter=0.25, trunk=tp, keep=(3.2, th + 0.6), ragged=2.2)
     return T, 0.34
 
 
@@ -526,9 +606,20 @@ def main():
     t0 = time.time()
     os.makedirs(OUT, exist_ok=True)
     only = [a for a in sys.argv[1:] if not a.startswith("--")]
-    atlas = TX.draw_all()
-    atlas.save(os.path.join(OUT, "leaf_atlas.png"), optimize=True)
-    nodes, lib = [], {"version": 1, "atlas": "trees/leaf_atlas.png", "species": []}
+    atlas, natlas = TX.draw_all()  # 2026-12-24: photo leaf clusters + tangent-space normal atlas (loaded at Cao/Tối đa only)
+    # 2026-12-24: WebP (browser image loader = same TextureLoader path): lossy colour + lossless alpha, exact = keep colour under alpha 0
+    hi = atlas.size[0] > 2048  # 2026-12-25 (TREEGEN_T=1024): full-res atlas as leaf_atlas_hi.webp (Cao/Tối đa), 2048 copy for Thấp
+    if hi:
+        atlas.save(os.path.join(OUT, "leaf_atlas_hi.webp"), quality=90, alpha_quality=100, method=6, exact=True)
+        atlas = atlas.resize((2048, 2048), Image.LANCZOS)
+    atlas.save(os.path.join(OUT, "leaf_atlas.webp"), quality=90, alpha_quality=100, method=6, exact=True)
+    natlas.save(os.path.join(OUT, "leaf_atlas_n.webp"), quality=88, method=6)  # normal atlas: Cao/Tối đa only, so full res
+    for old in ("leaf_atlas.png", "leaf_atlas_n.jpg"):  # replaced by the .webp pair
+        if os.path.exists(os.path.join(OUT, old)):
+            os.remove(os.path.join(OUT, old))
+    nodes, lib = [], {"version": 2, "atlas": "trees/leaf_atlas.webp", "atlasN": "trees/leaf_atlas_n.webp", "species": []}
+    if hi:
+        lib["atlasHi"] = "trees/leaf_atlas_hi.webp"
     for si, sp in enumerate(SPECIES):
         if only and sp["name"] not in only and sp["bark"] not in only:
             pass
@@ -541,8 +632,22 @@ def main():
                "tint": [round(float(c), 3) for c in sp["tint"]], "variants": []}
         for v in range(sp["nv"]):
             rng = np.random.default_rng(1000 * (si + 1) + v)
+            rb = np.random.default_rng(7000 + 1000 * (si + 1) + v)  # own stream: the crown/branches stay as before
+            fl, bump, nroot, lenk = BASE.get(sp["name"], (0.0, 0.0, 0, 0.0))
+            STYLE.clear(); STYLE.update(flare=fl, bump=bump, phase=tuple(rb.uniform(0, 6.28, 3)))
             T, trunk_r = sp["builder"](rng, v)
+            STYLE.clear()
+            if nroot:
+                surface_roots(T, rb, trunk_r, nroot, lenk)
             nb, nl = T.bark.arrays(), T.leaf.arrays()
+            vis = crown_ao(T, (nb, nl))
+            if vis is not None:
+                # contrast from the rays, overall level pinned (median) to the old radial AO so dense crowns (si) do not go dark
+                mb = 0.55 + 0.5 * np.sqrt(vis[0]); mb = np.clip(mb * 0.85 / np.median(mb), 0.4, 1.1)
+                ml = 0.5 + 0.72 * np.sqrt(vis[1]); ml = np.clip(ml * 0.92 / np.median(ml), 0.42, 1.18)
+                nb[3][:] *= mb[:, None]
+                nl[3][:] *= ml[:, None]
+                print("  ao leaf p10/p50/p90 %.2f/%.2f/%.2f bark p50 %.2f" % (*np.percentile(vis[1], [10, 50, 90]), np.median(vis[0])), flush=True)
             allp = np.concatenate([nb[0], nl[0]])
             node = "%s_v%d" % (sp["name"], v)
             nodes.append((node, [(node + "_bark", nb, "M_bark_" + sp["name"]), (node + "_leaf", nl, "M_leaf")]))
@@ -556,8 +661,7 @@ def main():
     mats = ["M_leaf"] + ["M_bark_" + sp["name"] for sp in SPECIES]
     write_glb(os.path.join(ASSETS, "trees_models.glb"), nodes, mats)
     _lp = os.path.join(OUT, "lib.json")
-    with open(_lp + ".tmp", "w", encoding="utf8", newline="
-") as _f:    # LF on every OS: manifest sizes must match the repo
+    with open(_lp + ".tmp", "w", encoding="utf8", newline="\n") as _f:    # LF on every OS: manifest sizes must match the repo
         json.dump(lib, _f, ensure_ascii=False, indent=1)
     os.replace(_lp + ".tmp", _lp)
     print("done %.1fs, glb %.2f MB" % (time.time() - t0, os.path.getsize(os.path.join(ASSETS, "trees_models.glb")) / 1e6))

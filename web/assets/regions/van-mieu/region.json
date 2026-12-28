@@ -1,0 +1,263 @@
+{
+ "version": 2,
+ "id": "van-mieu",
+ "name": "Hà Nội · Văn Miếu - Quốc Tử Giám",
+ "origin": {
+  "lat": 21.0288,
+  "lon": 105.8525
+ },
+ "projection": "tangent-v1",
+ "axes": "+X east,+Y up,-Z north",
+ "waterY": -0.6,
+ "cell": 100,
+ "tile": 200,
+ "block": 800,
+ "cellRange": [
+  -20,
+  -2,
+  -17,
+  1
+ ],
+ "tileRange": [
+  -10,
+  -1,
+  -9,
+  0
+ ],
+ "bbox": {
+  "south": 21.027003,
+  "west": 105.83327,
+  "north": 21.030597,
+  "east": 105.837098
+ },
+ "style": "hanoi",
+ "tiles": [
+  {
+   "t": [
+    -10,
+    -1
+   ],
+   "rect": [
+    -2000,
+    -200,
+    -1800,
+    0
+   ],
+   "aabb": [
+    -2031.69,
+    -9.0,
+    -209.44,
+    -1793.98,
+    21.49,
+    3.9
+   ],
+   "gen": "6407f1bc",
+   "osm": "base:7e729767",
+   "files": {
+    "city": {
+     "file": "tiles/-10_-1/city.glb",
+     "bytes": 224564,
+     "sha256": "39abef302d3c172c3b8272446d8caf469465c2722330a558d89700e02df4da32",
+     "tris": 9102,
+     "gpu": 1262208,
+     "nodes": 9
+    },
+    "near": {
+     "file": "tiles/-10_-1/near.glb",
+     "bytes": 111844,
+     "sha256": "56cddc319cdfce6b57a26c64589e7d4cbfd94477bb9fe4c22cb802b8696c320e",
+     "tris": 8391,
+     "gpu": 533502,
+     "nodes": 4
+    },
+    "props": {
+     "file": "tiles/-10_-1/props.json",
+     "bytes": 3112,
+     "sha256": "6ea60e72251b88022f4da6b5f770cb6bb43d6a7678a149af9473eda07ea13f77",
+     "n": 44
+    },
+    "trees": {
+     "file": "tiles/-10_-1/trees.json",
+     "bytes": 1082,
+     "sha256": "0d97748e4f4386e025c0a7a5d14517fd0b541b10ad0b0691515bf65b3b086159",
+     "n": 10
+    }
+   }
+  },
+  {
+   "t": [
+    -10,
+    0
+   ],
+   "rect": [
+    -2000,
+    0,
+    -1800,
+    200
+   ],
+   "aabb": [
+    -2004.38,
+    -9.0,
+    -3.93,
+    -1797.74,
+    59.88,
+    203.29
+   ],
+   "gen": "6407f1bc",
+   "osm": "base:7e729767",
+   "files": {
+    "city": {
+     "file": "tiles/-10_0/city.glb",
+     "bytes": 162052,
+     "sha256": "5f0f59022b6472752579078de65f5a94203f4959dd08bbad55f6c61390096f42",
+     "tris": 7091,
+     "gpu": 858882,
+     "nodes": 8
+    },
+    "near": {
+     "file": "tiles/-10_0/near.glb",
+     "bytes": 106804,
+     "sha256": "f7264bc3d245cb640ae7c27921ebc3fd84bb9dba7e4a86e01d36a71d943d8d4e",
+     "tris": 9712,
+     "gpu": 563136,
+     "nodes": 4
+    },
+    "props": {
+     "file": "tiles/-10_0/props.json",
+     "bytes": 1437,
+     "sha256": "7d7827b2cf06a5a8ff565804c8718f4267932cc542ab8b3352cb5f43a02302df",
+     "n": 19
+    },
+    "trees": {
+     "file": "tiles/-10_0/trees.json",
+     "bytes": 2648,
+     "sha256": "4e78a132c438bf2190ea08df47f26d9a2af52b66162d51221c75c5ae25e2a81d",
+     "n": 30
+    }
+   }
+  },
+  {
+   "t": [
+    -9,
+    -1
+   ],
+   "rect": [
+    -1800,
+    -200,
+    -1600,
+    0
+   ],
+   "aabb": [
+    -1805.9,
+    -9.0,
+    -221.73,
+    -1590.76,
+    27.88,
+    7.5
+   ],
+   "gen": "6407f1bc",
+   "osm": "base:7e729767",
+   "files": {
+    "city": {
+     "file": "tiles/-9_-1/city.glb",
+     "bytes": 338224,
+     "sha256": "79317af30997c7d9fbbe333678ea7cd19814af08a400853621016d7c947438fa",
+     "tris": 13074,
+     "gpu": 1807184,
+     "nodes": 9
+    },
+    "near": {
+     "file": "tiles/-9_-1/near.glb",
+     "bytes": 384996,
+     "sha256": "63612a69f5ade55901ae90eecccd24da78a5e4d1c7098f3c88e96ff84efe5cb3",
+     "tris": 37926,
+     "gpu": 2341584,
+     "nodes": 4
+    },
+    "props": {
+     "file": "tiles/-9_-1/props.json",
+     "bytes": 8912,
+     "sha256": "5c5c0841d96ddcdf48f7adbeec316ed224a6dba229e3ed25644f6b0a9c09bf88",
+     "n": 130
+    },
+    "trees": {
+     "file": "tiles/-9_-1/trees.json",
+     "bytes": 5471,
+     "sha256": "0465c54c1096189a3e895cd2b566fa39d3eab0f888a644c70ee8c70e53cce15e",
+     "n": 65
+    }
+   }
+  },
+  {
+   "t": [
+    -9,
+    0
+   ],
+   "rect": [
+    -1800,
+    0,
+    -1600,
+    200
+   ],
+   "aabb": [
+    -1802.26,
+    -9.0,
+    -7.22,
+    -1572.23,
+    32.09,
+    223.48
+   ],
+   "gen": "6407f1bc",
+   "osm": "base:7e729767",
+   "files": {
+    "city": {
+     "file": "tiles/-9_0/city.glb",
+     "bytes": 305048,
+     "sha256": "e4b2e7af2bb7b686a7babecfb7d37721776e35d04c50edb60b180a2e35852757",
+     "tris": 11060,
+     "gpu": 1698696,
+     "nodes": 9
+    },
+    "near": {
+     "file": "tiles/-9_0/near.glb",
+     "bytes": 452000,
+     "sha256": "84791a3d8f4093d1f253d847347b64d65229ce1226a165863a4a569e3fa6502f",
+     "tris": 46076,
+     "gpu": 2919468,
+     "nodes": 4
+    },
+    "props": {
+     "file": "tiles/-9_0/props.json",
+     "bytes": 5390,
+     "sha256": "6900efe65937adf1bcfdb3c68740ade6abef28b235cd0f69af1a64e2b06de4bf",
+     "n": 78
+    },
+    "trees": {
+     "file": "tiles/-9_0/trees.json",
+     "bytes": 4229,
+     "sha256": "d6b61b144245095944372deeef9116f4169cb1362ac7df96c56c16c4c2b51ace",
+     "n": 50
+    }
+   }
+  }
+ ],
+ "far": [],
+ "features": {},
+ "spawns": [
+  {
+   "id": "van-mieu",
+   "name": "Văn Miếu - Quốc Tử Giám",
+   "x": -1720.1,
+   "y": 28,
+   "z": 1.1,
+   "yaw": 0
+  }
+ ],
+ "totalBytes": 2117813,
+ "attribution": [
+  "© OpenStreetMap contributors (ODbL)",
+  "Google Open Buildings 2.5D Temporal (CC BY 4.0)",
+  "GlobalBuildingAtlas, TUM (CC BY-NC 4.0; non-commercial only, D30)",
+  "Overture Maps Foundation (Places: CDLA-Permissive-2.0, verify)"
+ ]
+}

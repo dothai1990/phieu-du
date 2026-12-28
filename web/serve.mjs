@@ -34,14 +34,14 @@ function api(req, res) {
       const data = Buffer.from(JSON.stringify(obj));
       res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': data.length, 'Cache-Control': 'no-store' }).end(data);
     };
-    const timer = setTimeout(() => { child.kill(); reply(504, { error_vi: 'Chưa dựng được lúc này. Bạn thử lại sau nhé.' }); }, 170000);
+    const timer = setTimeout(() => { child.kill(); reply(504, { error_vi: 'Chưa kết nối được, thử lại sau.' }); }, 320000); // delete may take a few minutes (rewrites the manifest)
     child.stdout.on('data', (c) => out.push(c));
     child.stderr.on('data', (c) => process.stderr.write(c));
-    child.on('error', () => { clearTimeout(timer); reply(503, { error_vi: 'Chưa dựng được lúc này. Bạn thử lại sau nhé.' }); });
+    child.on('error', () => { clearTimeout(timer); reply(503, { error_vi: 'Chưa kết nối được, thử lại sau.' }); });
     child.on('close', () => {
       clearTimeout(timer);
       try { const r = JSON.parse(Buffer.concat(out).toString('utf8')); reply(r.status || 500, r.body || {}); }
-      catch { reply(500, { error_vi: 'Chưa dựng được lúc này. Bạn thử lại sau nhé.' }); }
+      catch { reply(500, { error_vi: 'Chưa kết nối được, thử lại sau.' }); }
     });
     child.stdin.end(JSON.stringify(env));
   });

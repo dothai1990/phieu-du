@@ -14,6 +14,7 @@ export class Player {
     this.world = world; this.stage = stage; this.pigeon = pigeon; this.input = input;
     this.setCharacter('bocau');
     this.pos = new THREE.Vector3();
+    this._okPos = new THREE.Vector3(); this._okYaw = 0; // last finite state (NaN guard in update)
     this.mode = 'fly';
     this.yaw = 0; this.roll = 0; this.pitchVis = 0;
     this.speed = 0; this.vy = 0;
@@ -52,7 +53,14 @@ export class Player {
   }
 
   spawn({ x, y, z, yaw = 0 }, mode = 'fly') {
+    // a non-finite spawn (e.g. a "?y=undefined" URL, or a tool that had no ground to measure) would poison pos for good: use the default spawn instead
+    const S = CFG.spawn;
+    if (!Number.isFinite(x)) x = S.x;
+    if (!Number.isFinite(y)) y = S.y;
+    if (!Number.isFinite(z)) z = S.z;
+    if (!Number.isFinite(yaw)) yaw = 0;
     this.pos.set(x, y, z);
+    this._okPos.set(x, y, z); this._okYaw = yaw;
     this.yaw = this.camYaw = yaw;
     this.mode = mode;
     this.speed = 0; this.strafe = 0; this.walkStrafe = 0;
@@ -62,6 +70,16 @@ export class Player {
     this.focus.copy(this.pos);
     this.pigeon.set(mode === 'fly' ? 'Flap' : 'Idle', 0);
     this._applyVisual();
+  }
+
+  // Back to the last frame with a finite state (speeds zeroed): a NaN from any source must not stick (NaN < -8 is false, so nothing else resets it).
+  _recover() {
+    this.pos.copy(this._okPos); this.yaw = this.camYaw = this._okYaw;
+    this.speed = this.strafe = this.walkSpeed = this.walkStrafe = this.vy = 0;
+    this.roll = this.pitchVis = 0;
+    if (!Number.isFinite(this.aimPitch)) this.aimPitch = 0;
+    this.nanResets = (this.nanResets | 0) + 1;
+    console.warn('player: non-finite state, reset to the last valid one');
   }
 
   // D27: area the bird may not leave (null = unlimited): a plain rectangle {x0,x1,z0,z1} (v1) or a bounds object (bounds.js; D18: the built tiles)
@@ -142,6 +160,8 @@ export class Player {
     this.inF = fi / m; this.inR = ri / m;
 
     if (this.mode === 'fly') this._fly(dt); else this._walk(dt);
+    if (!Number.isFinite(this.pos.x + this.pos.y + this.pos.z + this.yaw + this.vy + this.speed + this.strafe + this.walkSpeed + this.walkStrafe)) this._recover(); // NaN never reaches the camera
+    else { this._okPos.copy(this.pos); this._okYaw = this.yaw; }
     if (this.pos.y < -8) this.spawn(CFG.spawn); // fell out of the world
     this._applyVisual(dt);
     this.pigeon.update(dt, Math.hypot(this.walkSpeed, this.walkStrafe));

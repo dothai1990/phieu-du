@@ -129,7 +129,7 @@ SHUT_COL = [(235, 235, 232), (225, 225, 220), (215, 235, 225), (245, 235, 215)]
 STOOL = [(200, 50, 45), (50, 100, 190), (235, 195, 40), (60, 150, 80)]
 
 
-def bay(S, D, f, u0, u1, H, lv, tint, rng, ctx=None):
+def bay(S, D, f, u0, u1, H, lv, tint, rng, ctx=None, spec=None):
     mw = u1 - u0; cu = (u0 + u1) / 2
     dirt = rng.uniform(.84, 1.0)
     flip = rng.random() < .5
@@ -152,9 +152,19 @@ def bay(S, D, f, u0, u1, H, lv, tint, rng, ctx=None):
     Dg = _SINK if pc else D
     style = rng.choice(["shutter", "shutter", "gate", "open", "open", "open", "half"])
     shop = rng.randrange(SHOP_N)
+    sh_col = shade((235, 235, 232), rng.uniform(.8, 1))
+    if spec:                                                 # [shopfront] facade spec (all rng draws above / below are kept): shop kind, data colours
+        if spec["shop"] == "closed-shutter":
+            style = "shutter"
+        elif spec["shop"] in ("open-goods", "cafe") and style in ("shutter", "gate"):
+            style = "open"
+        if spec.get("shutter_colour"):
+            sh_col = tuple(min(255, int(c * 1.2)) for c in spec["shutter_colour"]) + (255,)
+    sign_col = (tuple(min(255, int(c * 1.15)) for c in spec["sign_colour"]) + (255,)) if spec and spec.get("sign_colour") else WHITE
+    awn_col = (tuple(min(255, int(c * 1.15)) for c in spec["awning_colour"]) + (255,)) if spec and spec.get("awning_colour") else WHITE
     spr(Dg, "shop_%d" % shop, f, ow0, ow1, 0.05, OPEN_H, -depth + .02)
     if style in ("shutter",):
-        spr(Dg, "shutter_%d" % rng.randrange(SHUT_N), f, ow0, ow1, 0.0, OPEN_H - .1, -.06, shade((235, 235, 232), rng.uniform(.8, 1)))
+        spr(Dg, "shutter_%d" % rng.randrange(SHUT_N), f, ow0, ow1, 0.0, OPEN_H - .1, -.06, sh_col)
         abox(Dg, f, ow0, ow1, OPEN_H - .12, OPEN_H + .1, -.12, .08, (150, 150, 145))
     elif style == "gate":
         spr(Dg, "gate_%d" % rng.randrange(GATE_N), f, ow0, ow1, 0.02, OPEN_H - .05, -.05)
@@ -163,16 +173,23 @@ def bay(S, D, f, u0, u1, H, lv, tint, rng, ctx=None):
         spr(Dg, "gate_%d" % rng.randrange(GATE_N), f, ow0, half, 0.02, OPEN_H - .05, -.05)
     # fascia sign, vertical sign, awning
     sgn = "sign_%d" % rng.randrange(SIGN_N)
-    abox(Dg, f, u0 + .05, u1 - .05, 2.9, 3.62, 0.0, .16, WHITE, front=sgn, top=True)
-    if rng.random() < .4:
+    if not spec or spec["signage"] != "none":
+        abox(Dg, f, u0 + .05, u1 - .05, 2.9, 3.62, 0.0, .16, sign_col, front=sgn, top=True)
+    dv = rng.random() < .4
+    if spec:
+        dv = spec["signage"] == "vertical"
+    if dv:
         vu = rng.choice([u0 + .25, u1 - .25]); w1 = .62
-        spr_side(Dg, "vsign_%d" % rng.randrange(VSIGN_N), f, vu, 3.95, 5.5, .0, w1, (f.t[0], f.t[1], 0))
-    if rng.random() < .4:
+        spr_side(Dg, "vsign_%d" % rng.randrange(VSIGN_N), f, vu, 3.95, 5.5, .0, w1, (f.t[0], f.t[1], 0), sign_col)
+    da = rng.random() < .4
+    if spec:
+        da = spec["awning"] != "none"
+    if da:
         a = rng.randrange(AWN_N); wb = 1.3
         S2 = Dg
         U0, V0, U1, V1 = R("awning_%d" % a)[:4]
         S2.quad("atlas", f.P(u0 + .1, 2.95, .12), f.P(u1 - .1, 2.95, .12), f.P(u1 - .1, 2.55, wb), f.P(u0 + .1, 2.55, wb), (f.n[0], f.n[1], .6),
-                [(U0, V1), (U1, V1), (U1, V0 + (V1 - V0) * .2), (U0, V0 + (V1 - V0) * .2)], WHITE)
+                [(U0, V1), (U1, V1), (U1, V0 + (V1 - V0) * .2), (U0, V0 + (V1 - V0) * .2)], awn_col)
     if pc:
         p = f.P(cu, 0, 0)
         class_bay(S, D, f, u0, u1, ow0, ow1, depth, H, tint, pc, random.Random((int(p[0] * 100) * 73856093) ^ (int(p[1] * 100) * 19349663)))
@@ -187,6 +204,8 @@ def bay(S, D, f, u0, u1, H, lv, tint, rng, ctx=None):
         bwall(S, f, u0, u1, facade_wall_strip[0], facade_wall_strip[1], 0, u0, mw, flip, shade(tint, dirt * .96), shade(tint, dirt))
         plain(S, f, u0, u1, v0 - .1, v0 + .1, 0, .12, shade(tint, 1.06 * dirt), top=True, bottom=False)      # floor slab edge
         kind = base if rng.random() < .7 else rng.choice(["window", "balcony", "cage", "shutter"])
+        if spec and (spec["balcony"] or spec["shutter"] in ("louvered", "panel")):
+            kind = {"concrete": "balcony", "iron": "balcony", "caged": "cage", "none": "window"}.get(spec["balcony"], "shutter")      # explicit data wins
         _upper(S, D, f, u0, u1, v0, kind, tint, rng)
         for _ in range(rng.choice([0, 0, 1, 1, 2])):          # split AC units (several per facade)
             _ac(D, f, u0, u1, v0, rng)

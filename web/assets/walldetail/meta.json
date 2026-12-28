@@ -1,0 +1,72 @@
+{
+ "layers": [
+  {
+   "id": "Plaster003",
+   "metres": 1.6,
+   "role": "plaster / render",
+   "mean": [
+    0.687,
+    0.6629,
+    0.6407
+   ],
+   "url": "https://ambientcg.com/view?id=Plaster003"
+  },
+  {
+   "id": "PaintedPlaster017",
+   "metres": 1.6,
+   "role": "painted plaster, peeling",
+   "mean": [
+    0.514,
+    0.5184,
+    0.4959
+   ],
+   "url": "https://ambientcg.com/view?id=PaintedPlaster017"
+  },
+  {
+   "id": "Bricks097",
+   "metres": 1.6,
+   "role": "old brick under plaster",
+   "mean": [
+    0.2537,
+    0.1687,
+    0.1055
+   ],
+   "url": "https://ambientcg.com/view?id=Bricks097"
+  },
+  {
+   "id": "Concrete034",
+   "metres": 2.0,
+   "role": "concrete (walls, pavers)",
+   "mean": [
+    0.4819,
+    0.4819,
+    0.4819
+   ],
+   "url": "https://ambientcg.com/view?id=Concrete034"
+  },
+  {
+   "id": "Tiles036",
+   "metres": 1.2,
+   "role": "glazed wall tile cladding",
+   "mean": [
+    0.6361,
+    0.6361,
+    0.6361
+   ],
+   "url": "https://ambientcg.com/view?id=Tiles036"
+  },
+  {
+   "id": "Asphalt031",
+   "metres": 2.5,
+   "role": "asphalt",
+   "mean": [
+    0.1954,
+    0.1953,
+    0.1952
+   ],
+   "url": "https://ambientcg.com/view?id=Asphalt031"
+  }
+ ],
+ "source": "ambientCG.com (CC0 1.0)",
+ "tool": "web/tools/walldetail_pack.py"
+}

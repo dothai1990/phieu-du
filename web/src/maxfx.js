@@ -60,7 +60,10 @@ export class GodRaysPass extends Pass {
     });
     this.quad = new FullScreenQuad(null);
     this.intensity = o.intensity;
-    this.tint = new THREE.Color(1.0, 0.86, 0.62); // warm: sun at 18 deg through haze
+    // shaft tint = CFG.sunColor as display components (0xffe2bc -> 1, 0.89, 0.74): warm white of the 39 deg morning sun.
+    // Was a fixed (1, 0.86, 0.62) orange written for the 18 deg evening sun; now follows the sun colour if it changes again.
+    const sc = CFG.sunColor;
+    this.tint = new THREE.Color(((sc >> 16) & 255) / 255, ((sc >> 8) & 255) / 255, (sc & 255) / 255);
   }
 
   setSize(w, h) { this.rt.setSize(Math.max(8, Math.floor(w * this.o.scale)), Math.max(8, Math.floor(h * this.o.scale))); }
@@ -144,25 +147,39 @@ export class DofPass extends Pass {
 
 // Cascaded sun shadows (three's CSM addon). The single follow-the-bird sun light is switched off while this is on.
 // The addon replaces each material's onBeforeCompile, so ours is chained: the original runs first, then CSM's.
+// 2026-12-23 "nhìn gần": 4 cascades with a tight first one (CSM_NEAR.splits x maxFar: 28 / 105 / 392 / 1400 m) so shadows near the camera
+// are sharp; per-cascade PCF radius (sharp near, softer far: a cheap stand-in for PCSS, which three's hardware-compare shadow sampler
+// cannot do) and per-cascade bias in METRES. The addon's single lightFar = 2000 m made bias -0.0002 a 0.4 m depth offset (shadows lifted
+// off kerbs and props = peter-panning); each cascade now gets far = margin + its own diameter. ?csmx=0 = the old 3 practical cascades.
+export const CSM_NEAR = {
+  splits: [0.02, 0.075, 0.28, 1],      // fraction of maxFar where each cascade ends
+  radii: [1.0, 1.8, 2.8, 3.8],         // PCF radius (texels) per cascade
+  biasM: [0.012, 0.035, 0.1, 0.3],     // depth bias per cascade (m along the light)
+  normalBiasM: [0.01, 0.025, 0.08, 0.22], // normal offset per cascade (m)
+};
+
 export class CascadedSun {
   constructor(stage) { this.stage = stage; this.csm = null; this.mats = new Map(); }
 
-  enable(c, shadowSize) {
+  enable(c0, shadowSize) {
     const st = this.stage;
+    const near = st.params?.get('csmx') !== '0' ? { ...CSM_NEAR, ...(c0.near || {}) } : null;
+    const c = near ? { ...c0, cascades: near.splits.length, mode: 'custom' } : c0;
     if (this.csm && (this.csm.cascades !== c.cascades || this.csm.maxFar !== c.maxFar || this._size !== shadowSize)) this.disable();
     if (!this.csm) {
-      this._size = shadowSize;
+      this._size = shadowSize; this.near = near; this.margin = c.margin;
       this.csm = new CSM({
         camera: st.camera, parent: st.scene, cascades: c.cascades, maxFar: c.maxFar, mode: c.mode, shadowMapSize: shadowSize,
         shadowBias: c.bias, lightDirection: st.sunDir.clone().negate(), lightIntensity: CFG.sunIntensity, lightMargin: c.margin,
+        customSplitsCallback: near ? (n, cn, far, target) => { for (const f of near.splits) target.push(f); } : undefined,
       });
       this.csm.fade = !!c.fade;
-      for (const l of this.csm.lights) {
+      this.csm.lights.forEach((l, i) => {
         l.color.set(CFG.sunColor);
-        l.shadow.normalBias = c.normalBias; l.shadow.radius = c.radius;
+        l.shadow.normalBias = near ? near.normalBiasM[i] : c.normalBias; l.shadow.radius = near ? near.radii[i] : c.radius;
         l.castShadow = st.sunCastWanted;
-      }
-      this.csm.updateFrustums();
+      });
+      this.frustums();
     }
     this.setupMaterials();
   }
@@ -191,7 +208,18 @@ export class CascadedSun {
     this.csm.update();
   }
 
-  frustums() { this.csm?.updateFrustums(); }
+  // Shadow depth range per cascade = margin + its diameter, and the bias converted from metres for that range.
+  frustums() {
+    const csm = this.csm;
+    if (!csm) return;
+    csm.updateFrustums();
+    if (!this.near) return;
+    csm.lights.forEach((l, i) => {
+      const sc = l.shadow.camera, far = this.margin + (sc.right - sc.left) + 20;
+      if (Math.abs(sc.far - far) > 1) { sc.far = far; sc.updateProjectionMatrix(); }
+      l.shadow.bias = -this.near.biasM[i] / (far - sc.near);
+    });
+  }
 
   disable() {
     if (!this.csm) return;

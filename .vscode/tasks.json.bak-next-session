@@ -1,0 +1,26 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "claude-next-session-open",
+      "type": "process",
+      "command": "D:/Users/thaidv/AppData/Local/Programs/Python/Python310/python.exe",
+      "args": [
+        "D:/Users/thaidv/agent-rules/next_session.py",
+        "--claude-here",
+        "${workspaceFolder}"
+      ],
+      "runOptions": {
+        "runOn": "folderOpen"
+      },
+      "presentation": {
+        "reveal": "never",
+        "close": true,
+        "echo": false,
+        "showReuseMessage": false,
+        "panel": "shared"
+      },
+      "problemMatcher": []
+    }
+  ]
+}

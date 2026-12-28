@@ -29,7 +29,7 @@ const orphans = (o) => Object.entries(o).reduce((n, [k, v]) => n + (k.startsWith
 // near cells upload when first drawn (<= 155 m) and stay uploaded while their tile is attached: how many are up depends on where the camera
 // has been, not on a leak (a near cell that is detached but not disposed shows up as an orphan instead)
 const nearUp = (app) => { let n = 0; app.near?.root.traverse((o) => { if (o.geometry && _gpuGeo.has(o.geometry)) n++; }); return n; };
-const geoDiff = (a, b) => { const d = {}; for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) { const v = (b[k] || 0) - (a[k] || 0); if (v) d[k] = v; } return Object.entries(d).sort((x, y) => Math.abs(y[1]) - Math.abs(x[1])).slice(0, 12).map(([k, v]) => `${k} ${v > 0 ? '+' : ''}${v}`).join(', '); };
+const geoDiff = (a, b, raw = false) => { const d = {}; for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) { const v = (b[k] || 0) - (a[k] || 0); if (v) d[k] = v; } if (raw) return d; const g = {}; for (const [k, v] of Object.entries(d)) { const kk = k.split('/')[0]; g[kk] = (g[kk] || 0) + v; } return Object.entries(g).sort((x, y) => Math.abs(y[1]) - Math.abs(x[1])).slice(0, 12).map(([k, v]) => `${k} ${v > 0 ? '+' : ''}${v}`).join(', '); };
 
 // Program identity for the "no new shader program" checks. three's shared shadow depth material gets `.map` of whatever mesh is drawn, but only a program
 // REBUILD (first mesh of a new kind: instanced, skinned, 4-component colour...) reads it: so the same depth shader exists with and without the `uv` token
@@ -107,7 +107,10 @@ export async function streamChecks(app, check) {
     // v1 totals come from the v1 files themselves (trees.json / roofprops.json / near_detail node count in the manifest-era 234), so a rebuild cannot leave a stale number here
     const v1 = {};
     try { v1.trees = (await (await fetch(new URL('../assets/trees.json', import.meta.url))).json()).trees.length; v1.props = (await (await fetch(new URL('../assets/roofprops.json', import.meta.url))).json()).props.length; } catch (e) { v1.err = String(e); }
-    check('w1b-totals-vs-v1', !v1.err && w.trees === v1.trees && w.props === v1.props && w.nearCells === 234, `stream ${w.trees} trees, ${w.props} props, ${w.nearCells} near cells; v1 file totals ${v1.trees} / ${v1.props} / 234 ${v1.err || ''}`);
+    // 2026-12-24: tiles are built per tile (D31 street-row trees, clutter-only near cells, per-tile ownership) while v1 keeps the old split build,
+    // so stream = region.json totals exactly, and v1 is only a sanity bound (props within 3 %, trees >= 90 % of v1, near cells >= the v1 234).
+    const v1ok = !v1.err && Math.abs(w.props - v1.props) <= 0.03 * v1.props && w.trees >= 0.9 * v1.trees && w.nearCells >= 234;
+    check('w1b-totals-vs-v1', v1ok && w.trees === w.wantTrees && w.props === w.wantProps && w.nearCells === w.wantNear, `stream ${w.trees} trees, ${w.props} props, ${w.nearCells} near cells (region.json ${w.wantTrees} / ${w.wantProps} / ${w.wantNear}); v1 file totals ${v1.trees} / ${v1.props} / 234 ${v1.err || ''}`);
     check('w1b-near-lookup', w.lit === w.on, `lookup cells lit ${w.lit} = cells drawn ${w.on} (at the load-all moment)`);
   }
 
@@ -135,6 +138,7 @@ export async function streamChecks(app, check) {
   const ownBase = geoOwners(app.stage.scene, _gpuGeo);
   const base = { geo: ri.memory.geometries - grassN(), tex: ri.memory.textures, progs: ri.programs.length, att: stream.attached(), items: world.items.length, set: [...stream.tiles.values()].filter((t) => t.state === 'attached').map((t) => t.key).sort().join() };
   stream.stats.maxStepMs = 0; stream.stats.maxBvhMs = 0;
+  stream.stats.peakGpuMB = +(stream.gpuHeld() / 1048576).toFixed(1); // the load-all above (collideR 1e5) goes over the budget on purpose; the budget checks judge the run after it
   const maxProgs = [], progKeys = app.__progKeys;
 
   // near-lookup: cells near the camera read 255 in the lookup texture; after their tile is gone the entry reads 0 (a stale 255 would hide painted windows over nothing)
@@ -197,8 +201,18 @@ export async function streamChecks(app, check) {
   // Compared at (nearly) the same attached tile set: both measures are taken at the spawn after coming from the far corner. A tile at the rim of the
   // range may still differ by timing, so the expected geometry count follows the attached-tile count (per-tile average); the true-leak rules stay strict.
   const sameSet = back.set === base.set, expGeo = base.geo + (back.att - base.att) * (base.geo / Math.max(1, base.att));
-  check('stream-no-leak', Math.abs(back.att - base.att) <= 2 && within(back.geo, expGeo) && within(back.tex, base.tex) && within(back.items, base.items) && orph.back <= orph.base,
-    `geometries ${base.geo} -> ${far.geo} -> ${back.geo} (expected ${expGeo.toFixed(0)} at ${back.att} tiles); textures ${base.tex} -> ${back.tex}; collision items ${base.items} -> ${far.items} -> ${back.items}; tiles ${base.att} -> ${back.att} (same set: ${sameSet}); uploaded geometries out of the scene (leaked) ${orph.base} -> ${orph.back}; uploaded by owner, back - base: ${geoDiff(ownBase, ownBack) || 'none'}`);
+  // ONE-TIME uploads (2026-12-28, measured: not a leak): the trip above flies past landmarks, bike types and near cells that were never drawn from the spawn, and a
+  // geometry that three.js uploaded once stays on the GPU for good (landmark LOD0 levels, shared bike parts, never disposed with a tile). So the first pass
+  // 'base -> back' only needs the growth to come from those owners; the leak test proper is the PLATEAU: one more far-corner trip and back, with every one-time
+  // upload done by then. A leak (tile geometry not disposed on detach) adds the same amount on every trip and breaks the plateau; one-time uploads do not.
+  const oneTime = /_LOD\d(\/|$)|^Bikes(\/|$)|^NearTile_/, grew = Object.entries(geoDiff(ownBase, ownBack, true)).filter(([k, v]) => v > 0 && !oneTime.test(k));
+  await goto(700, -700); await settle();
+  await goto(sp.x, sp.z); await settle();
+  const ownBack2 = geoOwners(app.stage.scene, _gpuGeo);
+  const back2 = { geo: ri.memory.geometries - grassN(), tex: ri.memory.textures, att: stream.attached(), items: world.items.length };
+  const exp2 = back.geo + (back2.att - back.att) * (back.geo / Math.max(1, back.att)), orph2 = orphans(ownBack2), grow2 = geoDiff(ownBack, ownBack2);
+  check('stream-no-leak', Math.abs(back.att - base.att) <= 2 && !grew.length && within(back2.geo, exp2) && within(back.tex, base.tex) && within(back2.tex, back.tex) && within(back.items, base.items) && within(back2.items, back.items) && orph.back <= orph.base && orph2 <= orph.back,
+    `geometries ${base.geo} -> ${far.geo} -> ${back.geo} (first pass, spawn reached from the far corner at ${base.att} -> ${back.att} tiles, same set: ${sameSet}) -> ${back2.geo} (plateau: a second far-corner trip, expected ${exp2.toFixed(0)} at ${back2.att} tiles); textures ${base.tex} -> ${back.tex} -> ${back2.tex}; collision items ${base.items} -> ${far.items} -> ${back.items} -> ${back2.items}; uploaded geometries out of the scene (leaked) ${orph.base} -> ${orph.back} -> ${orph2}; first-pass growth by owner (one-time uploads only: landmark LOD levels / bikes / near cells; any other owner growing fails): ${geoDiff(ownBase, ownBack) || 'none'}${grew.length ? ' | UNEXPECTED: ' + grew.map(([k, v]) => k + ' +' + v).join(', ') : ''}; second trip growth by owner: ${grow2 || 'none'}`);
   const slow = stream.log.filter((l) => l.ms > 100);
   check('stream-attach-steps', stream.stats.maxStepMs < 60 && stream.stats.maxBvhMs < 60, `longest attach step ${stream.stats.maxStepMs.toFixed(1)} ms, longest BVH build ${stream.stats.maxBvhMs.toFixed(1)} ms, tiles whose attach took >100 ms in total: ${slow.length} (of ${stream.log.length}); info ${JSON.stringify(stream.info())}`);
   const gpu = stream.gpuLoaded() / 1048576;

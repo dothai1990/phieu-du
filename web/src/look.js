@@ -95,10 +95,26 @@ export class ExposurePass extends Pass {
     this.frame = 0;
     this.pending = false;
     this.last = performance.now();
+    this.camera = null;       // set by stage.js: rows above the horizon (sky) get opts.skyWeight (2026-12-25)
+    this._dir = new THREE.Vector3();
+    this.centre = new Float32Array(GW * GH);
     this.weights = new Float32Array(GW * GH);
     for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) {
       const dx = (i + 0.5) / GW - 0.5, dy = (j + 0.5) / GH - 0.45;
-      this.weights[j * GW + i] = 1 + 1.5 * Math.exp(-(dx * dx + dy * dy) / 0.06); // centre-weighted metering
+      this.centre[j * GW + i] = 1 + 1.5 * Math.exp(-(dx * dx + dy * dy) / 0.06); // centre-weighted metering
+    }
+  }
+
+  // Why: the sky is 5-20x brighter than the street and fills 0-60 % of the frame depending on pitch / view; metering it swung the exposure
+  // 0.6..1.45 between views (street dark under open sky). A camera meters the subject: rows whose centre looks above the horizon count little.
+  _rowWeights() {
+    const o = this.opts, c = this.camera, sw = o.skyWeight ?? 1;
+    let pit = 0, t = 0;
+    if (c && sw !== 1) { c.getWorldDirection(this._dir); pit = Math.asin(THREE.MathUtils.clamp(this._dir.y, -1, 1)); t = Math.tan(THREE.MathUtils.degToRad(c.fov) * 0.5); }
+    for (let j = 0; j < GH; j++) {
+      const el = c && sw !== 1 ? THREE.MathUtils.radToDeg(pit + Math.atan(((j + 0.5) / GH * 2 - 1) * t)) : -90; // row 0 = bottom of the frame
+      const k = 1 + (sw - 1) * THREE.MathUtils.smoothstep(el, -1, 4);
+      for (let i = 0; i < GW; i++) this.weights[j * GW + i] = this.centre[j * GW + i] * k;
     }
   }
 
@@ -125,6 +141,7 @@ export class ExposurePass extends Pass {
 
   _measure() {
     const n = GW * GH, v = new Array(n);
+    this._rowWeights();
     for (let i = 0; i < n; i++) v[i] = [this.buf[i * 4] / 255 * LRANGE + LMIN, this.weights[i]];
     v.sort((a, b) => a[0] - b[0]);
     let s = 0, w = 0;

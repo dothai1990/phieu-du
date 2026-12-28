@@ -14,10 +14,12 @@ import wlayout as WL
 import winunit as WU
 import signage as SG
 import roofedge as RE
+import frenchdepth as FD     # [frenchdepth] French window crowns (near layer)
 from prim import Fr, wquad, squad, hquad, wbox, obox, strip, shade, col4, cyl
 import os
 import propgeo as PG
 import propmodels as PM
+import facadestyle as FS
 
 ND_OLD_AC = os.environ.get("ND_OLD_PROPS") == "1"     # 1 = old box-like AC units / awnings / blade signs (A/B compare)
 
@@ -29,10 +31,11 @@ def mute(c, s=0.62, v=0.86):
 
 GH = {0: 3.9, 1: 3.2, 2: 4.5, 3: 4.4, 4: 3.4}       # ground-floor height per style, as in the shader
 IRON = [mute(c, 0.55, 0.95) for c in ((48, 44, 42), (40, 40, 44), (110, 66, 44), (62, 92, 70), (150, 150, 146), (92, 52, 40))]   # rust / faded paint, not fresh
-# D25: awnings / blade signs in muted neutral colours (no brand-like red/blue/yellow combos)
-AWN = [(mute(a, 0.4, 0.9), mute(b, 0.35, 0.92)) for a, b in (((170, 120, 110), (222, 218, 208)), ((110, 124, 140), (222, 218, 208)),
-       ((176, 160, 120), (222, 218, 208)), ((116, 134, 120), (220, 216, 206)), ((150, 112, 104), (150, 112, 104)), ((108, 118, 132), (108, 118, 132)),
-       ((170, 144, 110), (218, 212, 198)))]
+# 2026-12-28: Hanoi shop awnings are saturated stripes with white / cream (red-white, blue-white, yellow-white, green-white) or one solid colour; sun-fade only a little.
+CREAM = (232, 228, 214)
+AWN = [(mute(a, 0.78, 0.97), mute(b, 0.5, 0.98)) for a, b in (((200, 52, 48), CREAM), ((44, 96, 176), CREAM), ((236, 190, 50), CREAM), ((52, 140, 84), CREAM),
+       ((226, 120, 40), CREAM), ((200, 52, 48), (200, 52, 48)), ((44, 96, 176), (44, 96, 176)), ((150, 40, 60), CREAM), ((30, 80, 130), (236, 190, 50)))]
+METAL = [(150, 154, 156), (176, 84, 66), (70, 112, 150), (84, 130, 100), (196, 190, 176), (206, 90, 50)]      # tole sheet: galvanised, rust-red, blue, green, cream, orange
 DOOR = [mute(c, 0.6, 0.9) for c in ((84, 60, 44), (60, 90, 120), (112, 112, 108), (58, 100, 78))]
 CLOTH = [mute(c, 0.5, 0.95) for c in ((220, 70, 70), (70, 110, 200), (240, 235, 220), (230, 190, 60), (90, 160, 100), (60, 70, 90),
                                        (190, 160, 140), (160, 170, 180), (200, 190, 170), (120, 110, 100))]
@@ -86,11 +89,32 @@ def run_ok(runs, u0, u1, vb):
 
 
 # ------------------------------------------------------------------ parts
-def awning(N, f, u0, u1, vtop, rng):
+def metal_awning(N, f, u0, u1, vtop, rng, col, maxdep=None):
+    """Corrugated sheet awning: one sloped sheet (+ front lip) on two rafters, flat colour from the data / tole palette."""
+    dep = rng.uniform(0.8, 1.2); drop = rng.uniform(0.28, 0.42)
+    if maxdep:
+        dep = min(dep, maxdep)
+    c = col if col else METAL[rng.randrange(len(METAL))]
+    a, b = f.P(u0, 0, vtop), f.P(u1, 0, vtop)
+    N.quad("paint", a, b, f.P(u1, dep, vtop - drop), f.P(u0, dep, vtop - drop), (f.n[0] * drop, f.n[1] * drop, dep), None, col4(c))
+    N.quad("paint", f.P(u0, dep, vtop - drop), f.P(u1, dep, vtop - drop), f.P(u1, dep, vtop - drop - 0.07), f.P(u0, dep, vtop - drop - 0.07), f.dir(0, 1), None, col4(shade(c, 0.72)))
+    for u, sg in ((u0, -1), (u1, 1)):
+        N.tri_hint("paint", [f.P(u, 0, vtop), f.P(u, dep, vtop - drop), f.P(u, 0, vtop - drop - 0.05)], [(0, 0)] * 3, [col4(shade(c, 0.6))] * 3, f.dir(sg, 0))
+    for u in (u0 + 0.05, u1 - 0.05):
+        strip(N, "iron", f.P(u, 0.0, vtop - 0.5), f.P(u, dep * 0.7, vtop - drop * 0.7 - 0.03), 0.025, (64, 62, 60), f.dir(1, 0))
+
+
+def awning(N, f, u0, u1, vtop, rng, kind="fabric", col=None, maxdep=None):
     """Shop awning: striped fabric that sags between wall and front bar (3 segments), scalloped valance, metal frame (wall rail, front bar,
     rafters, struts). Same rng draws as the old flat version (dep, drop, colour, stripe shades). ND_OLD_PROPS=1 = old flat sheet."""
     dep = rng.uniform(0.9, 1.4); drop = rng.uniform(0.3, 0.45); val = 0.2
     c1, c2 = AWN[rng.randrange(len(AWN))]
+    if kind == "metal":                                       # [shopfront] data awning = metal sheet
+        return metal_awning(N, f, u0, u1, vtop, rng, col, maxdep)
+    if col:                                                   # data colour: stripes of it and cream
+        c1, c2 = col, CREAM
+    if maxdep:
+        dep = min(dep, maxdep)                                # never over the carriageway: <= pavement width
     n = max(2, int(round((u1 - u0) / 0.7)))      # D28 size trade: wider stripes
     sw = (u1 - u0) / n
     if ND_OLD_AC:
@@ -383,6 +407,7 @@ def mod_offset(lot, e, wn):
 
 
 PAL_FR = (("green", 55), ("teal", 20), ("dark", 10), ("brown", 10), ("red", 5))
+PAL_RGB = {"green": (62, 100, 70), "teal": (50, 110, 110), "brown": (112, 80, 54), "red": (150, 50, 46), "dark": (40, 44, 48)}   # nominal colour of each winunit shutter palette
 PAL_TU = (("green", 25), ("teal", 15), ("brown", 30), ("red", 10), ("dark", 20))
 
 
@@ -427,6 +452,10 @@ def window_units(N, lot, e, wins, runs, rng, fvar, frames, caged=False, side=Fal
     sty = "french" if fr else "modern" if typ == BG.T_MOD else "tube"      # D25 round 3: modern side walls use the window_modern atlas cells
     lotr = random.Random(int(seed * 1000) + 77)
     lot_pal = wpick(PAL_FR if fr else PAL_TU, lotr.random())
+    sp = lot.get("_fs") or FS.shop_spec(lot, None, 1.0)
+    forced = bool(sp["shutter_colour"])
+    if forced:                                           # [shopfront] data shutter colour -> nearest swatch palette of winunit
+        lot_pal = min(PAL_RGB, key=lambda k: sum((a - b) ** 2 for a, b in zip(PAL_RGB[k], sp["shutter_colour"])))
     n = 0
     for wn in wins:
         if wn["hole"] or wn["side"] != side or wn["t"] != "win":
@@ -492,7 +521,7 @@ def window_units(N, lot, e, wins, runs, rng, fvar, frames, caged=False, side=Fal
             frames[key] = Fr((e["a"][0] + e["nrm"][0] * off, e["a"][1] + e["nrm"][1] * off), (e["b"][0] + e["nrm"][0] * off, e["b"][1] + e["nrm"][1] * off))
         f = frames[key]
         dep = rng.uniform(0.14, 0.22)
-        pal = lot_pal if rng.random() < 0.85 else wpick(PAL_FR if fr else PAL_TU, rng.random())
+        pal = lot_pal if (rng.random() < 0.85 or forced) else wpick(PAL_FR if fr else PAL_TU, rng.random())
         rs = rng.random()
         if fr:
             shut_on = rng.random() < 0.9
@@ -505,10 +534,16 @@ def window_units(N, lot, e, wins, runs, rng, fvar, frames, caged=False, side=Fal
             else:
                 state = "ajar" if rs < 0.15 else "closed"
             grill = None
+            if sp["shutter"] == "none":
+                shut_on = False
+            elif sp["shutter"] in ("louvered", "panel"):
+                shut_on = True
             if not caged and not shut_on and lod == 0 and rng.random() < 0.6:
                 grill = (rng.randrange(3), rng.random() < 0.4)
         WU.unit(N, f, u, v0, w, h, sty, dep, rng, wallcol, pal, state, lod, bay=bay, lit=wn["lit"], curtain=wn["curtain"], grill=grill, shut_on=shut_on)
         wn["_built"] = True
+        if fr:
+            wn["_unit"] = (u, v0, w, h, dep, lod)        # [frenchdepth] real unit size for FD.near_crowns (no rng draw)
         n += 1
     return n
 
@@ -557,12 +592,21 @@ def lot_detail(N, lot, grid, rg):
         do_awn = True
     elif pc in (4, 5, 6):
         do_awn = False
+    _d0, _q0, nm0 = rg.nearest(lot["c"], 18.0)
+    spec = FS.shop_spec(lot, nm0, 1.0 if lot["c"][1] > 250 else 0.55)      # [shopfront] cached in lot["_fs"]: awning / signage / shop / balcony / shutter
+    if pc not in (3, 4, 5, 6) and typ in (BG.T_TUBE, BG.T_TT):
+        do_awn = spec["awning"] != "none"
+    bt = spec["balcony"]                                                   # None = legacy fvar rule (shader-matching), else concrete / iron / caged / none
+    slab_on = (fv > 0.7) if bt is None else bt in ("concrete", "iron")
+    cage_on = (0.45 < fv < 0.7) if bt is None else bt == "caged"
     # every exposed wall gets real window units (fronts and sparse side walls)
     for e in lot["edges"]:
         if e["segs"] and e["L"] >= 1.5 and typ in WL.GH and e["kind"] == BG.K_FRONT:
             e["_w"] = WL.windows(typ, seed, fh, min(e["L"], 63.0), H, 0 if e["kind"] == BG.K_FRONT else 1)
             frames = {}
-            window_units(N, lot, e, e["_w"], runs_of(e), rw, fv, frames, typ in (BG.T_TUBE, BG.T_OLD, BG.T_TT) and (0.45 < fv < 0.7 or typ == BG.T_TT))
+            window_units(N, lot, e, e["_w"], runs_of(e), rw, fv, frames, typ in (BG.T_TUBE, BG.T_OLD, BG.T_TT) and (cage_on or (typ == BG.T_TT and bt is None)))
+            if typ == BG.T_FR:
+                FD.near_crowns(N, lot, e)                # [frenchdepth] keystones / hoods / pediments over main-floor units
     side_units(N, lot, grid)
     fronts = [e for e in lot["edges"] if e["kind"] == BG.K_FRONT and 2.2 <= e["L"] <= 63 and e["segs"]]
     fronts.sort(key=lambda e: -e["L"])
@@ -575,11 +619,12 @@ def lot_detail(N, lot, grid, rg):
             for ua, ub, v0 in runs:
                 u0, u1 = max(ua, 0.3), min(ub, L - 0.3)
                 if v0 < 1.5 and u1 - u0 > 1.6:
-                    awning(N, f, u0, u1, gh - 0.88, rng)
+                    wk, _n = SG.walk_of(e, rg)
+                    awning(N, f, u0, u1, gh - 0.88, rng, spec["awning"] if spec["awning"] != "none" else "fabric", spec["awning_colour"], max(0.5, wk - 0.3) if wk > 0 else 1.1)
             do_awn = typ == BG.T_TT
             do_awn_done = True
         if typ == BG.T_TUBE:
-            if fv > 0.7:
+            if slab_on:
                 cb = lot.get("_cbal")
                 for base in fl:
                     for ua, ub, v0 in runs:
@@ -588,11 +633,14 @@ def lot_detail(N, lot, grid, rg):
                             if cb:
                                 if cb["bars"]:
                                     bal_bars(N, f, u0, u1, base + cb["z0"], base + cb["top"] - 0.05, cb["d"] - 0.045, cb["iron"])
+                            elif bt == "iron":
+                                hquad(N, f, "iron", u0, u1, 0.0, bal_d, base, ironc)
+                                bal_bars(N, f, u0, u1, base + 0.02, base + 1.0, bal_d - 0.03, ironc)
                             else:
                                 slab_balcony(N, f, u0, u1, base, bal_d, wallcol, ironc)
                             if rs.random() < 0.14:
                                 SG.balcony_plants(N, f, u0, u1, base, cb["d"] if cb else bal_d, rs)
-        if typ in (BG.T_TUBE, BG.T_OLD, BG.T_TT) and (0.45 < fv < 0.7 or typ == BG.T_TT):
+        if typ in (BG.T_TUBE, BG.T_OLD, BG.T_TT) and (cage_on or (typ == BG.T_TT and bt is None)):
             for wn in wins:
                 if typ == BG.T_OLD and wn["fi"] > 0:
                     continue

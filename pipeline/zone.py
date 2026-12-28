@@ -11,6 +11,9 @@ FACE_DIST = 20.0   # facade edge midpoint max distance to the street centreline
 # landmark footprints are built by landmarks.glb: drop OSM buildings near these (name, x, y metres, radius).
 # D18 P3b: the list lives in pipeline/regions/<id>.json `landmarks.cut` ([[name, x, y, r], ...]); configure(rc) fills it (empty until then: call configure before prepare).
 LANDMARK_CUT = []
+# OSM building ids (osmdata.load_buildings ids: way = way id, relation = rel id*10+k) of the inventory landmarks: drawn by landmarks.glb, dropped in prepare().
+# Filled by configure(rc) from `landmarks.inventory` (data/raw/landmarks/<id>/inventory.json items[].osm).
+LANDMARK_IDS = set()
 
 
 # D18 / P3a: the detail-zone rule lives in pipeline/regions/<id>.json `detailZones[0]`; configure() overwrites the constants above from it
@@ -49,11 +52,26 @@ def load_heights(path):
 
 def configure(rc):
     """Read detailZones[0] of a region.RegionConfig (kit 'facade-edges'): streets, within, nearWater.maxDist, edge.{minLen,streetMaxDist,facingMin}; landmarks.cut -> LANDMARK_CUT."""
-    global STREETS, LAKE_NEAR, FACE_DIST, WITHIN, MIN_EDGE, FACING_MIN, LANDMARK_CUT
+    global STREETS, LAKE_NEAR, FACE_DIST, WITHIN, MIN_EDGE, FACING_MIN, LANDMARK_CUT, LANDMARK_IDS
     load_heights(getattr(rc, "raw", {}).get("heightsSidecar"))
     cut = getattr(rc, "landmarks", {}).get("cut")
     if cut is not None:
         LANDMARK_CUT = [(str(n), float(x), float(y), float(r)) for n, x, y, r in cut]
+    LANDMARK_IDS = set()
+    inv = getattr(rc, "landmarks", {}).get("inventory")
+    if inv:
+        p = inv if os.path.isabs(inv) else os.path.join(_ROOT, inv)
+        if not os.path.exists(p):
+            print("zone: landmark inventory %s missing -> no landmark ids dropped (python pipeline/landmarks/inventory.py --region <id>)" % p)
+        else:
+            with open(p, encoding="utf-8") as f:
+                items = json.load(f).get("items", [])
+            for it in items:
+                for o in it.get("osm", []):
+                    if o[:1] == "w" and o[1:].isdigit():
+                        LANDMARK_IDS.add(int(o[1:]))
+                    elif o[:1] == "r" and o[1:].isdigit():
+                        LANDMARK_IDS.update(int(o[1:]) * 10 + j for j in range(10))   # relation building = rel id*10 + ring index (osmdata.load_buildings)
     zones = [z for z in rc.detail_zones if z.get("kit") == "facade-edges"]
     if not zones:
         return
@@ -110,8 +128,12 @@ def prepare(buildings, lake):
     outer, islands = lake
     parts = [b for b in buildings if b["part"]]
     kept = []
+    lm_rings = []   # footprints of dropped inventory landmarks: building:part ways inside them are dropped too
     for b in buildings:
         if b["part"]:
+            continue
+        if b["id"] in LANDMARK_IDS:
+            lm_rings.append(b["ring"])
             continue
         c = O.centroid(b["ring"])
         if O.pip(c, outer) and not any(O.pip(c, i) for i in islands):
@@ -123,7 +145,11 @@ def prepare(buildings, lake):
         b["c"] = c
         kept.append(b)
     for p in parts:
+        if p["id"] in LANDMARK_IDS:
+            continue
         c = O.centroid(p["ring"])
+        if any(O.pip(c, r) for r in lm_rings):
+            continue
         if "height" in p["tags"] or "building:levels" in p["tags"]:
             for b in kept:
                 if O.pip(c, b["ring"]) and "height" not in b["tags"] and "building:levels" not in b["tags"]:

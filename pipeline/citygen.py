@@ -167,8 +167,9 @@ def _poi_ctx(b, f, u):
     return {"poi": PF.code_at(b["_poi"], pt=(p[0], p[1]), near=6.0)}
 
 
-def gen_building(S, b, D=None):
-    """All geometry of one building: body into soup S, non-colliding detail into D (None = skip detail kit)."""
+def gen_building(S, b, D=None, lot=None):
+    """All geometry of one building: body into soup S, non-colliding detail into D (None = skip detail kit).
+    lot = the bldg lot of a whole (detail-zone) building: its data colour (lot["dcol"]) and shopfront spec (facadestyle.shop_spec) drive the kit [shopfront]."""
     import kit
     from osmdata import area as _area, is_convex, centroid
     rng = random.Random(b["id"] * 7 + 3)
@@ -176,6 +177,14 @@ def gen_building(S, b, D=None):
     n = len(ring)
     a_m2 = abs(_area(ring))
     tint = pick_tint(rng)
+    dcol, spec = None, None
+    if lot is not None:                                   # [shopfront] bug fix 2026-12-28: whole lots dropped the facade data colour
+        import facadestyle as FS
+        dcol = lot.get("dcol")
+        spec = FS.shop_spec(lot, None, 1.0 if lot["c"][1] > 250 else 0.55)
+        if dcol:
+            tint = tuple(min(255, int(v * 1.1)) for v in dcol)
+    trng = random.Random(b["id"] * 13 + 7)
     far_mat = rng.choice(FAR_WALLS)
     voff = rng.choice([0.0, 0.5]); uoff = rng.random() * 6.0
     detail = set(b.get("detail", ())) if D is not None else set()
@@ -192,7 +201,9 @@ def gen_building(S, b, D=None):
             mwid = L / nm
             for m in range(nm):
                 tt = pick_tint(rng) if (m > 0 and rng.random() < 0.7) else tint
-                kit.bay(S, D, f, m * mwid, (m + 1) * mwid, H, max(1, lv), tt, rng, ctx=_poi_ctx(b, f, (m + 0.5) * mwid))
+                if dcol:                                      # one painted house: the data colour with a little per-bay fade
+                    tt = tuple(min(255, int(v * trng.uniform(0.93, 1.05))) for v in tint)
+                kit.bay(S, D, f, m * mwid, (m + 1) * mwid, H, max(1, lv), tt, rng, ctx=_poi_ctx(b, f, (m + 0.5) * mwid), spec=spec)
             if main is None or L > main[1]:
                 main = (f, L, lv)
         else:

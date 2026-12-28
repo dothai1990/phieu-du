@@ -1,6 +1,7 @@
-"""Build web/assets/landmarks.glb: ThapRua, CauTheHuc, DenNgocSon, ThapBut (+ islets, trees).
+"""Build web/assets/landmarks.glb: ThapRua, CauTheHuc, DenNgocSon, ThapBut (+ islets, trees) + the iconic buildings (iconic.py).
 
-Run: blender -b -t 5 --python pipeline/landmarks/build_landmarks.py
+Run: blender -b -t 3 --python pipeline/landmarks/build_landmarks.py
+Env: LANDMARKS_OUT=<path.glb> writes elsewhere (no manifest update); LANDMARKS_ICONIC=0 leaves out iconic.py buildings.
 Positions come from data/raw/landmarks/osm.json (fetch_osm.py) through geo.py; sizes in docs/research/landmarks.md.
 """
 import json, math, os, random, sys
@@ -11,7 +12,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bl_common as C
 from bl_common import Builder, geo
 
-OUT = os.path.join(C.ROOT, "web", "assets", "landmarks.glb")
+DEFAULT_OUT = os.path.join(C.ROOT, "web", "assets", "landmarks.glb")
+OUT = os.path.abspath(os.environ.get("LANDMARKS_OUT", DEFAULT_OUT))
 OSM = json.load(open(os.path.join(C.ROOT, "data", "raw", "landmarks", "osm.json"), encoding="utf-8"))
 EL = {(e["type"], e["id"]): e for e in OSM["elements"]}
 GROUND = 0.0
@@ -295,17 +297,177 @@ def build_thap_but(S, br_yaw, br_a):
 
 
 # ---------------------------------------------------------------- main
+BUDGET_HAND = {"Metropole": 40000, "NhaHatLon": 30000}   # hand models: 25k each unless listed (big multi-wing buildings)
+
+
+def node_tris(root):
+    return sum(len(p.vertices) - 2 for o in root.children if o.type == "MESH" for p in o.data.polygons)
+
+
+def enforce_budget(root, limit):
+    """Triangle budget per building: merge duplicate verts + dissolve coplanar faces (visually lossless); if still > 1.15x
+    the budget, a collapse decimate on the biggest meshes. Returns (tris_before, tris_after)."""
+    import bmesh
+    before = node_tris(root)
+    if before <= limit:
+        return [before, before]
+    for o in root.children:
+        if o.type != "MESH":
+            continue
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.002)
+        bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(1.0), verts=bm.verts, edges=bm.edges)
+        bm.to_mesh(o.data)
+        bm.free()
+    mid = node_tris(root)
+    if mid > limit * 1.15:
+        ratio = max(0.35, limit / mid)
+        for o in root.children:
+            if o.type == "MESH" and len(o.data.polygons) > 400:
+                m = o.modifiers.new("dec", "DECIMATE")
+                m.ratio = ratio
+                bpy.context.view_layer.objects.active = o
+                with bpy.context.temp_override(object=o, active_object=o):
+                    bpy.ops.object.modifier_apply(modifier=m.name)
+    return [before, node_tris(root)]
+
+
+def _lod1_name(n):
+    return n[:-6] + "_L1_NoCol" if n.endswith("_NoCol") else n + "_L1"
+
+
+def _cull(c, card, rng, min_ext=0.35, keep_cards=0.4):
+    """LOD1 mesh clean-up: cards -> keep a random share; solids -> weld, drop islands smaller than min_ext metres
+    (invisible from LOD1 distance), merge coplanar faces."""
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(c.data)
+    if card:
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if rng.random() > keep_cards], context="FACES")
+    else:
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.002)
+        bm.verts.index_update()
+        par = list(range(len(bm.verts)))
+
+        def find(i):
+            while par[i] != i:
+                par[i] = par[par[i]]
+                i = par[i]
+            return i
+        for f in bm.faces:
+            vs = [v.index for v in f.verts]
+            r0 = find(vs[0])
+            for v in vs[1:]:
+                r = find(v)
+                if r != r0:
+                    par[r] = r0
+        box = {}
+        for v in bm.verts:
+            r = find(v.index)
+            b = box.get(r)
+            co = v.co
+            if b is None:
+                box[r] = [co.x, co.y, co.z, co.x, co.y, co.z]
+            else:
+                b[0], b[1], b[2] = min(b[0], co.x), min(b[1], co.y), min(b[2], co.z)
+                b[3], b[4], b[5] = max(b[3], co.x), max(b[4], co.y), max(b[5], co.z)
+        small = {r for r, b in box.items() if max(b[3] - b[0], b[4] - b[1], b[5] - b[2]) < min_ext}
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if find(f.verts[0].index) in small], context="FACES")
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+        bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(2.0), verts=bm.verts, edges=bm.edges)
+    bm.to_mesh(c.data)
+    bm.free()
+
+
+def make_lod(root, ratio=0.25):
+    """Split a node into <Node>_LOD0 (all its meshes) + <Node>_LOD1 (reduced copies, ~ratio of the triangles).
+    Colliders and the grass ground stay direct children of the root (always drawn / collided).
+    Web: main.js wraps each pair in a THREE.LOD; LOD1 meshes are render-only there. Returns [tris LOD0, tris LOD1]."""
+    import random
+    rng = random.Random(root.name)
+    col = root.users_collection[0]
+    lv = []
+    for k in (0, 1):
+        e = bpy.data.objects.new("%s_LOD%d" % (root.name, k), None)
+        col.objects.link(e)
+        e.parent = root
+        lv.append(e)
+    copies = []
+    for o in [o for o in root.children if o.type == "MESH"]:
+        names = [m.name for m in o.data.materials if m]
+        if "collider" in o.name.lower() or "M_Grass" in names:
+            continue
+        o.parent = lv[0]
+        c = o.copy()
+        c.data = o.data.copy()
+        c.name = _lod1_name(o.name)
+        col.objects.link(c)
+        c.parent = lv[1]
+        _cull(c, any("Card" in n for n in names), rng)
+        copies.append(c)
+    t0, t1 = node_tris(lv[0]), node_tris(lv[1])
+    target = ratio * t0
+    if t1 > target * 1.1:
+        r = max(0.12, target / t1)
+        for c in copies:
+            if len(c.data.polygons) > 40 and not any("Card" in m.name for m in c.data.materials if m):
+                m = c.modifiers.new("dec", "DECIMATE")
+                m.ratio = r
+                bpy.context.view_layer.objects.active = c
+                with bpy.context.temp_override(object=c, active_object=c):
+                    bpy.ops.object.modifier_apply(modifier=m.name)
+        t1 = node_tris(lv[1])
+    return [t0, t1]
+
+
+def tex_cap(name):
+    """Max texture size in the glb (round 3, size target <= 10 MB). Alpha cards and text plaques (< 1024 px) untouched."""
+    n = name.lower()
+    if any(s in n for s in ("leaf", "card", "reed", "tuft")):
+        return None
+    if "_nor" in n:
+        return 256
+    if n.startswith(("face", "inner", "plain")):          # Tháp Rùa painted facades (thaprua_tex): seen up close
+        return 768
+    return 512
+
+
 def main():
     C.lower_priority()
     C.reset_scene()
     S = C.std_mats()
     roots, report = [], {}
     bridge, byaw, ba, bb = build_the_huc(S)
-    for B in (build_thap_rua(S), bridge, build_ngoc_son(S, byaw, bb), build_thap_but(S, byaw, ba)):
+    extra = []
+    if os.environ.get("LANDMARKS_ICONIC", "1") != "0":
+        import iconic                                   # Nhà Hát Lớn, Nhà thờ Lớn, Bưu điện ... (inventory priority 1)
+        extra = iconic.build_all()
+    if os.environ.get("LANDMARKS_PROC", "1") != "0":
+        import procedural                               # automatic tier: inventory priority 2-3 (S3DB parts or facade kit)
+        extra += procedural.build_all(os.environ.get("LANDMARKS_REGION", "ha-noi"), skip=set(iconic.NODES))
+    hand = set(iconic.NODES) if os.environ.get("LANDMARKS_ICONIC", "1") != "0" else set()
+    per = {}
+    for B in (build_thap_rua(S), bridge, build_ngoc_son(S, byaw, bb), build_thap_but(S, byaw, ba), *extra):
+        name = B.name
         root, stats = B.finish()
         roots.append(root)
-        report[B.name] = stats
+        report[name] = stats
+        if name in hand or name in [b.name for b in extra]:
+            lim = BUDGET_HAND.get(name, 25000) if name in hand else 8000
+            per[name] = enforce_budget(root, lim)
     bpy.context.view_layer.update()
+    print("NODE_TRIS", json.dumps(per))
+    lods = {}
+    if os.environ.get("LANDMARKS_LOD", "1") != "0":         # <Node>_LOD0 / <Node>_LOD1 (web: THREE.LOD)
+        ratio = float(os.environ.get("LANDMARKS_LOD_RATIO", "0.25"))
+        for root in roots:
+            lods[root.name] = make_lod(root, ratio)
+        print("LOD_TRIS", json.dumps(lods))
+    shrunk = C.shrink_images(os.path.join(C.ROOT, "data", "work", "landmarks", "tex_small"), tex_cap)
+    print("SHRUNK", json.dumps(shrunk))
+    with open(OUT[:-4] + "_stats.json", "w") as f:
+        json.dump({"budget": per, "lod": lods, "shrunk": shrunk} if lods else per, f, indent=1)
     tris = 0
     for o in bpy.data.objects:
         if o.type == "MESH":
@@ -318,7 +480,8 @@ def main():
         glb_patch.set_alpha_mask(OUT, nm)            # exporter writes BLEND; cut-out cards need MASK + double sided
     print("WROTE", OUT, os.path.getsize(OUT))
     open(OUT + ".done", "w").close()
-    write_manifest.main()                              # keep manifest byte sizes equal to the files on disk
+    if OUT == os.path.abspath(DEFAULT_OUT):
+        write_manifest.main()                          # keep manifest byte sizes equal to the files on disk
 
 
 main()

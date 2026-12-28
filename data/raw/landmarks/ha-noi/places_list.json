@@ -1,0 +1,222 @@
+{
+ "region": "ha-noi",
+ "note": "Place list for pipeline/places/fetch_place_photos.py. id = inventory node (or own id); name = Vietnamese display name (omit = Wikidata vi label, else OSM name); wikidata = QID; commons = Commons category names to search; x/z/r0 = scene metres when the node is not in inventory.json; exterior = File title to force as the exterior photo.",
+ "places": [
+  {
+   "id": "ThapRua",
+   "name": "Tháp Rùa",
+   "x": -21.5,
+   "z": 102.6,
+   "r0": 15,
+   "commons": [
+    "Tháp Rùa",
+    "Turtle Tower (Hanoi)",
+    "Turtle Tower"
+   ],
+   "search": [
+    "Tháp Rùa Hồ Gươm",
+    "Turtle Tower Hanoi"
+   ],
+   "skip": "ảnh ngoài chưa chắc là Tháp Rùa"
+  },
+  {
+   "id": "DenNgocSon",
+   "name": "Đền Ngọc Sơn",
+   "x": -13.0,
+   "z": -213.4,
+   "r0": 30,
+   "commons": [
+    "Ngọc Sơn Temple"
+   ],
+   "radius_note": "gồm Tháp Bút",
+   "skip": "ảnh ngoài là ảnh mèo"
+  },
+  {
+   "id": "CauTheHuc",
+   "name": "Cầu Thê Húc",
+   "x": 29.3,
+   "z": -218.0,
+   "r0": 35,
+   "commons": [
+    "Thê Húc Bridge"
+   ],
+   "skip": "ảnh ngoài là cảnh hồ"
+  },
+  {
+   "id": "NhaHatLon",
+   "name": "Nhà hát Lớn Hà Nội",
+   "node": "NhaHatLon",
+   "commons": [
+    "Hanoi Opera House"
+   ]
+  },
+  {
+   "id": "NhaThoLon",
+   "name": "Nhà thờ Lớn Hà Nội",
+   "node": "NhaThoLon",
+   "commons": [
+    "Saint Joseph's Cathedral, Hanoi"
+   ]
+  },
+  {
+   "id": "BuuDienHN",
+   "name": "Bưu điện Hà Nội",
+   "node": "BuuDienHN",
+   "commons": [
+    "Hanoi Post Office",
+    "Bưu điện Hà Nội"
+   ]
+  },
+  {
+   "id": "BacBoPhu",
+   "name": "Bắc Bộ Phủ",
+   "node": "BacBoPhu",
+   "commons": [
+    "Bắc Bộ Phủ"
+   ]
+  },
+  {
+   "id": "Metropole",
+   "name": "Khách sạn Metropole",
+   "node": "Metropole",
+   "commons": [
+    "Sofitel Legend Metropole Hanoi"
+   ],
+   "skip": "ảnh ngoài là xe hơi"
+  },
+  {
+   "id": "HoaLo",
+   "name": "Nhà tù Hỏa Lò",
+   "node": "HoaLo",
+   "commons": [
+    "Hỏa Lò Prison"
+   ],
+   "skip": "ảnh ngoài không đúng"
+  },
+  {
+   "id": "ToaAnToiCao",
+   "name": "Tòa án Nhân dân Tối cao",
+   "node": "ToaAnToiCao",
+   "commons": [
+    "Supreme People's Court of Vietnam"
+   ]
+  },
+  {
+   "id": "UBNDHaNoi",
+   "name": "Ủy ban Nhân dân Hà Nội",
+   "node": "UBNDHaNoi",
+   "commons": [
+    "Hanoi People's Committee Building"
+   ]
+  },
+  {
+   "id": "ThapHoaPhong",
+   "name": "Tháp Hòa Phong",
+   "node": "ThapHoaPhong",
+   "commons": [
+    "Tháp Hòa Phong"
+   ]
+  },
+  {
+   "id": "LyThaiToStatue",
+   "name": "Tượng đài Lý Thái Tổ",
+   "node": "LyThaiToStatue",
+   "commons": [
+    "Statue of Lý Thái Tổ (Hanoi)"
+   ]
+  },
+  {
+   "id": "TrangTienPlaza",
+   "name": "Tràng Tiền Plaza",
+   "node": "TrangTienPlaza",
+   "commons": [
+    "Trang Tien Plaza"
+   ]
+  },
+  {
+   "id": "HiltonOpera",
+   "name": "Khách sạn Hilton Opera",
+   "node": "HiltonOpera",
+   "commons": [
+    "Hilton Hanoi Opera"
+   ],
+   "skip": "ảnh ngoài là Nhà hát Lớn"
+  },
+  {
+   "id": "RapCongNhan",
+   "name": "Rạp Công Nhân",
+   "node": "RapCongNhan",
+   "commons": [
+    "Rạp Công Nhân"
+   ]
+  },
+  {
+   "id": "BaoTangPhuNu",
+   "name": "Bảo tàng Phụ nữ Việt Nam",
+   "node": "BaoTangPhuNu",
+   "commons": [
+    "Vietnamese Women's Museum"
+   ],
+   "skip": "ảnh ngoài là ảnh trong"
+  },
+  {
+   "id": "Nha48HangNgang",
+   "name": "Nhà 48 Hàng Ngang",
+   "node": "Nha48HangNgang",
+   "commons": [
+    "48 Hàng Ngang"
+   ]
+  },
+  {
+   "id": "ChoHangDa",
+   "name": "Chợ Hàng Da",
+   "node": "ChoHangDa",
+   "commons": [
+    "Hàng Da Market"
+   ]
+  },
+  {
+   "id": "ChuaBaDa",
+   "name": "Chùa Bà Đá",
+   "node": "ChuaBaDa",
+   "commons": [
+    "Chùa Bà Đá"
+   ],
+   "skip": "ảnh ở Vũng Tàu"
+  },
+  {
+   "id": "NhaHatHongHa",
+   "name": "Nhà hát Hồng Hà",
+   "node": "NhaHatHongHa",
+   "commons": [
+    "Nhà hát Hồng Hà"
+   ],
+   "skip": "ảnh ngoài là xe buýt"
+  },
+  {
+   "id": "TinLanh",
+   "name": "Nhà thờ Tin Lành Hà Nội",
+   "node": "TinLanh",
+   "commons": [
+    "Hội thánh Tin Lành Hà Nội"
+   ]
+  },
+  {
+   "id": "NhaThuyTa",
+   "name": "Nhà hàng Thủy Tạ",
+   "node": "NhaThuyTa",
+   "commons": [
+    "Thủy Tạ Restaurant"
+   ]
+  },
+  {
+   "id": "VoiceOfVietnam",
+   "name": "Đài Tiếng nói Việt Nam",
+   "node": "VoiceOfVietnam",
+   "commons": [
+    "Voice of Vietnam"
+   ],
+   "skip": "ảnh ngoài là phỏng vấn"
+  }
+ ]
+}

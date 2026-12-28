@@ -22,7 +22,7 @@
  "files": {
   "city": {
    "file": "city.glb",
-   "bytes": 26499924,
+   "bytes": 41741540,
    "desc": "nền, đường, vỉa hè, nước hồ (Water), nhà Bldg_<ix>_<iz>, chi tiết không va chạm Detail_<ix>_<iz>_NoCol"
   },
   "trees": {
@@ -32,12 +32,12 @@
   },
   "treeModels": {
    "file": "trees_models.glb",
-   "bytes": 8598884,
+   "bytes": 12788564,
    "desc": "thư viện cây theo loài (nodes <loài>_v<k>; texture/lib.json ở trees/)"
   },
   "landmarks": {
    "file": "landmarks.glb",
-   "bytes": 7374808,
+   "bytes": 9257436,
    "desc": "công trình biểu tượng"
   },
   "pigeon": {
@@ -48,17 +48,22 @@
   "colliders": null,
   "nearDetail": {
    "file": "near_detail.glb",
-   "bytes": 29371516,
+   "bytes": 34046180,
    "desc": "chi tiết 3D gần camera: Near_<ix>_<iz>_NoCol (ban công, chuồng cọp, mái che, tầng lấn, tầng tum)"
   },
   "props": {
    "file": "props.glb",
-   "bytes": 33800,
+   "bytes": 120076,
    "desc": "đồ trên mái: node Prop_<loại> (tank, solar, antenna, dish, tarp, plant, laundry, ac, box; tank2/tarp2 = biến thể màu)"
+  },
+  "bikes": {
+   "file": "bikes.glb",
+   "bytes": 618304,
+   "desc": "xe máy đỗ (D28): node Bike_<kiểu>_v<k> + các mảnh; vị trí trong tiles/<t>/bikes.json"
   },
   "roofProps": {
    "file": "roofprops.json",
-   "bytes": 910262,
+   "bytes": 857316,
    "desc": "vị trí đồ trên mái: {props:[{t,x,y,z,ry,s}]} tọa độ cảnh"
   },
   "facadeAtlas": {
@@ -210,21 +215,31 @@
    "bytes": 112120,
    "desc": "tree library asset"
   },
-  "tree_leaf_atlas.png": {
-   "file": "trees/leaf_atlas.png",
-   "bytes": 2404859,
+  "tree_leaf_atlas.webp": {
+   "file": "trees/leaf_atlas.webp",
+   "bytes": 1205602,
+   "desc": "tree library asset"
+  },
+  "tree_leaf_atlas_hi.webp": {
+   "file": "trees/leaf_atlas_hi.webp",
+   "bytes": 3410012,
+   "desc": "tree library asset"
+  },
+  "tree_leaf_atlas_n.webp": {
+   "file": "trees/leaf_atlas_n.webp",
+   "bytes": 679178,
    "desc": "tree library asset"
   },
   "tree_lib.json": {
    "file": "trees/lib.json",
-   "bytes": 7483,
+   "bytes": 7572,
    "desc": "tree library asset"
   }
  },
- "totalBytes": 91589935,
+ "totalBytes": 121120179,
  "attribution": [
   "© OpenStreetMap contributors (ODbL)",
-  "Textures + vỏ cây: ambientCG.com (CC0)",
+  "Textures, vỏ cây, ảnh lá: ambientCG.com (CC0)",
   "Ảnh tham chiếu cây: Wikimedia Commons (xem data/raw/trees/refs/refs.json)",
   "Chữ trên biển hiệu: font Inter (SIL OFL 1.1), đã vẽ sẵn vào texture",
   "Ảnh cửa và mặt tiền (Wikimedia Commons, bản phái sinh CC BY-SA 4.0): Richard Mortel from Riyadh, Saudi Arabia (CC BY 2.0); The Hanoian (CC BY-SA 4.0); I Love Triệu Đà (CC BY-SA 4.0); Phương Huy (CC BY-SA 4.0); Ji-Elle (CC BY-SA 4.0);  This Photo was taken by Supanut Arunoprayote. Feel free to use any of my images, but please mention me as the author and may send me a message. (สามารถใช้ภาพได (CC BY 4.0). Chi tiết từng ảnh: web/assets/facade_atlas/meta.json",
@@ -234,13 +249,18 @@
  "shared": {
   "treeModels": {
    "file": "trees_models.glb",
-   "bytes": 8598884,
+   "bytes": 12788564,
    "desc": "thư viện cây theo loài (nodes <loài>_v<k>; texture/lib.json ở trees/)"
   },
   "props": {
    "file": "props.glb",
-   "bytes": 33800,
+   "bytes": 120076,
    "desc": "đồ trên mái: node Prop_<loại> (tank, solar, antenna, dish, tarp, plant, laundry, ac, box; tank2/tarp2 = biến thể màu)"
+  },
+  "bikes": {
+   "file": "bikes.glb",
+   "bytes": 618304,
+   "desc": "xe máy đỗ (D28): node Bike_<kiểu>_v<k> + các mảnh; vị trí trong tiles/<t>/bikes.json"
   },
   "facadeAtlas": {
    "file": "facade_atlas/meta.json",
@@ -323,7 +343,9 @@
    "dir": "env/",
    "files": {
     "DaySkyHDRI063B_2K.exr": 4109885,
-    "DaySkyHDRI063B_4K.exr": 14720660
+    "DaySkyHDRI063B_4K.exr": 14720660,
+    "DaySkyHDRI067B_2K.exr": 3704539,
+    "DaySkyHDRI067B_4K.exr": 13653776
    }
   },
   "ground": {
@@ -375,10 +397,19 @@
    "id": "ha-noi",
    "name": "Hà Nội · Hồ Gươm",
    "file": "regions/ha-noi/region.json",
-   "bytes": 71085,
+   "bytes": 89770,
    "thumb": null,
    "tiles": 72,
-   "regionBytes": 61095598
+   "regionBytes": 101836311
+  },
+  {
+   "id": "van-mieu",
+   "name": "Hà Nội · Văn Miếu - Quốc Tử Giám",
+   "file": "regions/van-mieu/region.json",
+   "bytes": 5128,
+   "thumb": null,
+   "tiles": 4,
+   "regionBytes": 2117813
   }
  ],
  "defaultRegion": "ha-noi"

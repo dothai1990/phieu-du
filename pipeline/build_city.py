@@ -168,16 +168,19 @@ def step_cells():
         path = os.path.join(CELLS, G.cell_name("Bldg", c) + ".npz")
         if os.path.exists(path):
             continue
-        S = C.Soup(); D = C.Soup(); NS = C.Soup(); props = []
+        S = C.Soup(); D = C.Soup(); NS = C.Soup(); KS = C.Soup(); props = []
         for l in ll:
             if l["whole"]:
-                C.gen_building(S, l["b"], D)
+                C.gen_building(S, l["b"], D, l)       # [shopfront] lot -> data colour + shopfront spec
             else:
                 BG.gen_lot(S, l, grid, rg)
                 ND.lot_detail(NS, l, grid, rg)          # near-camera real parts (balconies, cages, awnings ...) -> Near_<cell>_NoCol
+                CL.lot_clutter(KS, l, grid)             # D31 clutter (same hook as tilebuild): tiles only, v1 near_detail.glb skips it
                 props += BH5.warp_props(RP.place(l))    # rooftop clutter instances -> RoofProps_<cell>.json
         if NS.n_tris():
             NS.save(os.path.join(CELLS, G.cell_name("Near", c) + "_NoCol.npz"), warp=True)
+        if KS.n_tris():
+            KS.save(os.path.join(CELLS, G.cell_name("Near", c) + "_Clut.npz"), warp=True)
         if props:
             with open(os.path.join(CELLS, G.cell_name("RoofProps", c) + ".json"), "w") as fp:
                 json.dump(props, fp, separators=(",", ":"))
@@ -235,12 +238,15 @@ def step_wires():
     """Poles, cables, drop cables, parked motorbikes -> Wire_<cell>.npz (merged into Detail_<cell>_NoCol at export)."""
     P = load_prep()
     for f in os.listdir(CELLS):
-        if f.startswith(("Wire_", "Side_")):
+        if f.startswith(("Wire_", "Side_")) or (f.startswith("Near_") and f.endswith("_ClutW.npz")):
             os.remove(os.path.join(CELLS, f))
-    bk, sd = W.build(P["roads"], P["buildings"], BOUNDS, P["lake"])
+    nw = {}                                    # D31 near-layer wires (pole tangles, lane poles, extra cables): tiles only, like the tile build
+    bk, sd = W.build(P["roads"], P["buildings"], BOUNDS, P["lake"], near_out=nw)
     n = 0
     for c, S in bk.items():
         S.save(os.path.join(CELLS, G.cell_name("Wire", c) + ".npz")); n += S.n_tris()
+    for c, S in sorted(nw.items()):
+        S.save(os.path.join(CELLS, G.cell_name("Near", c) + "_ClutW.npz")); n += S.n_tris()
     for c, S in sd.items():
         S.save(os.path.join(CELLS, G.cell_name("Side", c) + ".npz"))
     log("wires/bikes", len(bk), "cells", n, "tris; sidewalk cells", len(sd))
@@ -583,7 +589,10 @@ def step_tiles():
     rid = TL.REGION_ID
     names = TL.export_names(CELLS)
     city_by_t, feat = TL.split_city(names)
-    near_by_t = TL.split_near(CELLS)
+    near_by_t = {}                             # D31: cells with Near_ units and/or clutter (Near_<c>_Clut/_ClutW merged into Near_<c>_NoCol)
+    for nm in CL.near_nodes(CELLS):
+        m = TL.NEAR_RE.match(nm)
+        near_by_t.setdefault(TL.tile_of_cell(int(m.group(1)), int(m.group(2))), []).append(nm)
     props_by_t = TL.split_props(CELLS)
     trees_by_t, trees_info = TL.split_trees(os.path.join(ASSETS, "trees.json"))
     tiles = sorted(set(city_by_t) | set(near_by_t) | set(props_by_t) | set(trees_by_t))
@@ -605,7 +614,7 @@ def step_tiles():
             elif os.path.exists(os.path.join(td, fn)):
                 os.remove(os.path.join(td, fn))
         fc = TL.fingerprint([p for nm in city_by_t.get(t, []) for p in TL.city_paths(CELLS, nm)], "city|%s|%s|%s|gi%s" % (TL.TILE_FORMAT, hm_fp, bver, GI.baked_sun())) if t in city_by_t else ""
-        fn_ = TL.fingerprint([os.path.join(CELLS, nm + ".npz") for nm in near_by_t.get(t, [])], "near|%s|%s|%s|%s|gi%s" % (TL.TILE_FORMAT, bver, os.environ.get("NEAR_NORMALS", ""), hm_fp, GI.baked_sun())) if t in near_by_t else ""
+        fn_ = TL.fingerprint([p for nm in near_by_t.get(t, []) for p in CL.near_paths(CELLS, nm)], "near|%s|%s|%s|%s|gi%s" % (TL.TILE_FORMAT, bver, os.environ.get("NEAR_NORMALS", ""), hm_fp, GI.baked_sun())) if t in near_by_t else ""
         fps[t] = (fc, fn_)
         import hashlib
         gen[t] = hashlib.sha256(("|".join([TL.TILE_FORMAT, bver, fc, fn_, hashlib.sha256(pb or b"").hexdigest(), hashlib.sha256(tb or b"").hexdigest()])).encode()).hexdigest()[:8]
@@ -691,8 +700,8 @@ def _opt(argv, name, default=None):
 
 
 GEN_FILES = ("ao.py", "gi.py", "bh5.py", "bldg.py", "build_city.py", "citygen.py", "geo.py", "glb_patch.py", "groundgen.py", "kit.py", "neardetail.py", "osmdata.py", "prim.py", "region.py", "roofedge.py",
-             "poi_facade.py", "clutter.py", "rooftop.py", "signage.py", "tilebuild.py", "tiles.py", "trees.py", "wires.py", "winunit.py", "wlayout.py", "zone.py",
-             "styles/__init__.py", "styles/hanoi.py")     # sources that shape tile content (not previews/checks)
+             "bikes.py", "bikes_place.py", "modernfacade.py", "massing2.py", "poi_facade.py", "clutter.py", "rooftop.py", "signage.py", "tilebuild.py", "tiles.py", "trees.py", "roadmask.py", "wires.py", "winunit.py", "wlayout.py", "zone.py",
+             "styles/__init__.py", "styles/hanoi.py", "facadestyle.py", "facade_ref.py", "shopgoods.py", "frenchdepth.py")     # sources that shape tile content (not previews/checks)
 
 
 def _gen_id(rc):
@@ -704,7 +713,7 @@ def _gen_id(rc):
     h.update(json.dumps(rc.raw, sort_keys=True).encode())
     h.update(("gi-sun %r" % (GI.baked_sun(),)).encode())       # baked light follows the default sun of web/src/config.js
     root = os.path.dirname(HERE)
-    for rel in (rc.raw.get("heightsSidecar"), "data/raw/poi/%s.json" % rc.id):   # data that shapes tiles: heights (D4) + POI classes
+    for rel in (rc.raw.get("heightsSidecar"), "data/raw/poi/%s.json" % rc.id, (rc.landmarks or {}).get("inventory")):   # data that shapes tiles: heights (D4) + POI classes + landmark ids dropped by zone.py
         if rel and os.path.exists(os.path.join(root, rel)):
             h.update(rel.encode()); h.update(open(os.path.join(root, rel), "rb").read())
     return h.hexdigest()[:8]
@@ -719,16 +728,26 @@ def tile_features(rc, stage):
     water = os.path.join(fdir, "water.glb")
     fwd = os.path.join(WORK, rid, "stage_features")
     os.makedirs(fwd, exist_ok=True)
-    if not (os.path.exists(water) and TB.is_done(fwd, "water")):
-        O.use_source("snapshot", rc.base_osm_dir()); O.use_view(None)
-        w, e = G.water_embankment(O.load_lake())
+    os.makedirs(fdir, exist_ok=True)
+    O.use_source("snapshot", rc.base_osm_dir()); O.use_view(None)
+    lake = O.load_lake()                                         # same rule as everywhere: biggest natural=water relation tagged water=lake
+    if lake is None:                                             # region without a lake: no water.glb, no `water` feature in region.json (a stale file would be listed)
+        for stale in (water, os.path.join(fwd, "water.done")):
+            if os.path.exists(stale):
+                os.remove(stale)
+        log("features: no lake in the base snapshot of", rid, "-> no water.glb")
+    elif not (os.path.exists(water) and TB.is_done(fwd, "water")):
+        w, e = G.water_embankment(lake)
         w.save(os.path.join(fwd, "Water.npz")); e.save(os.path.join(fwd, "Embankment.npz"))
         NO_TEX = True; reset_scene(); M = build_materials(); NO_TEX = False
         n = _export_nodes(["Water", "Embankment"], water, M, None, cells=fwd)
         TB.mark(fwd, "water"); log("features/water.glb", n, "tris")
     lm = os.path.join(ASSETS, "landmarks.glb")
     dst = os.path.join(fdir, "landmarks.glb")
-    if os.path.exists(lm) and (not os.path.exists(dst) or TL.sha256_file(dst) != TL.sha256_file(lm)):
+    if not (rc.landmarks or {}).get("nodes"):                    # the shared landmarks.glb is Ha Noi's: only a region whose config lists landmark nodes gets it
+        if os.path.exists(dst):
+            os.remove(dst)
+    elif os.path.exists(lm) and (not os.path.exists(dst) or TL.sha256_file(dst) != TL.sha256_file(lm)):
         shutil.copyfile(lm, dst + ".tmp"); os.replace(dst + ".tmp", dst)
     mp, mdst = os.path.join(ASSETS, "materials.glb"), os.path.join(stage, "materials.glb")
     if os.path.exists(mp) and (not os.path.exists(mdst) or TL.sha256_file(mdst) != TL.sha256_file(mp)):
@@ -751,6 +770,8 @@ def tile_export(rc, t, wd, M, gen):
             TL.write_atomic(os.path.join(td, fn), b)
         elif os.path.exists(os.path.join(td, fn)):
             os.remove(os.path.join(td, fn))
+    import bikes_place as BKP                                   # parked motorbikes of the tile -> bikes.json (BIKES=0 = off)
+    log("bikes", TL.tkey(t), BKP.write_tile(rc, t, wd, td))
     cells = {"city": sorted({(int(m.group(2)), int(m.group(3))) for m in map(TL.CITY_RE.match, names) if m}),
              "near": sorted({(int(m.group(1)), int(m.group(2))) for m in map(TL.NEAR_RE.match, CL.near_nodes(cdir)) if m})}     # D31 clutter
     cells = {k: [list(c) for c in v] for k, v in cells.items()}
@@ -815,7 +836,7 @@ def tile_main(argv):
             TB.mark(wd, step, mk if step == "trees" else "ok")
         TB.mark(wd, "tile", gen)
         log("tile", TL.tkey(t), "DONE in %.0fs" % (time.time() - t0))
-    TL.build_region(rid, attribution=rc.attribution)
+    TL.build_region(rid, attribution=rc.attribution, rc=rc)
     log("all done in %.0fs; staging region.json written" % (time.time() - t_all))
 
 

@@ -20,9 +20,9 @@ const inRect = (x, z, r) => x >= r[0] && x < r[2] && z >= r[1] && z < r[3];
 
 export class TileStream {
   // region = { region, id, base } from assets.loadRegion; store = MaterialStore; parent = Object3D the tile scenes go into
-  // layers = { near, props, trees }: which optional tile files are read (false = skipped: ?near=0 / ?props=0 / ?trees=0)
+  // layers = { near, props, trees, bikes }: which optional tile files are read (false = skipped: ?near=0 / ?props=0 / ?trees=0)
   constructor({ renderer, parent, world, store, regionInfo, quality = 'low', layers = {} }) {
-    this.layers = { near: true, props: true, trees: true, ...layers };
+    this.layers = { near: true, props: true, trees: true, bikes: true, ...layers };
     this.world = world; this.store = store; this.parent = parent;
     this.region = regionInfo.region; this.id = regionInfo.id; this.base = regionInfo.base;
     this.cfg = CFG.stream;
@@ -44,7 +44,7 @@ export class TileStream {
       this.tiles.set(key, {
         key, t: [tx, tz], rect, box, cx: (box[0] + box[2]) / 2, cz: (box[1] + box[3]) / 2,
         url: new URL(f.file, this.base).href, gpu: (f.gpu || (f.bytes || 0) * 4) + (this.layers.near && near ? near.gpu || (near.bytes || 0) * 4 : 0), tris: f.tris || 0,
-        urls: { near: lf('near'), props: lf('props'), trees: lf('trees') }, extra: null, counts: null,
+        urls: { near: lf('near'), props: lf('props'), trees: lf('trees'), bikes: lf('bikes') }, extra: null, counts: null,
         state: 'none', root: null, gltf: null, draw: [], cols: [], other: [], colIdx: 0, colDone: false,
         d: 1e9, score: 1e9, pinned: false, needCol: false, keepCol: false, want: false, keep: false, unloadAt: 0, errAt: 0, lastWant: 0,
       });
@@ -162,9 +162,9 @@ export class TileStream {
       const t0 = now();
       const opt = (u, f) => (u ? f(u).catch((e) => { console.warn('stream: tile layer failed', u, e?.message || e); return null; }) : Promise.resolve(null)); // a failed layer never fails the tile
       const json = (u) => fetch(u).then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status))));
-      Promise.all([this.loader.loadAsync(tl.url), opt(tl.urls.near, (u) => this.loader.loadAsync(u)), opt(tl.urls.props, json), opt(tl.urls.trees, json)]).then(([gltf, near, props, trees]) => {
+      Promise.all([this.loader.loadAsync(tl.url), opt(tl.urls.near, (u) => this.loader.loadAsync(u)), opt(tl.urls.props, json), opt(tl.urls.trees, json), opt(tl.urls.bikes, json)]).then(([gltf, near, props, trees, bikes]) => {
         tl.fetchMs = now() - t0; this.stats.fetched++;
-        const extra = { near, props, trees };
+        const extra = { near, props, trees, bikes };
         if (tl.state !== 'fetching') { disposeTree(gltf.scene); this._dropExtra(extra); return; }
         tl.gltf = gltf; tl.extra = extra; tl.state = 'decoded';
       }).catch((e) => { console.warn('stream: tile failed', tl.key, e?.message || e); tl.state = 'error'; tl.errAt = now(); this.stats.errors++; });
@@ -201,7 +201,7 @@ export class TileStream {
     root.updateMatrixWorld(true);
     yield 'other';
     if (this.layerAttach) { // labelled per step for the profile: main.js runs near, props, trees, then grass (each present layer = one step)
-      const names = ['near', 'props', 'trees'].filter((n) => tl.extra?.[n]);
+      const names = ['near', 'props', 'trees', 'bikes'].filter((n) => tl.extra?.[n]);
       let i = 0;
       this._lbl = names[0] || 'grass';
       for (const _ of this.layerAttach(tl)) { yield; this._lbl = names[++i] || 'grass'; } // eslint-disable-line no-unused-vars

@@ -331,6 +331,15 @@ export async function runSelfTest(app) {
         }
       }
     }
+    // 10. NaN guard: a non-finite spawn height (lake / bridge spot with no ground to measure) or a poisoned state must not reach the camera
+    {
+      player.spawn({ x: 48, y: NaN, z: -221, yaw: 0 }, 'fly'); player.cooldown = 99; keys(); run(0.5);
+      const okSpawn = [player.pos.x, player.pos.y, player.pos.z].every(Number.isFinite);
+      player.spawn({ x: -21, y: 15, z: 165, yaw: 0 }, 'fly'); player.cooldown = 99; run(0.2);
+      const keep = player.pos.clone(); player.pos.y = NaN; player.vy = NaN; run(0.2);
+      const okRecover = [player.pos.x, player.pos.y, player.pos.z, stage.camera.position.y].every(Number.isFinite) && Math.abs(player.pos.x - keep.x) < 5 && Math.abs(player.pos.z - keep.z) < 5;
+      check('nan-guard-keeps-finite', okSpawn && okRecover, `spawn y=NaN -> ${okSpawn ? 'default' : 'NaN'}, poisoned pos -> ${okRecover ? 'last valid' : 'still NaN'}`);
+    }
     player.spawn(CFG.spawn);
     if (app.stream) await streamChecks(app, check); // D18: tile load / unload / teleport checks
   } catch (e) {

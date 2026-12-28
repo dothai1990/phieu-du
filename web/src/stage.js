@@ -14,6 +14,7 @@ import { GodRaysPass, DofPass, CascadedSun, setAnisotropy } from './maxfx.js';
 import { loadGroundTextures, GROUND } from './groundmat.js';
 import { windU } from './treemat.js';
 import { ExposurePass, patchCloudShadows, updateClouds } from './look.js';
+import { installNearFx } from './nearfx.js';
 
 export function sunDirection() {
   const az = THREE.MathUtils.degToRad(CFG.sunAzimuthDeg);
@@ -50,7 +51,45 @@ function patchFog(sunDir, warm, power) {
     `mix( fogColor, ${v(warm)}, pow( max( dot( normalize( vFogDir ), vec3( ${sunDir.x.toFixed(4)}, ${sunDir.y.toFixed(4)}, ${sunDir.z.toFixed(4)} ) ), 0.0 ), ${power.toFixed(1)} ) ), fogFactor`);
 }
 
-const TONE = { aces: THREE.ACESFilmicToneMapping, agx: THREE.AgXToneMapping, neutral: THREE.NeutralToneMapping };
+// 2026-12-24 sky picture (light_1224): the hazy DaySkyHDRI067B x 2.6 went through ACES at ~0.9 and the grade's white balance (> 1) + warm
+// highlights clipped it to a pinkish white near the horizon. Only the visible sky changes here (three's backgroundCube shader, constants baked
+// once like patchFog): more saturation and a blue tint that cancels the grade's warm push. The env light (scene.environment) is untouched.
+// The saturation boost fades out with the texel's own chroma (fade = [lo, hi] of (max-min)/max, linear): the pale horizon gets all of it,
+// the already deep blue away from the sun none (a flat x1.35 turned that part an unreal deep blue, b/r 2.1 on lakeN).
+// Haze (CFG.skyHaze, D31 photo-match 2026-12-25): real Hanoi skies are hazy, a grey-blue near-neutral band at the horizon (photos sRGB
+// 200-235, b/r 1.03-1.12) while the clear HDRI blows out toward the sun (240-253) and is a deep saturated blue away from it (lakeN b/r 2.1).
+// Blend toward one measured haze colour (linear, after backgroundIntensity), full near the horizon, gone by `top` degrees of elevation,
+// a bit more in the anti-sun half (`anti`) where the HDRI is bluest. One target pulls both the blown and the too-deep parts to the photos.
+function patchSky(sat, tint, fade = [0.3, 0.6], haze = null, sunDir = null, knee = null) {
+  const L = THREE.ShaderLib.backgroundCube;
+  if (L.fragmentShader.includes('skySat')) return;
+  const f = (v) => Number(v).toFixed(4);
+  // 2026-12-25 skyKnee: the aureole is L 1.2-3 (x1.8) from 4 to 30 deg off the sun, deep in the ACES shoulder: tone mapping + grade made it a flat
+  // white (light_1225/skysun.mjs). Soft-compress the luminance above `knee` toward `cap` keeping the colour ratios, so it stays a pale blue;
+  // the disc itself (< `disc` deg) keeps its full value for bloom / light shafts.
+  const kn = knee && knee.cap > knee.knee && sunDir ? `
+	{ vec3 kD = normalize( vWorldDirection );
+	float kL = dot( texColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
+	float kR = ${f(knee.cap - knee.knee)};
+	float kC = kL > ${f(knee.knee)} ? ${f(knee.knee)} + kR * ( 1.0 - exp( - ( kL - ${f(knee.knee)} ) / kR ) ) : kL;
+	float kW = 1.0 - smoothstep( ${f(Math.cos(THREE.MathUtils.degToRad(knee.disc)))}, ${f(Math.cos(THREE.MathUtils.degToRad(knee.disc * 0.5)))}, dot( kD, vec3( ${f(sunDir.x)}, ${f(sunDir.y)}, ${f(sunDir.z)} ) ) );
+	texColor.rgb *= mix( 1.0, kC / max( kL, 1e-4 ), kW ); } // skyKnee` : '';
+  const hz = haze && haze.amount > 0 && sunDir ? `
+	vec3 skyD = normalize( vWorldDirection );
+	float skyAnti = 0.5 - 0.5 * dot( normalize( skyD.xz + vec2( 1e-5 ) ), normalize( vec2( ${f(sunDir.x)}, ${f(sunDir.z)} ) ) );
+	float skyH = ${f(haze.amount)} * ( 1.0 + ${f(haze.anti || 0)} * skyAnti ) * ( 1.0 - smoothstep( -0.02, sin( radians( ${f(haze.top)} ) ), skyD.y ) );
+	texColor.rgb = mix( texColor.rgb, vec3( ${f(haze.r)}, ${f(haze.g)}, ${f(haze.b)} ), clamp( skyH, 0.0, 1.0 ) ); // skyHaze` : '';
+  L.fragmentShader = L.fragmentShader.replace('texColor.rgb *= backgroundIntensity;',
+    `texColor.rgb *= backgroundIntensity;${kn}
+	float skyL = dot( texColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ); // skySat
+	float skyMx = max( max( texColor.r, texColor.g ), max( texColor.b, 1e-4 ) );
+	float skyC = ( skyMx - min( min( texColor.r, texColor.g ), texColor.b ) ) / skyMx;
+	float skyS = mix( ${sat.toFixed(3)}, 1.0, smoothstep( ${fade[0].toFixed(3)}, ${fade[1].toFixed(3)}, skyC ) );
+	texColor.rgb = max( mix( vec3( skyL ), texColor.rgb, skyS ), 0.0 );${hz}
+	texColor.rgb *= vec3( ${tint.map((t) => t.toFixed(3)).join(', ')} );`);
+}
+
+const TONE = { aces:THREE.ACESFilmicToneMapping, agx: THREE.AgXToneMapping, neutral: THREE.NeutralToneMapping };
 
 // Display-space finish after tone mapping: warm highlights / neutral shadows, slight saturation,
 // vignette, and a hair of noise so the sky gradient does not band in 8 bit.
@@ -100,7 +139,9 @@ export class Stage {
     this.camera = new THREE.PerspectiveCamera(CFG.camFov, 1, CFG.camNear, CFG.camFar);
     this.sunDir = sunDirection();
     patchFog(this.sunDir, new THREE.Color(CFG.fogSunColor), CFG.fogSunPower);
-    this.look = params.get('look') !== '0'; // D31 look (exposure, grade, clouds, lake); ?look=0 = the look before 2026-12-23 for A/B
+    if (params.get('skyfix') !== '0') patchSky(CFG.skySaturation, CFG.skyTint, CFG.skySatFade, params.get('haze') === '0' ? null : CFG.skyHaze, this.sunDir, params.get('knee') === '0' ? null : CFG.skyKnee); // ?haze=0 = no haze; ?skyfix=0 = the sky before 2026-12-24 (A/B)
+    else CFG.skyBackgroundIntensity = 2.6;
+    this.look =params.get('look') !== '0'; // D31 look (exposure, grade, clouds, lake); ?look=0 = the look before 2026-12-23 for A/B
     CFG.lookOn = this.look;
     patchCloudShadows(this.sunDir);
     windU.uSunDirW.value.copy(this.sunDir);
@@ -133,6 +174,10 @@ export class Stage {
     this.sun.shadow.bias = -0.0003;
     this.sun.shadow.normalBias = 0.035;
     this.sun.shadow.radius = 2.5;
+    // 2026-12-28 review: shadows were ink black (no direct light at all, shade only had the HDRI). shadow.intensity < 1 leaves a share of the sun
+    // in shadow = sky/bounce fill + softer canopy shadows. ?shi=1 / ?shr=2.5 = old.
+    this.sun.shadow.intensity = params.has('shi') ? parseFloat(params.get('shi')) : (CFG.shadowIntensity ?? 1);
+    if (params.has('shr')) this.sun.shadow.radius = parseFloat(params.get('shr')); else if (CFG.shadowRadius) this.sun.shadow.radius = CFG.shadowRadius;
     this.sun.shadow.camera.near = 1;
     this.sun.shadow.camera.far = 900;
     this.scene.add(this.sun, this.sun.target);
@@ -195,6 +240,7 @@ export class Stage {
     // D31 eye adaptation: measures the HDR frame right before tone mapping (enabled per quality in setQuality)
     this.exposure = new ExposurePass(r, { base: CFG.exposure, ...CFG.autoExposure });
     this.exposure.enabled = false;
+    this.exposure.camera = this.camera; // horizon-aware metering (look.js _rowWeights)
     composer.addPass(this.exposure);
 
     this.output = new OutputPass();
@@ -213,6 +259,7 @@ export class Stage {
     this.smaa = new SMAAPass();
     composer.addPass(this.fxaa);
     composer.addPass(this.smaa);
+    installNearFx(this); // contact shadows + TAA at Cao/Tối đa (nearfx.js; ?cs=0 ?taa=0)
   }
 
   // Loads the HDRI (EXR, equirect): background, image-based light, and a sun-clipped copy for the light probe.

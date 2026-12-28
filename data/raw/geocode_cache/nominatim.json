@@ -1559,6 +1559,158 @@
 "body": [],
 "status": 200
 },
+"lang bac ha noi||8": {
+"body": [
+{
+"address": {
+"city": "Hà Nội",
+"country": "Việt Nam",
+"country_code": "vn",
+"suburb": "Phường Ba Đình"
+},
+"addresstype": "historic",
+"boundingbox": [
+"21.0365651",
+"21.0369582",
+"105.8344855",
+"105.8348983"
+],
+"category": "historic",
+"display_name": "Lăng Chủ tịch Hồ Chí Minh, 1, Đường Hùng Vương, Phường Ba Đình, Hà Nội, 11120, Việt Nam",
+"importance": 0.4332019127802897,
+"lat": "21.0367831",
+"lon": "105.8346888",
+"name": "Lăng Chủ tịch Hồ Chí Minh",
+"namedetails": {
+"alt_name": "Lăng Bác",
+"name": "Lăng Chủ tịch Hồ Chí Minh",
+"name:en": "Ho Chi Minh Mausoleum",
+"name:ja": "ホー・チ・ミン廟",
+"name:vi": "Lăng Chủ tịch Hồ Chí Minh",
+"name:zh": "胡志明紀念堂"
+},
+"osm_id": 37625751,
+"osm_type": "way",
+"place_rank": 30,
+"type": "monument"
+}
+],
+"status": 200
+},
+"lang chu tich ho chi minh ha noi||8": {
+"body": [
+{
+"address": {
+"city": "Hà Nội",
+"country": "Việt Nam",
+"country_code": "vn",
+"suburb": "Phường Ba Đình"
+},
+"addresstype": "building",
+"boundingbox": [
+"21.0365651",
+"21.0369582",
+"105.8344855",
+"105.8348983"
+],
+"category": "building",
+"display_name": "Lăng Chủ tịch Hồ Chí Minh, 1, Đường Hùng Vương, Phường Ba Đình, Hà Nội, 11120, Việt Nam",
+"importance": 0.4332019127802897,
+"lat": "21.0367831",
+"lon": "105.8346888",
+"name": "Lăng Chủ tịch Hồ Chí Minh",
+"namedetails": {
+"alt_name": "Lăng Bác",
+"name": "Lăng Chủ tịch Hồ Chí Minh",
+"name:en": "Ho Chi Minh Mausoleum",
+"name:ja": "ホー・チ・ミン廟",
+"name:vi": "Lăng Chủ tịch Hồ Chí Minh",
+"name:zh": "胡志明紀念堂"
+},
+"osm_id": 37625751,
+"osm_type": "way",
+"place_rank": 30,
+"type": "yes"
+}
+],
+"status": 200
+},
+"lăng bác||8": {
+"body": [
+{
+"address": {
+"city": "Hà Nội",
+"country": "Việt Nam",
+"country_code": "vn",
+"suburb": "Phường Ba Đình"
+},
+"addresstype": "tourism",
+"boundingbox": [
+"21.0365651",
+"21.0369582",
+"105.8344855",
+"105.8348983"
+],
+"category": "tourism",
+"display_name": "Lăng Chủ tịch Hồ Chí Minh, 1, Đường Hùng Vương, Phường Ba Đình, Hà Nội, 11120, Việt Nam",
+"importance": 0.4332019127802897,
+"lat": "21.0367831",
+"lon": "105.8346888",
+"name": "Lăng Chủ tịch Hồ Chí Minh",
+"namedetails": {
+"alt_name": "Lăng Bác",
+"name": "Lăng Chủ tịch Hồ Chí Minh",
+"name:en": "Ho Chi Minh Mausoleum",
+"name:ja": "ホー・チ・ミン廟",
+"name:vi": "Lăng Chủ tịch Hồ Chí Minh",
+"name:zh": "胡志明紀念堂"
+},
+"osm_id": 37625751,
+"osm_type": "way",
+"place_rank": 30,
+"type": "attraction"
+}
+],
+"status": 200
+},
+"lăng chủ tịch hồ chí minh||8": {
+"body": [
+{
+"address": {
+"city": "Hà Nội",
+"country": "Việt Nam",
+"country_code": "vn",
+"suburb": "Phường Ba Đình"
+},
+"addresstype": "tourism",
+"boundingbox": [
+"21.0365651",
+"21.0369582",
+"105.8344855",
+"105.8348983"
+],
+"category": "tourism",
+"display_name": "Lăng Chủ tịch Hồ Chí Minh, 1, Đường Hùng Vương, Phường Ba Đình, Hà Nội, 11120, Việt Nam",
+"importance": 0.4332019127802897,
+"lat": "21.0367831",
+"lon": "105.8346888",
+"name": "Lăng Chủ tịch Hồ Chí Minh",
+"namedetails": {
+"alt_name": "Lăng Bác",
+"name": "Lăng Chủ tịch Hồ Chí Minh",
+"name:en": "Ho Chi Minh Mausoleum",
+"name:ja": "ホー・チ・ミン廟",
+"name:vi": "Lăng Chủ tịch Hồ Chí Minh",
+"name:zh": "胡志明紀念堂"
+},
+"osm_id": 37625751,
+"osm_type": "way",
+"place_rank": 30,
+"type": "attraction"
+}
+],
+"status": 200
+},
 "nha tho duc ba sai gon||8": {
 "body": [],
 "status": 200
@@ -2711,6 +2863,93 @@
 "osm_type": "relation",
 "place_rank": 12,
 "type": "administrative"
+}
+],
+"status": 200
+},
+"van meu quoc tu giam||8": {
+"body": [],
+"status": 200
+},
+"van meu quoc tu guam||8": {
+"body": [],
+"status": 200
+},
+"van meu quoc tu||8": {
+"body": [
+{
+"address": {
+"city": "Montfort-sur-Meu",
+"country": "Pháp",
+"country_code": "fr",
+"county": "Ille-et-Vilaine",
+"municipality": "Rennes",
+"region": "Chính quốc Pháp",
+"state": "Brittany"
+},
+"addresstype": "shop",
+"boundingbox": [
+"48.1373252",
+"48.1374252",
+"-1.9408720",
+"-1.9407720"
+],
+"category": "shop",
+"display_name": "Albert Van Piperzeel, 8, Rue de l'Herminette, Le Couvent de Saint-Jacques, Montfort-sur-Meu, Rennes, Ille-et-Vilaine, Brittany, Chính quốc Pháp, 35160, Pháp",
+"importance": 6.221789883263932e-05,
+"lat": "48.1373752",
+"lon": "-1.9408220",
+"name": "Albert Van Piperzeel",
+"namedetails": {
+"name": "Albert Van Piperzeel"
+},
+"osm_id": 5431536206,
+"osm_type": "node",
+"place_rank": 30,
+"type": "confectionery"
+}
+],
+"status": 200
+},
+"van meu quoc||8": {
+"body": [],
+"status": 200
+},
+"van meu quốc tu giao||8": {
+"body": [],
+"status": 200
+},
+"van meu||8": {
+"body": [
+{
+"address": {
+"city": "Đài Bắc",
+"country": "Đài Loan",
+"country_code": "tw",
+"suburb": "Văn Sơn"
+},
+"addresstype": "aerialway",
+"boundingbox": [
+"24.9690886",
+"24.9691886",
+"121.5881212",
+"121.5882212"
+],
+"category": "aerialway",
+"display_name": "Maokong, 35, Lane 38, Zhinan Road Section 3, Zhinan Village, Văn Sơn, Đài Bắc, 二格山次分區, 116, Đài Loan",
+"importance": 0.2328416436185146,
+"lat": "24.9691386",
+"lon": "121.5881712",
+"name": "Maokong",
+"namedetails": {
+"name": "貓空",
+"name:en": "Maokong",
+"name:zh": "貓空"
+},
+"osm_id": 848228278,
+"osm_type": "node",
+"place_rank": 30,
+"type": "station"
 }
 ],
 "status": 200

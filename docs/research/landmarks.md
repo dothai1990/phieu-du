@@ -50,3 +50,42 @@ Tiles101 tải về nhưng chưa dùng. Tháp Rùa dùng thêm texture vẽ th�
 
 ## Cây trên đảo
 Cây dựng bằng cụm khối low-poly (đa/liễu/cây tròn); vị trí `verify`. Cây thật của thành phố do `trees.json` của pipeline thành phố lo.
+
+## Công trình biểu tượng (2026-12-24)
+Nguồn chân nhà: OSM (ODbL) ảnh chụp `base_20261217`. Ảnh tham chiếu Wikimedia Commons (chỉ để dựng, không đưa vào game):
+- Nhà Hát Lớn — "Hanoi Opera House, 24 December 2016.jpg", xiquinhosilva, CC BY 2.0
+- Nhà thờ Lớn — "St. Joseph's Cathedral - 50129345872.jpg", John Ragai, CC BY 2.0
+- Bưu điện Hà Nội — "04482-Hanoi (32954147035).jpg", xiquinhosilva, CC BY 2.0
+- Tràng Tiền Plaza — "Tràng Tiền Plaza - 2022-09-02 01.jpg", The Hanoian, CC BY-SA 4.0
+- UBND TP Hà Nội — "04418-Hanoi (32139738503).jpg", xiquinhosilva, CC BY 2.0
+- Ngân hàng Nhà nước — "State Bank of Vietnam.JPG", Daaé, public domain
+- Bắc Bộ Phủ — "Bắc Bộ phủ - 2022-09-02 01.jpg", The Hanoian, CC BY-SA 4.0
+- Metropole — "Hotel Metropole Hanoi 0419.JPG", Gryffindor, CC BY-SA 3.0
+Số đo dùng (verify nếu không ghi nguồn): Nhà thờ Lớn dài 64,5 m, rộng 20,5 m, tháp 31,5 m; Nhà Hát Lớn thân ~16 m + vòm, tháp sân khấu ~31 m (verify); Bưu điện 4 tầng lá đứng trắng + tháp đồng hồ giữa mái (ảnh); Tràng Tiền Plaza 19 m (OSM height) + vòm góc; Ngân hàng NN 3 tầng (OSM) + tháp tròn góc bậc thang (ảnh); Bắc Bộ Phủ 2 tầng + mái mansard nâu (OSM roof:colour #8C6D63); Metropole 4 tầng trắng cửa chớp đen; Tháp Hòa Phong 3 tầng ~13 m (verify); Tòa án Tối cao 2 tầng cao + mansard (verify); Bưu điện Lê Thạch 3 tầng kem + mansard (ảnh so thật `dth`). Hàm Cá Mập: đã phá dỡ, OSM 2026-12-17 không còn.
+
+## Công trình biểu tượng (2026-12-24)
+Nguồn chân nhà: OSM ảnh chụp `base_20261217` (ODbL). Hàm Cá Mập: OSM 2026-12-17 không còn nhà ở quảng trường Đông Kinh Nghĩa Thục (đã phá). Ảnh tham chiếu (Wikimedia Commons, `data/raw/landmarks/refs/iconic/refs.json`):
+- Nhà Hát Lớn: "Hanoi Opera House, 24 December 2016" — xiquinhosilva, CC BY 2.0.
+- Nhà thờ Lớn: "St. Joseph's Cathedral - 50129345872" — John Ragai, CC BY 2.0.
+- Bưu điện Hà Nội: "04482-Hanoi (32954147035)" — xiquinhosilva, CC BY 2.0.
+- Tràng Tiền Plaza: "Tràng Tiền Plaza - 2022-09-02 01" — The Hanoian, CC BY-SA 4.0.
+- UBND TP: "04418-Hanoi (32139738503)" — xiquinhosilva, CC BY 2.0.
+- Ngân hàng Nhà nước: "State Bank of Vietnam.JPG" — Daaé, public domain.
+- Bắc Bộ Phủ: "Bắc Bộ phủ - 2022-09-02 01" — The Hanoian, CC BY-SA 4.0.
+- Metropole: "Hotel Metropole Hanoi 0419.JPG" — Gryffindor, CC BY-SA 3.0.
+Chỉ dùng để nhìn khối/màu (không đưa ảnh vào game). Số đo `verify`: Nhà thờ 64,5 × 20,5 m, tháp 31,5 m; Nhà Hát Lớn cao ~34 m tới mái sân khấu; hướng mặt chính Nhà Hát (WNW), Tòa án Tối cao (Bắc), Bưu điện Lê Thạch (Bắc); UBND/Tòa án/Hòa Phong/Bà Kiệu dựng theo trí nhớ kiểu dáng (chưa có ảnh). Màu tường lấy `building:colour` OSM khi có (Nhà Hát #FAEBBC, Bắc Bộ Phủ #DFC86D).
+## Vòng sửa 2: ảnh 4 nhà + tầng tự động (2026-12-24)
+Ảnh (Commons, đã xem bằng mắt; chi tiết trong `data/raw/landmarks/refs/iconic/refs.json`):
+- Tháp Hòa Phong: `ThapHoaPhong.jpg` (The Hanoian, CC BY-SA 4.0), `_2.jpg` (Newone, CC BY-SA 4.0). Chân vuông ~4,9×4,4 m, cao ~9–10 m; bệ gạch cũ ~4,3 m (#8A5A48) có cửa vòm xuyên đông–tây ~1,5×3 m, bia chữ 報恩; lan can + trụ góc có thú đá; 2 tầng vữa hồng đất (#C98F72) ~2 m, gờ cong; búp sen.
+- Đền Bà Kiệu: `DenBaKieu.jpg` (Richard Mortel, CC BY 2.0). Nhà cổng 1 tầng ~8×5,5 m, cao ~5 m; trụ/tường vữa xám (#9A9C98), 3 ô sơn đỏ (#9B1B1B) chỉ vàng, song vàng trên cửa giữa; mái ngói cũ rêu (#6B5B3A) thấp, diềm vàng; 2 trụ cổng cao 5–6 m. Hướng mặt: ra hồ (tây) — `verify`.
+- Tòa án Tối cao: chân OSM w1088847126 là NHÀ MỚI. `ToaAnToiCao.jpg` (Newone, CC BY-SA 4.0): đá vôi kem (#E4DCCB), 5 tầng + mansard xanh xám (#4A5568) hai đầu, lầu tròn có hàng cột mở + vòm thấp, cột khổng lồ 2 tầng, lan can mái. Nhà cũ vàng (#D9A42B) phía sau = `ToaThuongTham` (`ToaAnToiCao_2.jpg`, Hoangkid, CC BY-SA 3.0). Ảnh chụp từ phố, nhà cũ phía sau (phía nam) → mặt chính quay bắc (Hai Bà Trưng) — `verify`.
+- Bưu điện Lê Thạch: `BuuDienLeThach.jpg` (bưu ảnh Dieulefils "Hôtel des Postes", PD), `_2.jpg` (Nguyenmy2302, CC BY-SA 4.0). Vữa kem (#E9E1CC), 3 tầng + mansard đá đen (#5C6068) có cửa mái trán; tầng trệt vòm cuốn có đá khoá; chớp xanh sẫm (#2F4A3A); trụ áp, gờ. Cạnh dài hướng 110°/290°; mặt dài nhìn ra phố Lê Thạch: nhà nằm phía NAM bưu điện chính (vĩ độ thấp hơn) và số 2A Đinh Lễ → giữ mặt BẮC — `verify` (agent ảnh đoán nam).
+
+Tầng tự động (procedural.py): họ kiến trúc lấy từ start_date / Wikidata P571 (`wikidata_era.json`: Nhà Hát Lớn 1911, Hỏa Lò 1896, Nhà thờ Lớn 1886, Hilton 1999, Bảo tàng Phụ nữ 1987, Tràng Tiền 1901), thẻ tầng/cao, chức năng. Gợi ý tay `HINTS` (Vietcombank 2001 tháp khung granite kính xanh; BIDV 2010 kính băng; Tung Shing 2000 đá + cửa đôi; Hilton/Hotel de l'Opera tân cổ điển; Nhà hát Hồ Gươm 2017 có vòm; thư viện = Đông Dương…) là từ trí nhớ → `verify`. Màu theo ảnh phố Hà Nội: vàng Đông Dương, kem, be, chớp xanh lá, ngói đỏ, mansard đá đen.
+
+## Vòng 3: 4 mục là điểm OSM (2026-12-25)
+Ảnh (Commons, đã xem bằng mắt, chỉ để nhìn khối/màu; `data/raw/landmarks/refs/iconic/refs.json`):
+- Tượng đài Lý Thái Tổ: `LyThaiToStatue.jpg` "Statue of Ly Thai To near Ho Hoan Kiem in 2014" — Vuong Tri Binh, CC BY-SA 4.0; `_2.jpg` "Tượng Lý Thái Tổ" — William Whyte, CC BY-SA 2.0; `_3.jpg` "Ly Thai To statue" — thalling55, CC BY 2.0. Tượng đồng tay phải giơ, tay trái ôm cuộn chiếu, mũ bình thiên; khối bệ đồng sẫm trên đế bậc; sân lát + lan can đá trắng thấp. OSM: điểm n443033827 (height 10.1), bệ = way w704153598 (5,5 m vuông, height 3,3; thành phố đang vẽ hộp → đưa vào kiểm kê). Tỉ lệ ảnh: tượng ~64 % tổng cao. Hướng quay về hồ (tây) `verify`.
+- Đài tưởng niệm Lê Thái Tổ: KHÔNG tìm thấy ảnh tự do (tìm 7 cụm từ; tự động chỉ ra trang PDF → bỏ). Mô hình theo mô tả: tượng đồng chống kiếm ~3,4 m, bệ đá sáng ~2,9 m, sân cao 0,9 m có bậc — mọi số đo `verify`. OSM: điểm n4742507123 ở vườn bờ tây, có way bậc (steps) quanh điểm; Đình Nam Hương (w701882971) cách 4 m phía tây → sân dời 2 m về đông.
+- Nhà 48 Hàng Ngang: KHÔNG có ảnh tự do (Commons chỉ có ảnh chân dung ông Trịnh Văn Bô). Điểm n445345255 nằm trong lô ống w1510707032 (~42 × 3,3 m, mặt phố Hàng Ngang hướng ĐĐB) → lô vào kiểm kê. Nhà ống 2 tầng, cửa ván, ban công sắt, cửa chớp xanh, mái ngói — `verify`.
+- Chùa Lý Triều Quốc Sư: `ChuaLyTrieu.jpg` "Chùa Lý Triều Quốc Sư" — Nguyễn Thanh Quang, CC BY-SA 3.0; `_2.jpg`, `_3.jpg` "Lý Quốc Sư Pagoda 1/2" — Christophe95, CC BY-SA 4.0. Tam quan vàng sát phố (cửa vòm giữa, tầng trên + biển, mái ngói cong, 2 trụ biểu đầu búp sen), tường vàng mũ ngói; sân hẹp; chính điện vàng, cửa/cột son, mái ngói sẫm cong. Điểm n445345257 không nằm trong way nhà nào (way gần nhất 9 m) → không bỏ nhà; tim phố Lý Quốc Sư cách 11,8 m hướng ĐĐB (OSM highways) → cổng quay ra đó. Kích thước chính điện 9 × 8 m `verify`.

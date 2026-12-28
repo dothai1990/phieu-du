@@ -15,6 +15,8 @@ import styles
 import bh5 as BH5
 import poi_facade as PF
 import massing as M
+import massing2 as M2
+import facadestyle as FS   # [facades] reference styles per building (data/raw/facades/<region>.json)
 
 T_TUBE, T_OLD, T_FR, T_MOD, T_TT = 0, 1, 2, 3, 4
 STYLE_UTIL = 5  # rooftop rooms, plain walls
@@ -338,12 +340,13 @@ def make_lots(buildings, rg):
     ptab = PF.table(POI_REGION)
     for b in buildings:
         b["_poi"] = ptab.get(b["id"])                 # citygen.gen_building (detail kit) reads it per bay
+        FS.honour_levels(b)                           # [shopfront] photo / survey levels replace a guessed height (all styles, whole too)
         rng = random.Random(b["id"] * 7 + 3)
         a_m2 = abs(O.area(b["ring"]))
-        whole = bool(b.get("detail"))
-        typ = T_TUBE if whole else typology(b, a_m2, rg, rng)
+        whole = bool(b.get("detail")) and FS.keep_detail(b)   # [facades] French / modern reference buildings leave the v1 tube bay kit
+        typ = T_TUBE if whole else FS.style_typ(b, typology(b, a_m2, rg, rng))     # [facades] typology rng draws unchanged
         pieces = [(list(b["ring"]), [False] * len(b["ring"]))] if whole else subdivide(b, typ, rng, rg)
-        cmap = hex_col(b["tags"].get("building:colour")) if not whole else None
+        cmap = FS.lot_colour(b) or hex_col(b["tags"].get("building:colour"))   # [facades] [shopfront] whole (v1 kit) lots honour the data colour too: citygen.gen_building reads lot["dcol"]
         for k, (ring, fl) in enumerate(pieces):
             if not whole and typ in (T_TUBE, T_OLD) and len(ring) >= 4:
                 ring = jitter_front(ring, fl, rg, random.Random(b["id"] * 131 + k * 7919 + 99))
@@ -358,8 +361,9 @@ def make_lots(buildings, rg):
             cx, cy, ux, uy, L, W = obb(ring)
             convex = O.is_convex(ring)
             lots.append({"b": b, "ring": ring, "cut": fl, "typ": typ, "area": ar, "whole": whole, "c": (cx, cy), "obb": (cx, cy, ux, uy, L, W),
-                         "seed": math.floor(r.random() * 16384.0) / 256.0, "rng": r, "col": jit(cmap or wch(r, WALL_PAL[typ]), r), "rtype": roof_choice(typ, convex, W, r),
+                         "seed": math.floor(r.random() * 16384.0) / 256.0, "rng": r, "col": jit(cmap or wch(r, WALL_PAL[typ]), r), "dcol": cmap, "rtype": roof_choice(typ, convex, W, r),
                          "convex": convex, "poi": PF.code_at(b["_poi"], ring=ring) if b["_poi"] else 0, **at})
+            FS.finish_lot(lots[-1])          # [facades] lot["fkit"]; arcade lots get a seed with fract(seed*0.731) < 0.4 (no rng)
     return lots
 
 
@@ -429,6 +433,7 @@ def box_out(S, lot, a, t, nrm, L, u0, u1, vb, vt, dep, col, grid):
             continue
         q = P(u, 0); r = P(u, dep)
         S.quad("bfacade", (q[0], q[1], vb), (r[0], r[1], vb), (r[0], r[1], vt), (q[0], q[1], vt), (t[0] * sg, t[1] * sg, 0), [(0, vb), (dep, vb), (dep, vt), (0, vt)], col, ex=ex(K_SIDE))
+    M2.cant_trim(S, lot, a, t, nrm, u0, u1, vb, vt, dep, col)          # round 2: edge beam + slab lines (MASS2=0: nothing)
 
 
 def plan_mod(lot, feat, a, t, nrm, L, mid, d, nseg, grid, rr):
@@ -446,7 +451,7 @@ def plan_mod(lot, feat, a, t, nrm, L, mid, d, nseg, grid, rr):
             nb = grid.at((a[0] + t[0] * L * f + nrm[0] * 0.15, a[1] + t[1] * L * f + nrm[1] * 0.15), lot)
             if nb is not None and nb["H"] >= gh:
                 return None
-        return {"k": "cant", "dep": rr.uniform(0.5, 1.0)}
+        return {"k": "cant", "dep": rr.uniform(*(M2.CANT_DEP if M2.ON else (0.5, 1.0)))}
     if feat == "step":
         k = rr.choice([1, 2]) if fl >= 5 else 1
         return {"k": "step", "sb": rr.uniform(0.8, 1.5), "vs": H - 0.35 - k * fh}
@@ -472,6 +477,7 @@ def lot_walls(S, lot, grid, rg):
     lot["edges"] = []                     # exposed wall pieces for pipeline/neardetail.py
     feat = lot.get("_feat"); rr = random.Random(int(lot["seed"] * 1000) + 4243); lot["_mod"] = None
     cut = lot.get("cut") or [False] * n
+    M2.plan_balconies(lot, BG_SELF)      # round 2: decided before the walls (their _BA.y carries M2.CB_BIT)
     info = []
     for i in range(n):
         a, b = ring[i], ring[(i + 1) % n]
@@ -484,7 +490,7 @@ def lot_walls(S, lot, grid, rg):
         d, q, _ = rg.nearest(mid, 18.0)
         if q is not None and (q[0] - mid[0]) * nrm[0] + (q[1] - mid[1]) * nrm[1] > 0.3 * d and (L > 2.2 or lot["typ"] != T_TUBE):
             kind = K_FRONT
-        info.append({"a": a, "b": b, "L": L, "t": t, "nrm": nrm, "mid": mid, "kind": kind, "d": d, "ex": (lot["seed"], lot["typ"] + 8 * kind, ex_fh(lot), min(L, 63.0))})
+        info.append({"a": a, "b": b, "L": L, "t": t, "nrm": nrm, "mid": mid, "kind": kind, "d": d, "ex": (lot["seed"], FS.shader_typ(lot, kind) + 8 * kind + M2.cb_bit(lot, kind, L), ex_fh(lot), min(L, 63.0))})   # [facades] 6/7 = kits
     bd = random.Random(int(lot["seed"] * 1000) + 31).uniform(0.03, 0.08)
     bevel = [False] * n                  # bevel[j]: outer corner at vertex j (between edge j-1 and j)
     if not lot.get("whole"):
@@ -495,6 +501,7 @@ def lot_walls(S, lot, grid, rg):
             cr = e0["t"][0] * e1["t"][1] - e0["t"][1] * e1["t"][0]
             if 0.5 < cr < 0.99:
                 bevel[j] = True
+    rec = M2.pick_recess(lot, info, grid)  # round 2: shop front set back / arcade / colonnade on one front edge (lot["_rec"], neardetail reads it)
     for i in range(n):
         e = info[i]
         if e is None:
@@ -522,14 +529,20 @@ def lot_walls(S, lot, grid, rg):
                 v0 = nb["H"]
             any_exp = True
             segs.append((f0, f1, v0))
-            if mod and mod["k"] == "step" and v0 < mod["vs"]:
+            vlo = v0
+            if rec and rec["i"] == i and v0 < 0.01:
+                M2.recess_wall(S, BG_SELF, a, t, nrm, ua, ub, L, col, ex, rec)
+                vlo = rec["hr"]
+            if mod and mod["k"] == "step" and vlo < mod["vs"]:
                 sb = mod["sb"]
-                wall_rows(S, pa, pb, v0, mod["vs"], ua, L, col, ex)
+                wall_rows(S, pa, pb, vlo, mod["vs"], ua, L, col, ex)
                 pa2 = (pa[0] - nrm[0] * sb, pa[1] - nrm[1] * sb); pb2 = (pb[0] - nrm[0] * sb, pb[1] - nrm[1] * sb)
                 wall_rows(S, pa2, pb2, mod["vs"], H, ua, L, col, ex)
             else:
-                wall_rows(S, pa, pb, v0, H, ua, L, col, ex)
+                wall_rows(S, pa, pb, vlo, H, ua, L, col, ex)
         lot["edges"].append({"i": i, "a": a, "b": b, "L": L, "t": t, "nrm": nrm, "kind": kind, "segs": segs})
+        if rec and rec["i"] == i and segs:
+            M2.recess_extras(S, lot, lot["edges"][-1], rec, col)
         if mod and segs:
             if mod["k"] == "cant":
                 box_out(S, lot, a, t, nrm, L, 0.0, L, GHT[lot["typ"]], H, mod["dep"], col, grid)
@@ -555,6 +568,9 @@ def lot_walls(S, lot, grid, rg):
     floor_ledges(S, lot, col)
     tower_bands(S, lot, col, [e for e in lot["edges"] if e["segs"]], 0.0, H)
     apartment_balconies(S, lot, col)
+    M2.city_balconies(S, lot, BG_SELF)    # round 2: cast slabs + rail frame on balcony-variant tube lots (lot["_cbal"], neardetail reads it)
+    M2.modern_depth(S, lot, [e for e in lot["edges"] if e["segs"]], 0.0, H)
+    FS.french_trim(S, lot, [e for e in lot["edges"] if e["segs"]], 0.0, H)   # [facades] ground cornice, string courses, pilasters
     return expo
 
 
@@ -1048,6 +1064,7 @@ def crown(S, lot, ring2, H1, Htop, expo):
         wall_rows(S, a, b, H1, Htop, 0.0, L, col, (seed, typ + 8 * K_FRONT, fh, min(L, 63.0)))
     ed = _pseudo_edges(ring2, H1)
     tower_bands(S, lot, col, ed, H1, Htop)
+    M2.modern_depth(S, lot, ed, H1, Htop)
     r0, o0, h0 = lot["ring"], lot["obb"], lot["H"]
     lot["ring"], lot["obb"], lot["H"] = ring2, obb(ring2), Htop
     lot["_sbring"], lot["_sbobb"] = ring2, lot["obb"]
@@ -1058,14 +1075,15 @@ def crown(S, lot, ring2, H1, Htop, expo):
 
 def gen_lot(S, lot, grid, rg):
     lot["_grid"] = grid
-    if lot["typ"] == T_TUBE and not lot.get("whole") and lot["floors"] >= 3 and fvar_of(lot["seed"]) < 0.45:
-        lot["_feat"] = random.Random(int(lot["seed"] * 1000) + 4242).choices(["cant", "step", "encl", None], [30, 18, 34, 18])[0]
+    if lot["typ"] == T_TUBE and not lot.get("whole") and lot["floors"] >= (2 if M2.ON else 3) and fvar_of(lot["seed"]) < 0.45:
+        lot["_feat"] = random.Random(int(lot["seed"] * 1000) + 4242).choices(["cant", "step", "encl", None], M2.FEAT_W if M2.ON else [30, 18, 34, 18])[0]
         if lot["_feat"] == "step" and lot["floors"] < 4:
             lot["_feat"] = "encl"
     sb = tower_setback(lot)
     if sb:                                   # BH5: crown set back; the lower block is lot_walls up to H1, the crown follows
         ring2, H1 = sb
         Htop = lot["H"]; lot["H"] = H1
+        lot["_sbH"] = Htop                       # [glass] modernfacade.roof_screen: podium roof gets no screen
         expo = lot_walls(S, lot, grid, rg)
         rr = random.Random(int(lot["seed"] * 1000) + 5)
         parapet(S, lot, expo, 0.9)
@@ -1087,7 +1105,9 @@ def gen_lot(S, lot, grid, rg):
         lot_roof(S, lot, expo)
         lot["ring"], lot["obb"] = ring0, obb0
     else:
-        lot_roof(S, lot, expo)
+        import frenchdepth as FD                  # [frenchdepth] French lots: real pilasters / cornices / piers + mansard with dormers
+        if not FD.build(S, lot, expo, BG_SELF):   # [frenchdepth] True = roof drawn there (pipeline/frenchdepth.py)
+            lot_roof(S, lot, expo)
     if lot["typ"] == T_FR:
         lot_cornice(S, lot)
 

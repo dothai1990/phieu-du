@@ -28,8 +28,8 @@ _CFG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web", "sr
 
 
 def baked_sun():
-    """(azimuth deg, elevation deg) of the game's default sun, read from web/src/config.js (fallback 250 / 18)."""
-    az, el = 250.0, 18.0
+    """(azimuth deg, elevation deg) of the game's default sun, read from web/src/config.js (fallback 110 / 39.3)."""
+    az, el = 110.0, 39.3
     try:
         t = open(_CFG, encoding="utf8").read()
         m = re.search(r"sunAzimuthDeg:\s*([-0-9.]+)", t); az = float(m.group(1)) if m else az

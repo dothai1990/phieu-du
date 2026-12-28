@@ -19,10 +19,6 @@ WORK = os.path.join(ROOT, "data", "work")
 CELL, TILE, BLOCK = 100, 200, 800
 TILE_FORMAT = "s1-1"             # bump when the file layout/export recipe changes (part of `gen`)
 REGION_ID = "ha-noi"
-REGION = {                       # S1: constants here; P2 moves them to pipeline/regions/<id>.json
-    "id": REGION_ID, "name": "Hà Nội · Hồ Gươm", "style": "hanoi",
-    "spawns": [{"id": "ho-guom", "name": "Hồ Gươm", "x": 0, "y": 28, "z": 330, "yaw": 0}],
-}
 FEATURE_NODES = ("Ground_Base", "Water", "Embankment")     # region-wide meshes -> features/water.glb
 CITY_RE = re.compile(r"^(Bldg|Ground|Detail)_(-?\d+)_(-?\d+)(_NoCol)?$")
 NEAR_RE = re.compile(r"^Near_(-?\d+)_(-?\d+)_NoCol$")
@@ -238,7 +234,7 @@ def write_tile_json(t, gen, osm, cells, rid=REGION_ID):
             st = glb_stats(p)
             files[kind] = file_row(p, "tiles/%s/%s" % (tkey(t), fn), tris=st["tris"], gpu=st["gpu"], nodes=len(st["nodes"]))
             boxes.append(st["aabb"])
-    for kind, fn, key in (("props", "props.json", "props"), ("trees", "trees.json", "trees")):
+    for kind, fn, key in (("props", "props.json", "props"), ("trees", "trees.json", "trees"), ("bikes", "bikes.json", "bikes")):
         p = os.path.join(d, fn)
         if os.path.exists(p):
             files[kind] = file_row(p, "tiles/%s/%s" % (tkey(t), fn), n=len(json.load(open(p, encoding="utf8"))[key]))
@@ -261,8 +257,23 @@ def feature_rows(rid=REGION_ID):
     return out
 
 
-def build_region(rid=REGION_ID, attribution=None):
-    """region.json from the tile.json files on disk (+ feature glbs). Returns the dict; writes it atomically."""
+def region_bbox(rc):
+    """{south, west, north, east} of a region config: union of its bbox areas; areas given as tile lists (shared frame) -> lat/lon of their tile rects."""
+    bbs = [a["bbox"] for a in rc.areas if "bbox" in a]
+    if bbs:
+        return {"south": min(b["south"] for b in bbs), "west": min(b["west"] for b in bbs), "north": max(b["north"] for b in bbs), "east": max(b["east"] for b in bbs)}
+    bb = [rc.tile_bbox(t, 0) for t in rc.area_tiles()]
+    return ({"south": min(b[0] for b in bb), "west": min(b[1] for b in bb), "north": max(b[2] for b in bb), "east": max(b[3] for b in bb)} if bb else
+            {"south": geo.BBOX[0], "west": geo.BBOX[1], "north": geo.BBOX[2], "east": geo.BBOX[3]})
+
+
+def build_region(rid=REGION_ID, attribution=None, rc=None):
+    """region.json from the tile.json files on disk (+ feature glbs). Returns the dict; writes it atomically.
+    name / origin / bbox / style / spawns come from the region config `rc` (pipeline/regions/<rid>.json, loaded when None; ha-noi gives the same bytes as the old constants).
+    attribution None: ha-noi = the manifest.json one (as before), any other region = its config's."""
+    if rc is None:
+        import region as R                            # lazy: region.py imports this module for the grid constants
+        rc = R.load(rid)
     td = os.path.join(region_dir(rid), "tiles")
     rows, cells = [], []
     for d in sorted(os.listdir(td)) if os.path.isdir(td) else []:
@@ -276,17 +287,19 @@ def build_region(rid=REGION_ID, attribution=None):
     rows.sort(key=lambda r: (r["t"][0], r["t"][1]))
     ts = [r["t"] for r in rows]
     feats = feature_rows(rid)
-    if attribution is None:
+    if attribution is None and rid == REGION_ID:
         mp = os.path.join(ASSETS, "manifest.json")
         attribution = json.load(open(mp, encoding="utf8")).get("attribution") if os.path.exists(mp) else None
-    reg = {"version": 2, "id": rid, "name": REGION["name"],
-           "origin": {"lat": geo.ORIGIN_LAT, "lon": geo.ORIGIN_LON}, "projection": "tangent-v1", "axes": "+X east,+Y up,-Z north", "waterY": geo.WATER_Y,
+    if attribution is None:
+        attribution = list(rc.attribution)
+    reg = {"version": 2, "id": rid, "name": rc.name,
+           "origin": {"lat": rc.geo.lat0, "lon": rc.geo.lon0}, "projection": "tangent-v1", "axes": "+X east,+Y up,-Z north", "waterY": geo.WATER_Y,
            "cell": CELL, "tile": TILE, "block": BLOCK,
            "cellRange": ([min(c[0] for c in cells), min(c[1] for c in cells), max(c[0] for c in cells), max(c[1] for c in cells)] if cells else None),
            "tileRange": ([min(t[0] for t in ts), min(t[1] for t in ts), max(t[0] for t in ts), max(t[1] for t in ts)] if ts else None),
-           "bbox": {"south": geo.BBOX[0], "west": geo.BBOX[1], "north": geo.BBOX[2], "east": geo.BBOX[3]},
-           "style": REGION["style"],
-           "tiles": rows, "far": [], "features": feats, "spawns": REGION["spawns"],
+           "bbox": region_bbox(rc),
+           "style": rc.style,
+           "tiles": rows, "far": [], "features": feats, "spawns": rc.spawns,
            "totalBytes": sum(f["bytes"] for r in rows for f in r["files"].values()) + sum(f["bytes"] for f in feats.values()),
            "attribution": attribution or ["© OpenStreetMap contributors (ODbL)"]}
     write_atomic(os.path.join(region_dir(rid), "region.json"), dump_json(reg, indent=1))

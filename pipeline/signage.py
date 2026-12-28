@@ -9,6 +9,8 @@ import contextlib, math, os, random
 from prim import wquad, squad, hquad, strip, shade, col4, cyl, dome
 import propgeo as PG
 import propmodels as PM
+import facadestyle as FS
+import shopgoods as SHOP
 
 OLD = os.environ.get("ND_OLD_PROPS") == "1"     # 1 = old flat sign rims/brackets/pots/hood (A/B compare)
 from groundgen import ROADS
@@ -28,12 +30,13 @@ def mute(c, s=0.5, v=0.9):
     return tuple(max(0, min(255, int((g + (x - g) * s) * v))) for x in c[:3])
 
 
-# D25 round 3: boards must read as separate objects against pale walls: mostly dark, aged tones (dark green-grey, faded navy-grey, rust-brown, dark wood,
-# charcoal, galvanised grey) + a few off-white; still no red/white/blue pairs, no black/yellow, no text.
-BOARD = [mute(c, 0.8, 1.0) for c in ((62, 84, 72), (56, 78, 70), (58, 70, 92), (66, 76, 98), (122, 72, 50), (108, 62, 44), (74, 52, 38), (88, 62, 44),
-                                     (70, 72, 74), (130, 136, 140), (118, 124, 128), (228, 224, 210), (214, 208, 190), (84, 94, 84))]
+# 2026-12-28 lively Old Quarter: boards are the typical painted-sign colours (red, yellow, blue, white, green, orange; duplicates = weight). Still colour blocks
+# only (marks() draws bands / blocks, never lettering - D25). Data colour (sign_colour of the facade file) wins for the main board.
+BOARD = [(200, 38, 40), (200, 38, 40), (200, 38, 40), (176, 30, 48), (240, 200, 40), (240, 200, 40), (44, 96, 176), (44, 96, 176), (30, 72, 142),
+         (236, 234, 226), (236, 234, 226), (34, 128, 78), (232, 112, 32), (46, 46, 50)]
+ACCENT = [(236, 234, 226), (240, 200, 40), (200, 38, 40), (44, 96, 176)]
 RUST = [mute(c, 0.55, 0.95) for c in ((110, 66, 44), (92, 52, 40), (60, 58, 56), (120, 84, 56), (74, 84, 78))]
-CANVAS = [mute(c, 0.4, 0.92) for c in ((176, 168, 148), (130, 146, 150), (150, 136, 120), (120, 130, 112), (186, 180, 168), (104, 112, 124))]
+CANVAS = [mute(c, 0.4, 0.92) for c in ((176, 168, 148), (130, 146, 150), (186, 180, 168))] + [mute(c, 0.8, 0.96) for c in ((44, 96, 176), (200, 60, 50), (232, 190, 50), (60, 130, 90), (232, 120, 40))]   # canvas + coloured tarps
 POT = [mute(c, 0.5, 0.95) for c in ((150, 92, 70), (150, 148, 142), (200, 196, 186), (90, 112, 130), (60, 76, 66), (176, 120, 80))]
 GREEN = [(72, 108, 60), (90, 124, 68), (60, 94, 56), (108, 136, 74), (80, 116, 84), (96, 120, 62), (66, 100, 70)]
 BLOOM = [mute(c, 0.6, 0.95) for c in ((200, 120, 140), (210, 180, 120), (220, 214, 200))]
@@ -81,29 +84,43 @@ def board(N, f, u0, u1, v0, v1, w, th, col, yaw=0.0):
     return wf
 
 
+def contrast(col, rs):
+    """Accent colour that reads on `col`: light on dark boards, red / blue on light ones (colour blocks only)."""
+    lum = 0.30 * col[0] + 0.59 * col[1] + 0.11 * col[2]
+    if lum < 150:
+        return (236, 234, 226) if rs.random() < 0.65 else (240, 200, 40)
+    return (200, 38, 40) if rs.random() < 0.6 else (44, 96, 176)
+
+
 def marks(N, f, wf, u0, u1, v0, v1, col, rs):
-    """Faint abstract marks on a board face: a darker border band + 0-2 soft blotches + sometimes a drip stain. Contrast <= ~14 %, never row-like."""
+    """Abstract colour blocks on a board face (no lettering): an inset frame, or a logo-like square + stripe, or top / bottom stripes, or a two-tone
+    split; sometimes one small extra block. Replaces the soft diamond blotches of the grey slabs (2026-12-28)."""
     e = 0.012
-    if rs.random() < 0.7 and v1 - v0 > 0.3:
-        b = min(0.07, (v1 - v0) * 0.14)
-        k = rs.choice((0.7, 0.78, 0.84, 1.18))
-        N.quad("paint", f.P(u0 + 0.04, wf(u0 + 0.04) + e, v0 + 0.03), f.P(u1 - 0.04, wf(u1 - 0.04) + e, v0 + 0.03),
-               f.P(u1 - 0.04, wf(u1 - 0.04) + e, v0 + 0.03 + b), f.P(u0 + 0.04, wf(u0 + 0.04) + e, v0 + 0.03 + b), f.dir(0, 1), None, col4(shade(col, k)))
-    if rs.random() < 0.6 and v1 - v0 > 0.3:                  # aged top edge: thin darker strip (peeled / sun-faded rim)
-        N.quad("paint", f.P(u0 + 0.02, wf(u0 + 0.02) + e, v1 - 0.045), f.P(u1 - 0.02, wf(u1 - 0.02) + e, v1 - 0.045),
-               f.P(u1 - 0.02, wf(u1 - 0.02) + e, v1 - 0.01), f.P(u0 + 0.02, wf(u0 + 0.02) + e, v1 - 0.01), f.dir(0, 1), None, col4(shade(col, rs.choice((0.68, 1.22)))))
-    for _ in range(rs.choice((0, 1, 1, 2))):
-        wd = rs.uniform(0.18, 0.4) * (u1 - u0) ** 0.7; hh = (v1 - v0) * rs.uniform(0.3, 0.5)
-        cu = rs.uniform(u0 + wd, u1 - wd); cv = rs.uniform(v0 + hh * 0.7, v1 - hh * 0.7)
-        k = rs.choice((0.88, 0.9, 1.1, 1.14))
-        pts = [(cu - wd / 2, cv), (cu, cv + hh / 2), (cu + wd / 2, cv), (cu, cv - hh / 2)]          # soft diamond blotch, 2 triangles
-        P = [f.P(u, wf(u) + e * 1.6, v) for u, v in pts]
-        for a in range(1, 3):
-            N.tri_hint("paint", [P[0], P[a], P[a + 1]], [(0, 0)] * 3, [col4(shade(col, k))] * 3, f.dir(0, 1))
-    if rs.random() < 0.4:                                     # rain drip stain from a corner
-        du = rs.choice((u0 + 0.12, u1 - 0.12)); ln = rs.uniform(0.25, 0.6)
-        N.quad("paint", f.P(du - 0.03, wf(du) + e, v1 - min(ln, v1 - v0)), f.P(du + 0.03, wf(du) + e, v1 - min(ln, v1 - v0)),
-               f.P(du + 0.03, wf(du) + e, v1), f.P(du - 0.03, wf(du) + e, v1), f.dir(0, 1), None, col4(shade(col, 0.78)))
+    h, w = v1 - v0, u1 - u0
+    ac = contrast(col, rs)
+
+    def blk(a0, a1, b0, b1, c):
+        N.quad("paint", f.P(a0, wf(a0) + e, b0), f.P(a1, wf(a1) + e, b0), f.P(a1, wf(a1) + e, b1), f.P(a0, wf(a0) + e, b1), f.dir(0, 1), None, col4(c))
+    if h < 0.28 or w < 0.6:
+        blk(u0 + 0.03, u1 - 0.03, v0 + 0.03, v0 + 0.03 + min(0.07, h * 0.3), ac)
+        return
+    m = min(0.05, h * 0.12); b = min(0.04, h * 0.1)
+    mode = rs.randrange(4)
+    if mode == 0:                                             # inset frame
+        blk(u0 + m, u1 - m, v0 + m, v0 + m + b, ac); blk(u0 + m, u1 - m, v1 - m - b, v1 - m, ac)
+        blk(u0 + m, u0 + m + b, v0 + m + b, v1 - m - b, ac); blk(u1 - m - b, u1 - m, v0 + m + b, v1 - m - b, ac)
+    elif mode == 1:                                           # logo square on the left + a stripe under it
+        sq = min(h * 0.62, w * 0.3)
+        blk(u0 + 0.1, u0 + 0.1 + sq, v0 + (h - sq) / 2, v0 + (h - sq) / 2 + sq, ac)
+        blk(u0 + 0.1 + sq + 0.08, u1 - 0.1, v0 + h * 0.18, v0 + h * 0.18 + b, ac)
+    elif mode == 2:                                           # top + bottom stripes
+        blk(u0 + m, u1 - m, v0 + m, v0 + m + b * 1.4, ac); blk(u0 + m, u1 - m, v1 - m - b * 1.4, v1 - m, ac)
+    else:                                                     # two-tone split
+        c2 = pick(rs, BOARD)
+        blk(u0 + w * 0.62, u1, v0, v1, c2)
+    if rs.random() < 0.35:
+        c3 = pick(rs, ACCENT); a = rs.uniform(u0 + 0.25, u1 - 0.55)
+        blk(a, a + rs.uniform(0.2, 0.4), v0 + h * 0.3, v0 + h * 0.3 + min(0.16, h * 0.35), c3)
 
 
 def rim(N, f, u0, u1, v0, v1, w, th, col, yaw=0.0):
@@ -119,13 +136,18 @@ def brackets(N, f, us, v, w, col):
         strip(N, "iron", f.P(u, 0.0, v), f.P(u, w, v), 0.035, col, (0, 0, 1))
 
 
-def sign_stack(N, f, ua, ub, gh, clamp, rs, col_set):
+def sign_stack(N, f, ua, ub, gh, clamp, rs, col_set, kind="board"):
     """2-5 boards in layers over one shopfront run [ua, ub]: wide fascia, a higher/lower second board overlapping it, an offset board that may overhang
     the neighbour, a small hanging board, sometimes an angled one. Returns the lowest board bottom (m)."""
     Lr = ub - ua
     top_max = gh + 0.95 if clamp is None else clamp
     n = rs.choices([1, 2, 3, 4, 5], [10, 30, 32, 20, 8])[0]
+    if kind == "lightbox":
+        n = rs.choice((1, 1, 2))
+    elif kind == "vertical":
+        n = rs.choice((1, 1, 2))                               # a vertical-sign shop keeps a small fascia
     low = 9.0
+    first = [True]
 
     def put(u0, u1, vc, h, w, th, yaw=0.0, frame=False, mk=True, hang=0.0):
         nonlocal low
@@ -134,7 +156,11 @@ def sign_stack(N, f, ua, ub, gh, clamp, rs, col_set):
             d = v1 - top_max; v0 -= d; v1 -= d
         if v0 < 2.45 or u1 - u0 < 0.5:
             return
-        col = shade(pick(rs, col_set), rs.uniform(0.86, 1.08))
+        col = shade(col_set[0] if first[0] else pick(rs, col_set), rs.uniform(0.9, 1.06))
+        lb = kind == "lightbox" and first[0] and yaw == 0.0
+        first[0] = False
+        if lb:
+            th = max(th, 0.17); frame = False
         if frame:
             rc = pick(rs, RUST)
             if OLD or yaw:
@@ -142,7 +168,12 @@ def sign_stack(N, f, ua, ub, gh, clamp, rs, col_set):
         wf = board(N, f, u0, u1, v0, v1, w, th, col, yaw)
         if frame and not (OLD or yaw):                        # real edge frame standing proud of the face (was a flat quad behind)
             PM.sign_frame(N, f, u0, u1, v0, v1, wf, rc)
-        if mk:
+        if lb:                                                # light box: light face inside a coloured border, then colour blocks on the face
+            m = 0.05
+            N.quad("paint", f.P(u0 + m, wf(u0 + m) + 0.01, v0 + m), f.P(u1 - m, wf(u1 - m) + 0.01, v0 + m), f.P(u1 - m, wf(u1 - m) + 0.01, v1 - m),
+                   f.P(u0 + m, wf(u0 + m) + 0.01, v1 - m), f.dir(0, 1), None, col4((250, 246, 226)))
+            marks(N, f, lambda uu: wf(uu) + 0.01, u0 + m, u1 - m, v0 + m, v1 - m, (250, 246, 226), rs)
+        elif mk:
             marks(N, f, wf, u0, u1, v0, v1, col, rs)
         if w >= 0.3:
             if OLD or yaw:
@@ -179,7 +210,7 @@ def sign_stack(N, f, ua, ub, gh, clamp, rs, col_set):
 
 
 # ------------------------------------------------------------------ vertical blade signs + tarps
-def blade(N, f, u, v1, hb, p0, p1, th, col, rs):
+def blade(N, f, u, v1, hb, p0, p1, th, col, rs, accent=False):
     """Vertical blade sign sticking out of the wall: a tall board in a plane perpendicular to the wall, held by an arm."""
     v0 = max(2.35, v1 - hb)
     if v1 - v0 < 0.6:
@@ -190,7 +221,12 @@ def blade(N, f, u, v1, hb, p0, p1, th, col, rs):
     squad(N, f, "paint", p0, p1, v0, v1, ub, cs, 1.0)
     N.quad("paint", f.P(ua, p1, v0), f.P(ub, p1, v0), f.P(ub, p1, v1), f.P(ua, p1, v1), f.dir(0, 1), None, cs)
     hquad(N, f, "paint", ua, ub, p0, p1, v1, shade(col, 1.12), True)
-    if rs.random() < 0.25:                                      # lighter panel on both faces (layered look, no lettering)
+    if accent:                                                  # vertical Hanoi sign: contrasting blocks on both faces (a tall panel + a lower block), no lettering
+        ac = contrast(col, rs); m = 0.06; hh = v1 - v0
+        for uu, sg in ((ua - 0.008, -1.0), (ub + 0.008, 1.0)):
+            squad(N, f, "paint", p0 + m, p1 - m, v0 + hh * 0.34, v1 - 0.12, uu, ac, sg)
+            squad(N, f, "paint", p0 + m, p1 - m, v0 + 0.1, v0 + hh * 0.24, uu, shade(ac, 0.9) if rs.random() < 0.5 else pick(rs, ACCENT), sg)
+    elif rs.random() < 0.25:                                    # lighter panel on both faces (layered look, no lettering)
         k = rs.choice((0.88, 1.12)); m = 0.07
         for uu, sg in ((ua - 0.008, -1.0), (ub + 0.008, 1.0)):
             squad(N, f, "paint", p0 + m, p1 - m, v0 + 0.15, v1 - 0.15, uu, shade(col, k), sg)
@@ -392,6 +428,12 @@ def class_front(N, f, ua, ub, gh, clamp_top, rp, pc, H):
             blade(N, f, rp.choice((ua + 0.2, ub - 0.2)), vt, vt - gh - 0.2, 0.25, 0.9, 0.09, pick(rp, NEUTRAL), rp)
 
 
+def walk_of(e, rg):
+    """(pavement width in front of edge e [m], street name): nearest named road within 18 m minus its half carriageway; 0 = unknown."""
+    d, q, nm = rg.nearest(((e["a"][0] + e["b"][0]) / 2, (e["a"][1] + e["b"][1]) / 2), 18.0)
+    return (d - HALF[nm] if (q is not None and nm in HALF) else 0.0), nm
+
+
 def edge_life(N, lot, e, f, runs, oq, clamp_top, rg, rs, awn_done):
     with qcolors(N):
         _edge_life(N, lot, e, f, runs, oq, clamp_top, rg, rs, awn_done)
@@ -414,43 +456,66 @@ def _edge_life(N, lot, e, f, runs, oq, clamp_top, rg, rs, awn_done):
         return
     shop = typ in (T_TUBE, T_TT) or (typ == T_OLD and rs.random() < 0.4)
     pc = lot.get("poi", 0)
+    spec = FS.shop_spec(lot, None, oq)                        # [shopfront] resolved shop / awning / signage + data colours (facadestyle.shop_spec)
+    walk, _nm = walk_of(e, rg)
+    top_op = gh - 0.95
+    kind = spec["shop"] if (pc == 0 and typ in (T_TUBE, T_TT)) else None
+    gr = random.Random(int(lot["seed"] * 1000) + 8101 + 17 * e["i"])      # goods / shutter stream (own: the rest of the street life does not move)
     if pc == 6:                                               # civic POI (school / temple / museum): plain front, no boards or tarps
         shop = False
     elif pc and typ in (T_TUBE, T_TT):
         class_front(N, f, ua, ub, gh, clamp_top, random.Random(int(lot["seed"] * 1000) + 6007 + 17 * e["i"]), pc, lot["H"])
         if pc in (1, 4, 5):                                   # glass / office / hotel: tidy front, no stacked boards / tarps / flaps
             shop = False
-    p_sign = {T_TUBE: 0.9, T_TT: 0.45, T_OLD: 0.5}.get(typ, 0.0) * oq
-    col_set = [pick(rs, BOARD) for _ in range(3)]
+    elif kind == "open-goods" and clamp_top is None:
+        SHOP.open_goods(N, f, ua, ub, top_op, gr, spec["goods"], walk, spec["hot"])
+    elif kind == "closed-shutter" and clamp_top is None:
+        SHOP.closed_shutter(N, f, ua, ub, top_op, gr, spec["shutter_colour"])
+    elif kind == "cafe":
+        class_front(N, f, ua, ub, gh, clamp_top, gr, 3, lot["H"])
+    elif kind == "office":
+        class_front(N, f, ua, ub, gh, clamp_top, gr, 4, lot["H"])
+        shop = False
+    elif kind == "none":
+        shop = False
+    sk = spec["signage"]
+    want_sign = sk != "none" and pc not in (1, 4, 5, 6) and (typ in (T_TUBE, T_TT) or (typ == T_OLD and shop))
+    dc = spec["sign_colour"]
+    base = dc if dc else pick(rs, BOARD)
+    col_set = [base, base, pick(rs, BOARD), base]
     low = 9.0
-    if shop and rs.random() < p_sign:
-        low = sign_stack(N, f, ua, ub, gh, clamp_top, rs, col_set)
-        # vertical blade signs: 0-3 along the wall, different heights and depths
-        nb = rs.choices([0, 1, 2, 3], [14, 42, 30, 14])[0] if L >= 2.8 else 0
+    if want_sign:
+        low = sign_stack(N, f, ua, ub, gh, clamp_top, rs, col_set, sk)
+        # vertical blade signs: a Hanoi tube shop's tall board (vertical) or 0-3 small ones along the wall, different heights and depths
+        if sk == "vertical" and L >= 2.8:
+            nb = rs.choice((1, 1, 2))
+        else:
+            nb = rs.choices([0, 1, 2, 3], [30, 40, 22, 8])[0] if L >= 2.8 else 0
         slots = [ua + rs.uniform(0.1, 0.25), ub - rs.uniform(0.1, 0.25), (ua + ub) / 2 + rs.uniform(-0.5, 0.5)]
         rs.shuffle(slots)
         for u in slots[:nb]:
-            top = gh + rs.uniform(-0.55, 1.5)
+            if sk == "vertical":
+                top = min(gh + rs.uniform(1.8, 3.2), lot["H"] - 0.4); hb = rs.uniform(2.0, 3.2); p0 = rs.uniform(0.12, 0.2); p1 = p0 + rs.uniform(0.38, 0.6)
+            else:
+                top = gh + rs.uniform(-0.55, 1.5); hb = rs.uniform(1.0, 2.3); p0 = rs.uniform(0.2, 0.35); p1 = p0 + rs.uniform(0.3, 0.55)
             if clamp_top is not None:
                 top = min(top, clamp_top - 0.1)
-            p0 = rs.uniform(0.2, 0.35); p1 = p0 + rs.uniform(0.3, 0.55)
-            blade(N, f, u, top, rs.uniform(1.0, 2.3), p0, p1 + rs.uniform(0.0, 0.3), rs.uniform(0.05, 0.1), shade(pick(rs, col_set), rs.uniform(0.8, 1.05)), rs)
+            blade(N, f, u, top, hb, p0, p1 + rs.uniform(0.0, 0.3), rs.uniform(0.05, 0.1), shade(pick(rs, col_set), rs.uniform(0.9, 1.05)), rs, accent=(sk == "vertical" or rs.random() < 0.5))
     # tarps at different heights (a lot with a striped awning keeps just that)
-    if shop and not awn_done and rs.random() < 0.5 * min(1.0, oq + 0.2):
+    ac_ok = not ("awning" in spec["explicit"] and spec["awning"] == "none")
+    if shop and ac_ok and not awn_done and rs.random() < 0.5 * min(1.0, oq + 0.2):
         for k in range(rs.choice((1, 1, 2))):
             wd = rs.uniform(1.6, max(1.7, (ub - ua) * 0.8)); u0 = rs.uniform(ua, max(ua, ub - wd))
             vt = gh - rs.uniform(0.35, 1.5) - 0.5 * k
             if clamp_top is not None:
                 vt = min(vt, clamp_top - 0.1)
             if vt > 2.4:
-                tarp(N, f, u0, min(ub, u0 + wd), vt, rs.uniform(0.9, 1.7), rs.uniform(0.3, 0.55), pick(rs, CANVAS), rs, rs.random() < 0.5)
+                tarp(N, f, u0, min(ub, u0 + wd), vt, min(rs.uniform(0.9, 1.7), max(0.5, walk - 0.3) if walk > 0 else 1.2), rs.uniform(0.3, 0.55), spec["awning_colour"] or pick(rs, CANVAS), rs, rs.random() < 0.5)
     if shop and low < 9.0 and rs.random() < 0.3:                   # cloth flap / banner hanging from the lowest board
         wf = rs.uniform(0.7, 1.6); u0 = rs.uniform(ua + 0.2, max(ua + 0.21, ub - wf - 0.2))
         if low - 1.0 > 1.9:
             flap(N, f, u0, u0 + wf, low, rs.uniform(0.5, 1.0), pick(rs, CANVAS), rs)
     # greenery on the pavement in front (needs a real pavement width)
-    d, q, nm = rg.nearest(((e["a"][0] + e["b"][0]) / 2, (e["a"][1] + e["b"][1]) / 2), 18.0)
-    walk = d - HALF[nm] if (q is not None and nm in HALF) else 0.0     # no road within 18 m / unnamed road: no pavement plants
     if walk >= 1.15 and typ != T_FR:
         if rs.random() < 0.3 * oq + 0.06:
             pavement_plants(N, f, ua, ub, min(1.0, walk - 0.6), rs)

@@ -11,7 +11,8 @@ Why it can be built tile by tile (docs/D18_PLAN.md 2.5): no shared random stream
 Species / height / yaw draws are seeded by the trunk position."""
 import hashlib, math, random
 import osmdata as O
-from groundgen import ROADS, on_water
+import roadmask as RM
+from groundgen import ROADS, on_water, KERB_W
 import styles
 
 TREE_PAD = 48.0        # m beyond the tile rect where candidates are still generated (needs OSM context >= TREE_PAD + 6 m: tilebuild.CTX = 64)
@@ -101,7 +102,10 @@ def _nearest_on_ring(p, ring):
 # D31 street rows (placement only): class -> ((step min, max) m, share kept, min trunk-to-facade m)
 ROW_CLASS = {"primary": ((8.0, 12.0), 0.85, 2.0), "primary_link": ((9.0, 13.0), 0.6, 2.0), "secondary": ((8.0, 12.0), 0.85, 2.0),
              "tertiary": ((9.0, 14.0), 0.65, 2.2), "unclassified": ((12.0, 18.0), 0.35, 2.8), "residential": ((12.0, 18.0), 0.3, 2.8)}
-ROW_OFFSET = 0.6             # trunk behind the road edge: kerb 0.18 + a tree pit right behind it (as in Hà Nội)
+ROW_OFFSET = KERB_W + 0.7    # 1228: trunk >= 0.6 m behind the kerb outer edge (kerb 0.18 + pit), i.e. on the pavement apron, never at the kerb line
+LEAN_OK = 0.2                # 1228: m of bark below RM.CAP (4.5 m) that may reach over the asphalt
+LEAN_YAWS = tuple(sorted(range(1, 16), key=lambda n: (min(n, 16 - n), n)))     # yaw steps of pi/8 tried around the drawn yaw, nearest first
+LEAN_FALLBACK = ("sau", "banglang", "lieu")    # low-reaching species tried when no yaw / variant of the drawn species clears the road
 ROW_SPACING = 7.0
 
 
@@ -122,6 +126,7 @@ def place_trees(lake, roads, buildings, green, bounds, occupied=(), pad=0.0):
         sx, sz = round(x, 2), round(-y, 2)
         return xmin <= sx < xmax and -ymax <= sz < -ymin
 
+    rm = RM.RoadMask(roads)       # 1228: carriageway bands for the lean test
     rg = O.SegGrid(25.0)          # road half-widths
     ng = O.SegGrid(40.0)          # named streets
     for r in roads:
@@ -147,16 +152,59 @@ def place_trees(lake, roads, buildings, green, bounds, occupied=(), pad=0.0):
                         seen.append(ring)
         return seen
 
-    def blocked(x, y, pad_=1.2):
+    def blocked(x, y, pad_=1.2, roads_=True):
         if on_water((x, y), lake):
             return True
-        d, q, hw = rg.nearest((x, y), 14.0)
-        if q is not None and d < hw + pad_:
+        if roads_ and any(d < hw + pad_ for d, hw in rg.within((x, y), 16.0 + pad_)):      # 1228: ANY road (nearest() hid a wide road behind a closer footway)
             return True
         for ring in near_rings(x, y):
             if O.pip((x, y), ring) or O.ring_dist((x, y), ring) < 1.5:
                 return True
         return False
+
+    def off_road(x, y):
+        """Nearest pavement spot (<= 5 m away, kerb + 0.8 m) of a point on the carriageway, or None (also when it lands in another road / a building)."""
+        best = None
+        for dd, (hw_, rid, sa, sb, _u) in rm.cg.within((x, y), rm.maxhw + 6.0):
+            if dd < hw_ and (best is None or dd - hw_ < best[0]):
+                best = (dd - hw_, hw_, O.seg_dist((x, y), sa, sb)[1])
+        if best is None:
+            return None
+        hw, qq = best[1], best[2]
+        ux, uy = x - qq[0], y - qq[1]
+        n = math.hypot(ux, uy)
+        if n < 1e-6:
+            return None
+        for extra in (0.8, 1.4, 2.0, 2.6):                  # first pavement spot outside the kerb that is free of water / buildings / carriageway (a footway there is fine)
+            k = (hw + KERB_W + extra) / n
+            nx, ny = qq[0] + ux * k, qq[1] + uy * k
+            if math.hypot(nx - x, ny - y) > 5.0:
+                return None
+            if not blocked(nx, ny, 0.3, roads_=False) and rm.edge(nx, ny)[0] >= 0.6:
+                return round(nx, 2), round(ny, 2)
+        return None
+
+    def lean_depth(x, y, sp, v, h, yaw):
+        """m of the bark below 4.5 m (trunk + low limbs) over the asphalt for a tree of species sp, variant v, height h, yaw."""
+        return max((-rm.edge(x + dx, y - dz)[0] for dx, dz in RM.lean_points(sp, v, h, yaw)), default=0.0)
+
+    def fit_lean(x, y, sp, v, h, yaw):
+        """1228: keep trunk + low limbs off the carriageway: first other yaws (nearest to the drawn one), then the other variants, then the low-reaching species. -> (sp, v, h, yaw) or None."""
+        if lean_depth(x, y, sp, v, h, yaw) <= LEAN_OK:
+            return sp, v, h, yaw
+        tries = [(sp, vv) for vv in [v] + [i for i in range(NVAR[sp]) if i != v]] + [(s2, vv) for s2 in LEAN_FALLBACK if s2 != sp and s2 in HRANGE for vv in range(NVAR[s2])]
+        best = None
+        for s2, vv in tries:
+            lo, hi = HRANGE[s2]
+            h2 = min(max(h, lo), hi) if s2 != sp else h
+            for n in (0,) + LEAN_YAWS:
+                y2 = (yaw + n * math.pi / 8) % (2 * math.pi)
+                d = lean_depth(x, y, s2, vv, h2, y2)
+                if d <= LEAN_OK:
+                    return s2, vv, h2, y2
+                if best is None or d < best[0]:
+                    best = (d, s2, vv, h2, y2)
+        return None
 
     def building_dist(x, y):
         best = 99.0
@@ -219,6 +267,13 @@ def place_trees(lake, roads, buildings, green, bounds, occupied=(), pad=0.0):
     # 1) OSM tree nodes
     for x, y, t in O.load_trees():
         if inwin(x, y) and not on_water((x, y), lake):
+            if rm.on_road(x, y):                                   # 1228: an OSM tree mapped on the asphalt (GPS error) steps to the pavement; a median stays (no band there)
+                q = off_road(x, y)
+                if q is None:
+                    continue
+                x, y = q
+                if inwin(x, y) and on_water((x, y), lake):
+                    continue
             cand(x, y, "osm")
     # 2) lakeshore row a few metres inland of the embankment: every ring segment walks on its own seed (no carry between segments)
     n = len(outer)
@@ -380,6 +435,10 @@ def place_trees(lake, roads, buildings, green, bounds, occupied=(), pad=0.0):
             v = 2; h = rs.uniform(17.0, 20.5)           # old giant si / da on the promenade
         if yaw is None:
             yaw = rs.uniform(0, 2 * math.pi)
+        fit = fit_lean(x, y, sp, v, h, yaw)
+        if fit is None:
+            continue                                            # no direction keeps the low bark off the asphalt: no tree here
+        sp, v, h, yaw = fit
         rad = CROWN_R[sp] * h / (sum(HRANGE[sp]) / 2)
         out.append({"x": round(x, 2), "y": 0.0, "z": round(-y, 2), "h": round(h, 1), "r": round(rad, 1), "s": sp, "v": v, "yaw": round(yaw, 3), "src": src, "rule": rule})
     out.sort(key=lambda t: (t["x"], t["z"]))

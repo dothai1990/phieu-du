@@ -12,6 +12,7 @@ FILES = [("city", "city.glb", "nền, đường, vỉa hè, nước hồ (Water)
          ("pigeon", "pigeon.glb", "bồ câu"), ("colliders", "colliders.glb", "va chạm (tùy chọn)"),
          ("nearDetail", "near_detail.glb", "chi tiết 3D gần camera: Near_<ix>_<iz>_NoCol (ban công, chuồng cọp, mái che, tầng lấn, tầng tum)"),
          ("props", "props.glb", "đồ trên mái: node Prop_<loại> (tank, solar, antenna, dish, tarp, plant, laundry, ac, box; tank2/tarp2 = biến thể màu)"),
+         ("bikes", "bikes.glb", "xe máy đỗ (D28): node Bike_<kiểu>_v<k> + các mảnh; vị trí trong tiles/<t>/bikes.json"),
          ("roofProps", "roofprops.json", "vị trí đồ trên mái: {props:[{t,x,y,z,ry,s}]} tọa độ cảnh")]
 ATLAS = [("albedo", "albedo.jpg"), ("albedo2k", "albedo_2k.jpg"), ("albedoDelit", "albedo_delit.jpg"), ("albedoDelit2k", "albedo_delit_2k.jpg"), ("normal", "normal.jpg"), ("meta", "meta.json")]   # web/assets/facade_atlas/ (real door/window photos)
 ATTR = ["© OpenStreetMap contributors (ODbL)", "Textures: ambientCG (CC0)", "Esri World Imagery (không dùng trong v1)" if False else None]
@@ -48,12 +49,12 @@ def v2(m, files, cl):
     for rid in sorted(os.listdir(rdir)) if os.path.isdir(rdir) else []:
         if not os.path.isdir(os.path.join(rdir, rid, "tiles")):
             continue
-        reg = TL.build_region(rid, attribution=m["attribution"])
+        reg = TL.build_region(rid, attribution=m["attribution"] if rid == TL.REGION_ID else None)     # other regions: their config's attribution (same bytes as the stage build)
         rp = os.path.join(rdir, rid, "region.json")
         regions.append({"id": rid, "name": reg["name"], "file": "regions/%s/region.json" % rid, "bytes": os.path.getsize(rp),
                         "thumb": ("regions/%s/thumb.jpg" % rid) if os.path.exists(os.path.join(rdir, rid, "thumb.jpg")) else None,
                         "tiles": len(reg["tiles"]), "regionBytes": reg["totalBytes"]})
-    shared = {k: files.get(k) for k in ("treeModels", "props", "facadeAtlas")}
+    shared = {k: files.get(k) for k in ("treeModels", "props", "bikes", "facadeAtlas")}
     mp = os.path.join(ASSETS, "materials.glb")
     if os.path.exists(mp):
         st = TL.glb_stats(mp)
@@ -103,7 +104,7 @@ def main():
          "bbox": {"south": geo.BBOX[0], "west": geo.BBOX[1], "north": geo.BBOX[2], "east": geo.BBOX[3]},
          "cell": {"size": 100, "name": "Bldg_<ix>_<iz>, ix=floor(x/100), iz=floor(z/100) in scene metres"},
          "files": files, "totalBytes": total,
-         "attribution": ["© OpenStreetMap contributors (ODbL)", "Textures + vỏ cây: ambientCG.com (CC0)", "Ảnh tham chiếu cây: Wikimedia Commons (xem data/raw/trees/refs/refs.json)", "Chữ trên biển hiệu: font Inter (SIL OFL 1.1), đã vẽ sẵn vào texture"]}
+         "attribution": ["© OpenStreetMap contributors (ODbL)", "Textures, vỏ cây, ảnh lá: ambientCG.com (CC0)", "Ảnh tham chiếu cây: Wikimedia Commons (xem data/raw/trees/refs/refs.json)", "Chữ trên biển hiệu: font Inter (SIL OFL 1.1), đã vẽ sẵn vào texture"]}
     mp = os.path.join(fa, "meta.json")
     if atlas_files and os.path.exists(mp):       # credit line must say "cửa"/"facade": the web hides its own duplicate credit when it sees that
         meta = json.load(open(mp, encoding="utf8"))

@@ -73,6 +73,8 @@ class RegionConfig:
         self.tiles_dir = osm.get("tilesDir", "tiles")
         self.detail_zones = d.get("detailZones", [])
         self.landmarks = d.get("landmarks", {})
+        _need(isinstance(self.landmarks, dict), path + ": landmarks must be an object")
+        _need(isinstance(self.landmarks.get("inventory", ""), str), path + ": landmarks.inventory must be a path string (data/raw/landmarks/<id>/inventory.json)")
         self.spawns = d["spawns"]
         for sp in self.spawns:
             _need(all(k in sp for k in ("id", "name", "x", "z")), path + ": spawn needs id/name/x/z")

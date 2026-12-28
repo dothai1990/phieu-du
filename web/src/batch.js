@@ -88,6 +88,11 @@ export class TileBatcher {
       if (!o.isMesh || !o.geometry?.attributes?.position) return;
       const m = /^(Bldg|Ground)_(-?\d+)_(-?\d+)/.exec(o.name);
       if (!m || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || o.userData.renderOnly) { singles.push(o); return; }
+      if (m[1] === 'Ground' && !o.userData.collisionOnly) { // ground group materials are wrapped by the baked _ao/_gi light (materials.js shared): every mesh needs both
+        const ga = o.geometry.attributes, n = ga.position.count;
+        if (!ga._ao) o.geometry.setAttribute('_ao', new THREE.BufferAttribute(new Float32Array(n).fill(1), 1));
+        if (!ga._gi) o.geometry.setAttribute('_gi', new THREE.BufferAttribute(new Float32Array(n), 1));
+      }
       const k = `${m[1]}|${o.material.uuid}|${layoutOf(o.geometry)}${o.geometry.index ? 'i' : 'n'}`;
       let g = groups.get(k);
       if (!g) groups.set(k, g = { cls: m[1], material: o.material, meshes: [] });
@@ -98,6 +103,11 @@ export class TileBatcher {
     for (const g of groups.values()) {
       const first = g.meshes[0];
       const mat = getMat(g.material, g.cls === 'Ground', { geometry: first.geometry, castShadow: g.cls === 'Bldg' });
+      if (mat.userData.aoWrapped && g.cls !== 'Ground') for (const o of g.meshes) { // wrapped material: every mesh needs _ao / _gi (a missing one reads 0 = fully occluded)
+        const ga = o.geometry.attributes, n = ga.position.count;
+        if (!ga._ao) o.geometry.setAttribute('_ao', new THREE.BufferAttribute(new Float32Array(n).fill(1), 1));
+        if (!ga._gi) o.geometry.setAttribute('_gi', new THREE.BufferAttribute(new Float32Array(n), 1));
+      }
       let vn = 0, inn = 0;
       for (const o of g.meshes) { const c = o.geometry.attributes.position.count; vn += c; inn += o.geometry.index ? o.geometry.index.count : c; }
       const r = yield* this._reserve(tl, mat, first.geometry, vn, inn, g.cls, g.material.name || 'm');

@@ -10,7 +10,7 @@ const qnum = (k, d) => (Q.has(k) && !Number.isNaN(parseFloat(Q.get(k))) ? parseF
 
 // The sun the pipeline baked for (web/src/config.js defaults when the tiles were built). If CFG's sun moves away from it, the bounce fades out
 // (its direction would be wrong) instead of lighting the wrong walls. Rebuild the tiles after changing the sun in config.js.
-export const GI_BAKED_SUN = { az: 250, el: 18 };
+export const GI_BAKED_SUN = { az: 110, el: 39.3 }; // = config.js default sun (morning, 2026-12-24)
 const dirOf = (az, el) => {
   const a = THREE.MathUtils.degToRad(az), e = THREE.MathUtils.degToRad(el);
   return new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e));
@@ -25,7 +25,7 @@ export const giU = {
   // rgb = sun colour * intensity * gain * tint (linear), a = unused
   uGIc: { value: new THREE.Vector4() },
   // x = gain, y = contact strength, z = contact height (m above kerb level), w = kerb level (m)
-  uGI: { value: new THREE.Vector4(GI_ON ? qnum('gik', 1.6) * valid : 0, GI_ON ? qnum('gic', 0.35) : 0, 0.7, 0.13) },
+  uGI: { value: new THREE.Vector4(GI_ON ? qnum('gik', 1.0) * valid : 0, GI_ON ? qnum('gic', 0.35) : 0, 0.7, 0.13) },
 };
 export function updateGIColor() {
   const c = new THREE.Color(CFG.sunColor).multiply(TINT).multiplyScalar(CFG.sunIntensity * giU.uGI.value.x);

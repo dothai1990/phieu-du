@@ -117,6 +117,9 @@ class Progress:
         self.started, self.t0 = now_iso(), time.time()
         self.sub = 0.0                        # 0..1 inside the current step
         self.tail = collections.deque(maxlen=5)
+        self.tiles = {}                       # tile key "x_y" -> wait|download|build|check|done|fail|shared (UI tile map)
+        self.waiting = False                  # True while another run holds the Blender lock
+        self.summary = None                   # set by the summary step: {sec, mb, tiles, credits, missing_vi}
         self._lock = threading.Lock()
         self._stop = threading.Event()
         self._hb = None
@@ -169,6 +172,13 @@ class Progress:
                 self.eta = eta
         self.write()
 
+    def set_tiles(self, keys, state, write=True):
+        with self._lock:
+            for k in keys:
+                self.tiles[k] = state
+        if write:
+            self.write()
+
     def pct(self):
         tot = sum(self.weights.get(s["id"], 1) for s in self.steps) or 1
         done = sum(self.weights.get(s["id"], 1) for s in self.steps if s["state"] in ("done", "skipped"))
@@ -179,7 +189,8 @@ class Progress:
         idx = next((i for i, s in enumerate(self.steps) if s["id"] == self.step), 0)
         return {"state": self.state, "step": self.step, "stepIndex": idx, "steps": self.steps, "pct": self.pct(),
                 "msg_vi": self.msg_vi, "etaS": None if self.eta is None else int(self.eta), "startedAt": self.started,
-                "regionId": self.rid, "error_vi": self.error_vi, "logTail": list(self.tail)}
+                "regionId": self.rid, "error_vi": self.error_vi, "logTail": list(self.tail),
+                "waiting": self.waiting, "tiles": [{"k": k, "s": v} for k, v in self.tiles.items()], "summary": self.summary}
 
     def write(self):
         if not self.path:
@@ -275,10 +286,14 @@ class BlenderLock:
                 with open(os.path.join(BLENDER_LOCK, "owner.txt"), "w", encoding="utf-8") as f:
                     f.write("makeregion pid %d %s\n" % (os.getpid(), now_iso()))
                 self.held = True
+                if not first:
+                    self.prog.waiting = False
+                    self.prog.set(msg_vi="")
                 return self
             except FileExistsError:
                 if first:
                     self.prog.log("blender lock busy (%s); waiting" % BLENDER_LOCK)
+                    self.prog.waiting = True
                     self.prog.set(msg_vi="Đang chờ máy rảnh")
                     first = False
                 if time.time() - t0 > self.wait_min * 60:

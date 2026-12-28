@@ -44,3 +44,49 @@
 .wsteps li.s-error { opacity: 1; color: #ffb4a8; }
 @keyframes wpulse { 50% { transform: scale(1.5); opacity: .5; } }
 @media (max-width: 480px) { #where h1 { font-size: 36px; } .wcards { grid-template-columns: 1fr 1fr; } .wthumb { height: 80px; } }
+
+/* Builder views (builder.js): progress, tile map, details, summary, "Các vùng đã dựng" (2026-12-24) */
+.wpane.wwide { width: min(760px, 100%); }
+.bstatus { font-size: 18px; }
+.wbar.bwait i { opacity: .45; }
+.bbody { width: 100%; display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 24px; }
+.wsteps li { display: flex; justify-content: space-between; gap: 12px; }
+.wsteps li.s-skipped { opacity: .8; }
+.wsteps li.s-skipped::before { background: currentColor; }
+.wsteps li.s-wait { color: var(--fg); }
+.wsteps li.s-wait::before { background: none; animation: none; }
+.bsec { font-size: 13px; opacity: .7; font-weight: 400; white-space: nowrap; }
+.btiles { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.bgrid { display: grid; gap: 2px; padding: 6px; background: rgba(255,255,255,.05); border-radius: 8px; }
+.bgrid i, .blegend i { display: block; border-radius: 3px; background: #59616b; }
+.blegend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 12px; max-width: 280px; font-size: 13px; opacity: .85; }
+.blegend span { display: inline-flex; align-items: center; gap: 5px; }
+.blegend i { width: 10px; height: 10px; }
+i.t-wait { background: #59616b; }
+i.t-download { background: #5b9bd5; }
+i.t-build { background: var(--accent); animation: wpulse2 1.2s ease-in-out infinite; }
+i.t-check { background: #a98bd8; }
+i.t-done { background: #6fbf73; }
+i.t-fail { background: #e0675a; }
+i.t-shared { background: repeating-linear-gradient(45deg, #3d6b6e 0 3px, #2a4a4c 3px 6px); }
+@keyframes wpulse2 { 50% { opacity: .45; } }
+.blog { width: 100%; font-size: 13px; }
+.blog summary { cursor: pointer; opacity: .75; text-align: center; }
+.blog pre { margin: 6px 0 0; max-height: 220px; overflow: auto; padding: 8px 10px; background: rgba(0,0,0,.35); border-radius: 8px;
+  white-space: pre-wrap; word-break: break-word; font-size: 12px; user-select: text; }
+.bsum { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; min-width: 260px; max-width: 420px; }
+.bsum dt { opacity: .7; }
+.bsum dd { margin: 0; display: flex; flex-direction: column; gap: 2px; }
+#where button.primary.small { padding: 5px 16px; font-size: 15px; }
+.bask { font-size: 15px; }
+.bjob { width: 100%; background: rgba(255,255,255,.07); border-radius: 12px; padding: 10px 14px; display: flex; flex-direction: column; gap: 6px; }
+.bjob .wline { text-align: left; }
+.bjobhead { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.bregions { width: 100%; display: flex; flex-direction: column; gap: 8px; }
+.bregion { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; background: rgba(255,255,255,.07);
+  border-radius: 12px; padding: 10px 14px; }
+.binfo { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.binfo .wname, .binfo .wsub { padding: 0; }
+.binfo .wtag { align-self: flex-start; margin-top: 2px; padding: 1px 8px; border-radius: 10px; background: rgba(255,255,255,.1); opacity: 1; font-size: 12px; }
+.bacts { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+#where button:disabled { opacity: .4; cursor: default; }

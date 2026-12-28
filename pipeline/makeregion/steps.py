@@ -81,6 +81,22 @@ def tile_state(rc):
     return fresh, old, miss
 
 
+def shared_keys(rc):
+    out = []
+    for ks in (rc.raw.get("sharedTiles") or {}).values():
+        out += [k if isinstance(k, str) else "%d_%d" % tuple(k) for k in ks]
+    return out
+
+
+def init_tiles(ctx):
+    """Tile map for the UI: built + fresh = done, to build = wait, owned by another region of the frame = shared."""
+    rc, P = ctx.rc, ctx.prog
+    fresh, old, miss = tile_state(rc)
+    P.set_tiles(shared_keys(rc), "shared", write=False)
+    P.set_tiles([rc.tkey(t) for t in fresh], "done", write=False)
+    P.set_tiles([rc.tkey(t) for t in old + miss], "wait")
+
+
 def stage_rj(ctx):
     return os.path.join(ctx.stage, "regions", ctx.rid, "region.json")
 
@@ -249,6 +265,7 @@ def run_osm(ctx):
     lay = [f for f in osm_files(rc)[:len(R.LAYERS)] if not os.path.isfile(f)] if rc.snapshots else []
     total = max(1, len(lay) + len(miss))
     n = [0]
+    ctx.prog.set_tiles([rc.tkey(t) for t in (rc.area_tiles() if lay else miss)], "download")
 
     def on_line(s):
         if s.startswith("ok "):
@@ -259,7 +276,9 @@ def run_osm(ctx):
     if rc.missing_tiles():
         _run(ctx, "osm", [PY, "pipeline/fetch_osm.py", "--region", rc.id, "--tiles", "missing"], "Không tải được bản đồ, kiểm tra mạng rồi chạy lại.", on_line)
     if rc.missing_tiles():
+        ctx.prog.set_tiles([rc.tkey(t) for t in rc.missing_tiles()], "fail")
         raise StepError("tiles still missing after fetch: %s" % rc.missing_tiles(), "Bản đồ tải chưa đủ, chạy lại.")
+    init_tiles(ctx)
     return {"fetched": n[0]}
 
 
@@ -276,12 +295,14 @@ def run_heights(ctx):
 def run_poi(ctx):
     for k in range(3):                  # Overpass mirrors are often all busy for a minute or two (502 / empty body)
         try:
-            _run(ctx, "poi", [PY, "-m", "pipeline.makeregion.hooks", "poi", ctx.rid], "Không lấy được cửa hàng, kiểm tra mạng rồi chạy lại.")
+            _run(ctx, "poi", [PY, "pipeline/poi_facade.py", "--region", ctx.rid, "--fetch"],
+                 "Máy chủ bản đồ đang bận, chờ vài phút rồi bấm Thử lại.")
             break
         except StepError:
             if k == 2:
                 raise
             ctx.prog.log("poi failed; retry in %d s" % (90 * (k + 1)))
+            ctx.prog.set(msg_vi="Máy chủ bản đồ đang bận, đang thử lại")
             for _ in range(90 * (k + 1)):
                 ctx.prog.check_cancel()
                 time.sleep(1.0)
@@ -302,13 +323,20 @@ def run_build(ctx):
     total = len(todo)
     if not total:
         return {}
-    if H.prepare_water(rc, ctx.stage):
-        ctx.notes.append("no lake in the OSM data: no water feature (placeholder skipped by fixup)")
+    if not H.has_lake(rc):
+        ctx.notes.append("no lake in the OSM data: no water feature")
     done, t0, secs = [0], time.time(), []
+    keys = [rc.tkey(t) for t in todo]
+    left = list(keys)
 
     def on_line(s):
         m = re.search(r"tile (-?\d+_-?\d+) DONE in (\d+)s", s)
         if m:
+            if m.group(1) in left:
+                left.remove(m.group(1))
+            ctx.prog.set_tiles([m.group(1)], "done", write=False)
+            if left:
+                ctx.prog.set_tiles(left[:1], "build", write=False)
             done[0] += 1
             secs.append(float(m.group(2)))
             avg = sum(secs) / len(secs)
@@ -318,12 +346,17 @@ def run_build(ctx):
             "--region", rc.id, "--tiles", "missing", "--stage", ctx.stage]
     ctx.prog.set(msg_vi="Dựng ô 1/%d" % total)
     with BlenderLock(ctx.prog, ctx.opts.get("lock_wait", 180)):
+        ctx.prog.set_tiles(left[:1], "build", write=False)
         ctx.prog.set(msg_vi="Dựng ô 1/%d" % total)
-        _run(ctx, "build", args, "Dựng vùng bị lỗi, chạy lại để dựng tiếp.", on_line, env={"PYTHONHASHSEED": "0"})
+        try:
+            _run(ctx, "build", args, "Dựng vùng bị lỗi, chạy lại để dựng tiếp.", on_line, env={"PYTHONHASHSEED": "0"})
+        except StepError:
+            ctx.prog.set_tiles(left, "fail")
+            raise
     fresh, old, miss = tile_state(rc)
     if old or miss:
+        ctx.prog.set_tiles([rc.tkey(t) for t in old + miss], "fail")
         raise StepError("tiles not built: %s" % [rc.tkey(t) for t in old + miss], "Còn ô chưa dựng xong, chạy lại để dựng tiếp.")
-    _run(ctx, "build", [PY, "-m", "pipeline.makeregion.hooks", "fixup", rc.id, ctx.stage], "Dựng vùng bị lỗi, chạy lại để dựng tiếp.")
     return {"tiles": total, "secPerTile": round(sum(secs) / len(secs), 1) if secs else round((time.time() - t0) / total, 1)}
 
 
@@ -332,15 +365,19 @@ def run_checks(ctx):
     rj = stage_rj(ctx)
     if not os.path.isfile(rj):
         raise StepError("nothing staged", "Chưa dựng xong vùng, chạy lại để dựng tiếp.")
-    _run(ctx, "checks", [PY, "-m", "pipeline.makeregion.hooks", "fixup", rid, ctx.stage], vi)
     cmds = [("check_tiles", [PY, "pipeline/check_tiles.py", "--stage", ctx.stage, "--region", rid]),
-            ("seam_check", [PY, "-m", "pipeline.makeregion.hooks", "seam", rid, "--tiles", "all-built"]),
+            ("seam_check", [PY, "pipeline/seam_check.py", "--region", rid, "--tiles", "all-built"]),
             ("check_trees", [PY, "pipeline/check_trees.py", "--tiles", "all-built", "--region", rid]),
-            ("region", [PY, "pipeline/check_region.py"] if rid == H.HOME else [PY, "-m", "pipeline.makeregion.hooks", "regioncheck", rid, ctx.stage])]
-    for i, (nm, a) in enumerate(cmds):
-        ctx.prog.set(msg_vi="Kiểm tra %d/%d" % (i + 1, len(cmds)), sub=i / len(cmds))
-        _run(ctx, "checks", a, vi)
-        ctx.prog.log("check", nm, "PASS")
+            ("region", [PY, "pipeline/check_region.py", "--region", rid] + ([] if rid == H.HOME else ["--stage", ctx.stage]))]
+    own = [ctx.rc.tkey(t) for t in ctx.rc.area_tiles()]
+    ctx.prog.set_tiles(own, "check", write=False)
+    try:
+        for i, (nm, a) in enumerate(cmds):
+            ctx.prog.set(msg_vi="Kiểm tra %d/%d" % (i + 1, len(cmds)), sub=i / len(cmds))
+            _run(ctx, "checks", a, vi)
+            ctx.prog.log("check", nm, "PASS")
+    finally:
+        ctx.prog.set_tiles(own, "done")
     return {"fp": fp_bytes(rj)}
 
 
@@ -352,7 +389,7 @@ def run_publish(ctx):
 
 
 def run_manifest(ctx):
-    _run(ctx, "manifest", [PY, "-m", "pipeline.makeregion.hooks", "manifest"], "Không cập nhật được danh sách vùng, chạy lại.")
+    _run(ctx, "manifest", [PY, "pipeline/write_manifest.py"], "Không cập nhật được danh sách vùng, chạy lại.")
     return {}
 
 
@@ -385,7 +422,7 @@ def run_summary(ctx):
     missing = []
     if not (rc.landmarks or {}).get("nodes"):
         missing.append("landmarks (no hand-made landmarks.glb for this region)")
-    if os.path.exists(H.placeholder_flag(rc.id)):
+    if not H.has_lake(rc):
         missing.append("water feature (no lake relation in OSM)")
     if rc.style == "hanoi" and (rc.raw.get("makeregion") or {}).get("country") not in (None, "vn"):
         missing.append("own building style (uses hanoi)")
@@ -393,7 +430,23 @@ def run_summary(ctx):
     for n in ctx.notes:
         P.log("  note:", n)
     P.log("  missing:", "; ".join(missing) or "-")
+    P.summary = summary_doc(ctx, missing)
     return {"missing": missing}
+
+
+MISSING_VI = (("landmarks", "Công trình nổi bật"), ("water", "Mặt nước"), ("own building style", "Kiểu nhà riêng của nơi này"),
+              ("facade photos", "Ảnh mặt nhà của nơi này"))
+
+
+def summary_doc(ctx, missing):
+    """Short end-of-run facts for the UI (time incl. earlier runs, live size, credits, what is missing)."""
+    rc, tot = ctx.rc, 0.0
+    for s, _ in STEPS:
+        m = read_marker(rc.id, s)
+        tot += ctx.times.get(s, (m or {}).get("sec") or 0) or 0
+    miss_vi = [vi for en, vi in MISSING_VI if any(m.startswith(en) for m in missing)]
+    return {"sec": round(tot), "mb": round(_dir_bytes(os.path.join(LIVE, rc.id)) / 1e6, 1), "tiles": len(rc.area_tiles()),
+            "shared": len(shared_keys(rc)), "credits": list(rc.attribution), "missing_vi": miss_vi}
 
 
 RUN = {"config": run_config, "coverage": run_coverage, "osm": run_osm, "heights": run_heights, "poi": run_poi, "build": run_build,
@@ -417,6 +470,7 @@ def execute(ctx, pl, only=None):
     P = ctx.prog
     est = estimate(ctx, pl)["stepSec"]
     P.weights = {k: max(1.0, v) for k, v in est.items()}
+    init_tiles(ctx)
     for p in pl:
         s = p["id"]
         if s == "resolve":

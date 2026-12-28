@@ -7,6 +7,8 @@
   python -m pipeline.makeregion --yes --pick-lat LAT --pick-lon LON --name "<label>" [--id slug] [--size-km X] --progress-json P
 Options: --pick N (ambiguous name) --id slug --size-km X --new (never reuse an existing region) --steps a,b --force a,b
   --no-publish --publish-protected (allow ha-noi) --offline (geocode cache only) --lock-wait MIN --threads N
+  python -m pipeline.makeregion --regions-json                   management page: every region, live?, size, stale steps
+  python -m pipeline.makeregion --delete-region ID [--confirm-home]  move a region to data/work/_trash + rewrite the manifest
 Exit: 0 ok, 1 error, 2 nothing found, 3 ambiguous (pass --pick), 4 cancelled, 5 needs --yes.
 """
 import argparse, json, os, sys, traceback
@@ -24,6 +26,9 @@ def _args(argv):
     ap.add_argument("name", nargs="?", help="place name (typos / no diacritics are fine)")
     ap.add_argument("--resolve-json", metavar="NAME")
     ap.add_argument("--estimate-json", action="store_true")
+    ap.add_argument("--regions-json", action="store_true")
+    ap.add_argument("--delete-region", metavar="ID")
+    ap.add_argument("--confirm-home", action="store_true", help="with --delete-region: allow the home region (ha-noi)")
     ap.add_argument("--pick", type=int)
     ap.add_argument("--pick-lat", type=float)
     ap.add_argument("--pick-lon", type=float)
@@ -82,6 +87,9 @@ def _candidate(a, P):
     """-> (candidate, query) or exits."""
     if a.pick_lat is not None and a.pick_lon is not None:
         c = _load_picks().get("%.6f,%.6f" % (a.pick_lat, a.pick_lon))
+        import region as R
+        if not c and a.id and os.path.exists(os.path.join(R.REGIONS_DIR, RC.slug(a.id) + ".json")):
+            c = RC.synthetic_candidate(a.pick_lat, a.pick_lon, a.name)   # rebuild of a known region: no geocoding
         if not c and a.name:
             c = RC.candidate_near(resolve(a.name, country=a.country)["candidates"], a.pick_lat, a.pick_lon)
         c = c or RC.synthetic_candidate(a.pick_lat, a.pick_lon, a.name)
@@ -160,6 +168,14 @@ def main(argv=None):
     if a.resolve_json:
         print(json.dumps(resolve_json(a.resolve_json, a.country), ensure_ascii=False, indent=1))
         return 0
+    if a.regions_json or a.delete_region:
+        from . import manage as M
+        if a.regions_json:
+            print(json.dumps(M.regions_json(), ensure_ascii=False, indent=1))
+            return 0
+        code, res = M.delete_region(a.delete_region, a.confirm_home)
+        print(json.dumps(res, ensure_ascii=False))
+        return code
     from . import steps as S
     quiet = a.estimate_json
     P = Progress(S.STEPS, path=None if (a.dry_run or a.estimate_json) else a.progress_json, quiet=quiet)

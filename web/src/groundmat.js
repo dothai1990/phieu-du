@@ -4,7 +4,8 @@
 // a far copy of the texture at another scale and angle (kills tiling) and a detail normal. Specular is cut
 // (real turf is matte). Falls back to the glb look if the textures are missing.
 import * as THREE from 'three';
-import { wantedQuality } from './config.js';
+import { wantedQuality, CFG } from './config.js';
+import { WD, WD_GROUND, WD_GNOR, WD_GROUGH } from './walldetail.js';   // walldetail: close-range photo grain (pavement concrete, asphalt)
 
 export const NOISE_GLSL = /* glsl */`
 float gHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -206,6 +207,9 @@ float pN(vec2 p) {
 float pvH = 0.0, pvK = 0.0; // bump height (m) + strength, read by the normal pass
 `;
 
+// 2026-12-28 review: per-paver tone was 0.58..1.38 (+-40 %) = chessboard. Now +-PVJ (default 0.12), hue drift halved. ?pvj=0.4 = the old look.
+const PVJ = (() => { try { const v = parseFloat(new URLSearchParams(location.search).get('pvj')); return Number.isFinite(v) ? v : 0.12; } catch (e) { return 0.12; } })();
+const PVJ_S = PVJ.toFixed(3), PVH_S = (PVJ >= 0.3 ? 1 : 0.5).toFixed(2);
 const PAVE_MAP = (ao) => /* glsl */`
 {
   vec2 p = vGW.xz;
@@ -237,10 +241,10 @@ const PAVE_MAP = (ao) => /* glsl */`
     float r2 = pH(id + 11.7 + kind);
     float jw = g.w;
     // paver colour: own tone + slight hue drift; some pavers replaced by plain cement, some missing
-    vec3 pc = base * (0.58 + 0.8 * r.x) * vec3(1.0 + 0.2 * (r.y - 0.5), 1.0, 1.0 - 0.3 * (r.y - 0.5));
+    vec3 pc = base * (0.98 + ${PVJ_S} * 2.0 * (r.x - 0.5)) * vec3(1.0 + ${PVH_S} * 0.2 * (r.y - 0.5), 1.0, 1.0 - ${PVH_S} * 0.3 * (r.y - 0.5));
     float repl = step(r2, 0.09);
     pc = mix(pc, vec3(0.27, 0.26, 0.24) * (0.9 + 0.2 * r.y), repl);
-    float miss = step(0.985, r2);
+    float miss = step(0.996, r2); // 2026-12-28: was 0.985 (1.5 % black soil squares read as a chessboard)
     // cracks: one meandering line per damaged paver (iso-line of a noise)
     float dmg = step(0.09, r2) * step(r2, 0.26);
     float cn = abs(pN((p + id * 1.7) * 4.5) - 0.5);
@@ -306,6 +310,24 @@ if (pvK > 0.0) {
 }
 `;
 
+
+// 2026-12-25 light_1225 street bounce: shaded street ground only saw the blue HDRI sky (hangbai road b/r 1.9, photo 1.2): the warm light
+// reflected by the sunlit facades opposite was missing (baked _gi on road tiles ~0.03, too sparse). Ground in sun shadow next to a lit row is
+// where that bounce is strongest, so: extra indirect = sun colour x gain x tint, full where the direct sun is blocked, x `open` where it is lit.
+// The sun colour comes from the light uniform, so it follows the sun / time of day. Tune: CFG.streetBounce, live window.__streetBounce.value.
+const SBc = CFG.streetBounce || { gain: 0, open: 0, tint: [1, 1, 1] };
+export const STREET_BOUNCE = { uSB: { value: new THREE.Vector4(SBc.tint[0] * SBc.gain, SBc.tint[1] * SBc.gain, SBc.tint[2] * SBc.gain, SBc.open) } };
+if (new URLSearchParams(location.search).get('sb') === '0') STREET_BOUNCE.uSB.value.set(0, 0, 0, 0);
+window.__streetBounce = STREET_BOUNCE.uSB;
+const SB_DECL = 'uniform vec4 uSB;\n';
+const SB_FRAG = `
+#if NUM_DIR_LIGHTS > 0
+{ vec3 sbB = BRDF_Lambert( material.diffuseColor );
+  vec3 sbE = directionalLights[ 0 ].color * max( dot( normal, directionalLights[ 0 ].direction ), 0.0 ) * sbB;
+  float sbLit = clamp( dot( reflectedLight.directDiffuse, vec3( 0.2126, 0.7152, 0.0722 ) ) / max( dot( sbE, vec3( 0.2126, 0.7152, 0.0722 ) ), 1e-6 ), 0.0, 1.0 );
+  reflectedLight.indirectDiffuse += directionalLights[ 0 ].color * uSB.rgb * mix( uSB.w, 1.0, 1.0 - sbLit ) * sbB; } // street bounce
+#endif`;
+
 export function patchPavementMaterial(mat) {
   if (!GROUND.tex || mat.userData.pavePatched === mat.uuid) return; // a clone() copies userData but not onBeforeCompile: its uuid differs, so it gets patched again
   mat.userData.pavePatched = mat.uuid;
@@ -314,17 +336,18 @@ export function patchPavementMaterial(mat) {
   const prevCompile = mat.onBeforeCompile;
   mat.onBeforeCompile = function (sh, r) {
     prevCompile?.call(this, sh, r);
-    Object.assign(sh.uniforms, { uGT: GROUND.uniforms.uGT, uWet: GROUND.uniforms.uWet, uWetBox: GROUND.uniforms.uWetBox, uMeanT: GROUND.uniforms.uMeanT });
+    Object.assign(sh.uniforms, { uGT: GROUND.uniforms.uGT, uWet: GROUND.uniforms.uWet, uWetBox: GROUND.uniforms.uWetBox, uMeanT: GROUND.uniforms.uMeanT }, WD.uniforms, STREET_BOUNCE);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', 'varying vec3 vGW;\n#include <common>')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n vGW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + PAVE_DECL)
-      .replace('#include <map_fragment>', PAVE_MAP(this.userData.aoWrapped ? 'clamp(vAOv, 0.0, 1.0)' : '1.0')) // vAOv = baked _ao (declared by setupAO, which wraps this function)
-      .replace('#include <normal_fragment_maps>', PAVE_NOR)
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.directSpecular *= 0.45; reflectedLight.indirectSpecular *= 0.5;');
+      .replace('#include <common>', '#include <common>\n' + PAVE_DECL + WD_GROUND + SB_DECL)
+      .replace('#include <map_fragment>', PAVE_MAP(this.userData.aoWrapped ? 'clamp(vAOv, 0.0, 1.0)' : '1.0') + '\n diffuseColor.rgb = wdGround(diffuseColor.rgb, vGW, 3.0, 0.75);') // vAOv = baked _ao (declared by setupAO, which wraps this function)
+      .replace('#include <normal_fragment_maps>', PAVE_NOR + WD_GNOR)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>' + WD_GROUGH)
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.directSpecular *= 0.45; reflectedLight.indirectSpecular *= 0.5;' + SB_FRAG);
   };
-  mat.customProgramCacheKey = () => 'ground-pave-v1' + (mat.userData.aoWrapped ? 'a' : '');
+  mat.customProgramCacheKey = () => 'ground-pave-v1wdsb' + (mat.userData.aoWrapped ? 'a' : '');
   mat.needsUpdate = true;
 }
 
@@ -453,16 +476,19 @@ export function patchAsphaltMaterial(mat) {
   mat.onBeforeCompile = function (sh, r) {
     prevCompile?.call(this, sh, r);
     const vc = this.vertexColors ? '#define RD_VC 1\n' : '';
+    Object.assign(sh.uniforms, WD.uniforms, STREET_BOUNCE);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', 'varying vec3 vRW; varying vec2 vRUv;\n#include <common>')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n vRW = (modelMatrix * vec4(transformed, 1.0)).xyz; vRUv = uv;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + vc + ROAD_DECL)
-      .replace('#include <map_fragment>', ROAD_MAP)
+      .replace('#include <common>', '#include <common>\n' + vc + ROAD_DECL + WD_GROUND + SB_DECL)
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>' + SB_FRAG)
+      .replace('#include <map_fragment>', ROAD_MAP + '\n diffuseColor.rgb = wdGround(diffuseColor.rgb, vRW, 5.0, 0.8);')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + WD_GNOR)
       .replace('#include <color_fragment>', '')
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor *= mix(1.0, 0.35, rWet);');
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor *= mix(1.0, 0.35, rWet);' + WD_GROUGH.replace('wdGRw)', 'wdGRw * (1.0 - rWet))'));
   };
-  mat.customProgramCacheKey = () => 'road-asphalt-d31' + (mat.vertexColors ? 'c' : '');
+  mat.customProgramCacheKey = () => 'road-asphalt-d31wdsb' + (mat.vertexColors ? 'c' : '');
   mat.needsUpdate = true;
   return true;
 }

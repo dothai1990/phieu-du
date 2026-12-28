@@ -3,7 +3,8 @@
   python pipeline/check_trees.py --tiles 2_3,0_0 | all-built [--region ha-noi] [--work DIR]    D18 P3b, per-tile staging (data/work/<id>/tiles/<t>/{trees_debug.json,prep.pkl}):
     - every trunk lies in its tile rect, no trunk is written by 2 tiles
     - spacing across the WHOLE union (tile edges included): two trees of categories a, b (osm < shore < park < infill in priority) are >= SPACING[lower priority] apart
-    - infill trees >= 2.6 m from every facade, shore/park trees >= 1.5 m (prep.pkl of the owner tile = rect + 64 m of buildings)
+    - infill trees >= 2.6 m from every facade, shore/park trees >= 1.5 m, D31 street-row trees ("row", trees.py ROW_CLASS) >= the smallest row limit (2.0 m)
+      (prep.pkl of the owner tile = rect + 64 m of buildings)
 Exit 1 on any failure."""
 import json, math, os, pickle, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
@@ -34,6 +35,7 @@ def staged(a):
     st = styles.load(rc.style)
     spacing, rank = dict(st.SPACING), dict(st.RANK)
     spacing.setdefault("row", T.ROW_SPACING); rank.setdefault("row", 2.5)       # D31 street rows (trees.py)
+    row_fmin = min(c[2] for c in T.ROW_CLASS.values())          # street rows keep >= 2.0-2.8 m from a facade depending on road class: the weakest limit is checked
     sel = a[a.index("--tiles") + 1]
     tiles = [t for t in rc.area_tiles() if TB.is_done(TL.work_dir(t, rid), "tile")] if sel == "all-built" else sorted({rc.parse_tkey(k) for k in sel.split(",") if k})
     errs, allt, owner = [], [], {}
@@ -55,9 +57,9 @@ def staged(a):
                 errs.append("trunk %s written by 2 tiles %s %s" % (k, TL.tkey(owner[k]), TL.tkey(t)))
             owner.setdefault(k, t)
             allt.append(tr)
-            if tr["src"] in ("infill", "shore", "park"):
+            if tr["src"] in ("infill", "shore", "park", "row"):
                 dd = min((O.ring_dist((tr["x"], -tr["z"]), r) for r in rings), default=99.0)
-                lim = 2.6 if tr["src"] == "infill" else 1.5
+                lim = 2.6 if tr["src"] == "infill" else row_fmin if tr["src"] == "row" else 1.5       # row: trees.ROW_CLASS min facade distance of the class
                 mind[tr["src"]] = min(mind.get(tr["src"], 99.0), dd)
                 if dd < lim - 0.02:
                     errs.append("tile %s: %s tree at (%.2f, %.2f) is %.2f m from a facade (< %.1f)" % (TL.tkey(t), tr["src"], tr["x"], tr["z"], dd, lim))

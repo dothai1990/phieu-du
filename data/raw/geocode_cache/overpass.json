@@ -59,6 +59,16 @@
 ],
 "status": 200
 },
+"[out:json][timeout:25][bbox:21.03003,105.82748,21.04357,105.84192];way[building];out count;way[building][\"building:levels\"];out count;way[building][height];out count;nwr[shop];out count;nwr[amenity~\"^(restaurant|cafe|fast_food|bar|bank|pharmacy)$\"];out count;": {
+"body": [
+3606,
+132,
+13,
+75,
+119
+],
+"status": 200
+},
 "[out:json][timeout:25][bbox:30.19961,120.06421,30.23570,120.10577];way[building];out count;way[building][\"building:levels\"];out count;way[building][height];out count;nwr[shop];out count;nwr[amenity~\"^(restaurant|cafe|fast_food|bar|bank|pharmacy)$\"];out count;": {
 "body": [
 402,
@@ -96,6 +106,16 @@
 0,
 78,
 72
+],
+"status": 200
+},
+"[out:json][timeout:25][bbox:48.13065,-1.95088,48.14415,-1.93072];way[building];out count;way[building][\"building:levels\"];out count;way[building][height];out count;nwr[shop];out count;nwr[amenity~\"^(restaurant|cafe|fast_food|bar|bank|pharmacy)$\"];out count;": {
+"body": [
+1048,
+0,
+0,
+30,
+1
 ],
 "status": 200
 },

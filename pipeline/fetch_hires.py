@@ -1,6 +1,6 @@
 """Hi-res assets for quality "Tối đa" (SPEC D22). All CC0 from ambientCG, same materials/sky as the normal set so lighting stays consistent.
   data/raw/hires/<file>                originals taken from the ambientCG zips (cache; re-run is a no-op once present)
-  web/assets/env/DaySkyHDRI063B_4K.exr 4K HDRI (same sky as the 2K one)
+  web/assets/env/DaySkyHDRI067B_4K.exr 4K HDRI (same sky as the 2K one)
   web/assets/ground_hi/{grass_a,grass_b,grass_dry,dirt}.jpg + grass_a_nor.jpg   2K ground set (same names as web/assets/ground/)
 Run: python pipeline/fetch_hires.py   (needs Pillow only to re-encode ground JPGs)"""
 import io, os, shutil, ssl, time, urllib.request, zipfile
@@ -10,7 +10,7 @@ RAW = os.path.join(ROOT, "data", "raw", "hires")
 WEB = os.path.join(ROOT, "web", "assets")
 ctx = ssl.create_default_context()  # Windows cert store; never disable verification
 
-HDRI = ("DaySkyHDRI063B", "DaySkyHDRI063B_4K.zip", "DaySkyHDRI063B_4K.exr")
+HDRI = ("DaySkyHDRI067B", "DaySkyHDRI067B_4K.zip", "DaySkyHDRI067B_4K.exr")
 GROUND = {"grass_a": "Grass004", "grass_b": "Grass001", "grass_dry": "Grass003", "dirt": "Ground037"}  # = web/assets/ground/ground.json "source"
 
 

@@ -8,8 +8,11 @@ Pure Python + numpy (no Blender), reads the per-tile cell soups data/work/<regio
   3. Ledger (pipeline/regions/<id>/ledger/*.json): no OSM building id has 2 owners; every owned id of a built tile is in its ledger.
   4. (D18 P3b) Cells: every Bldg_/Detail_/Near_/Wire_/Side_/Ground_/RoofProps_<ix>_<iz> file of a tile lies in the tile's 4 cells and no (kind, cell) exists in 2 tiles
      (so no `Near_<ix>_<iz>` twice); lots_debug.json of a tile: only buildings of its own ledger got lots, none of them written by another tile.
-  5. (D18 P3b) Wires: wires_debug.json spans = (road id, pole sample index, start, end): each start pole inside its tile rect, no span in 2 tiles; when the v1 prep
-     (data/work/prep.pkl, whole bbox) exists, the spans of every built tile equal the spans a whole-region run gives for that rect (nothing missing, nothing extra).
+  5. (D18 P3b) Wires: wires_debug.json spans = (road id, pole sample index, start, end): each start pole inside its tile rect, no span in 2 tiles; for ha-noi the spans of every built tile
+     equal the spans a whole-region run gives for that rect (nothing missing, nothing extra); the whole-region prep is built in memory from the v1 RAW OSM with the
+     current zone rules (ref_prep), never read from data/work/prep.pkl (stale after a zone.py change).
+     D31 clutter: the reference is built without near_out, so D31 lane spans (roads absent from the reference) are left out of the comparison; Near_<c>_Clut / _ClutW cell files
+     (clutter-only cells have no Near_<c>_NoCol) count as normal near cell files in 4.
 Exit 1 on any failure."""
 import json, os, re, sys
 
@@ -138,7 +141,9 @@ def check_ledger(rid, tiles):
     return errs, len(files), len(seen)
 
 
-CELL_RE = re.compile(r"^(Bldg|Detail|Near|Wire|Side|Ground|RoofProps)_(-?\d+)_(-?\d+)(_NoCol)?\.(npz|json)$")
+# D31 clutter: Near_<c>_NoCol (lot detail), Near_<c>_Clut (facade clutter), Near_<c>_ClutW (pole tangles, lane poles/spans, extra cables) are 3 files of the same near layer
+# (merged into the node Near_<c>_NoCol at export). A cell can have only Clut/ClutW (no NoCol): valid. Legacy names Clut_<c> / ClutW_<c> (first D31 test build) count like them.
+CELL_RE = re.compile(r"^(Bldg|Detail|Near|Wire|Side|Ground|RoofProps|Clut|ClutW)_(-?\d+)_(-?\d+)(_NoCol|_Clut|_ClutW)?\.(npz|json)$")
 
 
 def check_cells(rid, tiles):
@@ -190,21 +195,41 @@ def check_wires(rc, tiles):
             if (rid_, k) in owner and owner[(rid_, k)] != t:
                 errs.append("span road %s #%s is written by 2 tiles: %s and %s" % (rid_, k, TL.tkey(owner[(rid_, k)]), TL.tkey(t)))
             owner.setdefault((rid_, k), t)
-    ref_p = os.path.join(TL.ROOT, "data", "work", "prep.pkl")
-    if got and os.path.exists(ref_p):
-        import pickle, geo, wires as W, zone as Z
-        Z.configure(rc)
-        P = pickle.load(open(ref_p, "rb"))
+    nref, nmiss = None, 0
+    if got and rc.id == TL.REGION_ID and os.path.isdir(rc.base_osm_dir()):   # whole-region reference: ha-noi only (v1 bbox; other regions have none)
+        import geo, wires as W
+        P = ref_prep(rc)
         x0, y0 = geo.to_blender(geo.BBOX[0], geo.BBOX[1])[:2]; x1, y1 = geo.to_blender(geo.BBOX[2], geo.BBOX[3])[:2]
         ref = []
         W.build(P["roads"], P["buildings"], (x0 - 1, y0 - 1, x1 + 1, y1 + 1), P["lake"], spans_out=ref)
+        ref_roads = {a for a, *_ in ref}
         for t, sp in got.items():
             r = TL.rect_of(t)
             want = {(a, k) for a, k, ax, ay, bx, by in ref if r[0] <= ax < r[2] and r[1] <= -ay < r[3]}
             have = {(a, k) for a, k, *_ in sp}
+            # D31: the reference W.build has no near_out, so it has no lane (ordinary street) spans; a tile file written by an older tilebuild may list them
+            # (current wires.py keeps them out of spans_out). A span on a road that has no span at all in the reference is such a lane span: compare like with like.
+            lane = {(a, k) for a, k in have - want if a not in ref_roads}
+            have -= lane
             if want != have:
-                errs.append("tile %s: spans differ from the whole-region reference (missing %d, extra %d)" % (TL.tkey(t), len(want - have), len(have - want)))
-    return errs, n
+                nmiss += len(want - have) + len(have - want)
+                errs.append("tile %s: spans differ from the whole-region reference (missing %d, extra %d): %s" % (
+                    TL.tkey(t), len(want - have), len(have - want), ", ".join("road %s #%s %s" % (a, k, "missing" if (a, k) in want else "extra") for a, k in sorted(want ^ have))))
+        nref = len(ref)
+    return errs, n, nref, nmiss
+
+
+def ref_prep(rc):
+    """Whole-region v1 prep built in memory with the CURRENT zone rules (= build_city.step_prep, no Blender). Not data/work/prep.pkl: that file is only
+    rewritten by a v1 'prep' run, so after a zone.py change (e.g. the landmark inventory drop) it went stale and the reference kept poles that lean on
+    landmark facades the tiles no longer have (2026-12-25: 5 'missing' Le Thai To / Dinh Tien Hoang spans)."""
+    import zone as Z
+    O.use_source(None); O.use_view(None)                                # v1 RAW, no view box (same as build_city.step_prep)
+    Z.configure(rc)
+    lake, B, Rd = O.load_lake(), O.load_buildings(), O.load_roads()
+    K = Z.prepare(B, lake)
+    Z.classify(K, lake, Rd)
+    return {"lake": lake, "roads": Rd, "buildings": K}
 
 
 def main():
@@ -229,9 +254,10 @@ def main():
         e, nc = check_cells(rid, tiles)
         errs += e
         log("cells: %d files of %d tiles, each inside its tile, none in 2 tiles" % (nc, len(tiles)))
-        e, nw = check_wires(rc, tiles)
+        e, nw, nref, nmiss = check_wires(rc, tiles)
         errs += e
-        log("wires: %d spans of %d tiles, none twice, none missing vs the whole-region reference" % (nw, len(tiles)))
+        log("wires: %d spans of %d tiles; %s" % (nw, len(tiles), "no whole-region reference" if nref is None else
+            "whole-region reference %d spans, %d differ" % (nref, nmiss)))
     for m in errs[:30]:
         log("FAIL:", m)
     log("seam_check:", "PASS" if not errs else "FAIL (%d)" % len(errs))

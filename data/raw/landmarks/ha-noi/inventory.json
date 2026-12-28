@@ -1,0 +1,1315 @@
+{
+ "region": "ha-noi",
+ "style": "hanoi",
+ "coords": "x east, z south (scene metres)",
+ "sources": [
+  "data\\raw\\osm\\ha-noi\\base_20261217\\buildings.json",
+  "data\\raw\\osm\\ha-noi\\base_20261217\\landmarks.json",
+  "data\\raw\\osm\\ha-noi\\tiles\\4_0.json.gz"
+ ],
+ "counts": {
+  "1": 13,
+  "2": 21,
+  "3": 38
+ },
+ "items": [
+  {
+   "node": "NhaHatLon",
+   "name": "Nhà hát Lớn",
+   "osm": [
+    "w37933050"
+   ],
+   "wikidata": "Q1186043",
+   "lat": 21.024179,
+   "lon": 105.857835,
+   "x": 554.6,
+   "z": 511.6,
+   "radius": 43.2,
+   "priority": 1,
+   "score": 13,
+   "why": "curated: Nhà hát 1911 kiểu Palais Garnier; ảnh so thật: đang là hộp trắng",
+   "curated": true,
+   "parts": 8
+  },
+  {
+   "node": "NganHangNN",
+   "name": "Ngân hàng Nhà nước Việt Nam",
+   "osm": [
+    "w170207454"
+   ],
+   "wikidata": "Q2234553",
+   "lat": 21.027191,
+   "lon": 105.856404,
+   "x": 405.9,
+   "z": 178.1,
+   "radius": 58.0,
+   "priority": 1,
+   "score": 12,
+   "why": "curated: Banque de l'Indochine 1930, art deco đá xám",
+   "curated": true,
+   "parts": 1
+  },
+  {
+   "node": "NhaThoLon",
+   "name": "Nhà thờ Lớn",
+   "osm": [
+    "w28912942"
+   ],
+   "wikidata": "Q1923783",
+   "lat": 21.028637,
+   "lon": 105.848835,
+   "x": -380.9,
+   "z": 18.0,
+   "radius": 34.2,
+   "priority": 1,
+   "score": 10,
+   "why": "curated: Nhà thờ gothic 1886, 2 tháp chuông 31,5 m, đá xám",
+   "curated": true,
+   "parts": 9
+  },
+  {
+   "node": "BacBoPhu",
+   "name": "Bắc Bộ Phủ",
+   "osm": [
+    "w704153616"
+   ],
+   "wikidata": "Q10743330",
+   "lat": 21.026651,
+   "lon": 105.855272,
+   "x": 288.2,
+   "z": 237.9,
+   "radius": 28.6,
+   "priority": 1,
+   "score": 9,
+   "why": "curated: Dinh Thống sứ 1919, vàng Pháp, mái mansard",
+   "curated": true,
+   "parts": 3
+  },
+  {
+   "node": "UBNDHaNoi",
+   "name": "Uỷ ban nhân dân thành phố Hà Nội",
+   "osm": [
+    "r16523383"
+   ],
+   "wikidata": "Q10843014",
+   "lat": 21.028291,
+   "lon": 105.854213,
+   "x": 178.1,
+   "z": 56.3,
+   "radius": 55.3,
+   "priority": 1,
+   "score": 9,
+   "why": "curated: Trụ sở thành phố, mặt bờ đông hồ",
+   "curated": true,
+   "parts": 8
+  },
+  {
+   "node": "VoiceOfVietnam",
+   "name": "Đài Tiếng nói Việt Nam",
+   "osm": [
+    "w154260110"
+   ],
+   "wikidata": "Q1141479",
+   "lat": 21.026984,
+   "lon": 105.845577,
+   "x": -719.7,
+   "z": 201.1,
+   "radius": 33.0,
+   "priority": 1,
+   "score": 9,
+   "why": "wikidata, wikipedia, tall, name, sitelinks>=10",
+   "curated": false,
+   "parts": 0
+  },
+  {
+   "node": "BuuDienHN",
+   "name": "Tòa nhà trung tâm Bưu điện Hà Nội",
+   "osm": [
+    "w704153620"
+   ],
+   "wikidata": "Q113457479",
+   "lat": 21.026349,
+   "lon": 105.853676,
+   "x": 122.3,
+   "z": 271.3,
+   "radius": 74.2,
+   "priority": 1,
+   "score": 8,
+   "why": "curated: Tòa bưu điện bờ hồ có tháp đồng hồ, nhìn thẳng ra hồ",
+   "curated": true,
+   "parts": 3
+  },
+  {
+   "node": "DenBaKieu",
+   "name": "Đền Bà Kiệu",
+   "osm": [
+    "r16640104"
+   ],
+   "wikidata": "Q16481078",
+   "lat": 21.031085,
+   "lon": 105.853399,
+   "x": 93.4,
+   "z": -253.0,
+   "radius": 32.2,
+   "priority": 1,
+   "score": 8,
+   "why": "curated: Cổng đền 2 tầng mái cong, mặt hồ phía đông",
+   "curated": true,
+   "parts": 0
+  },
+  {
+   "node": "ThapHoaPhong",
+   "name": "Tháp Hòa Phong",
+   "osm": [
+    "w1219991538"
+   ],
+   "wikidata": "Q10825843",
+   "lat": 21.026341,
+   "lon": 105.85331,
+   "x": 84.1,
+   "z": 272.2,
+   "radius": 3.9,
+   "priority": 1,
+   "score": 7,
+   "why": "curated: Tháp 3 tầng cổng chùa Báo Ân 1846, ngay bờ đông hồ",
+   "curated": true,
+   "parts": 0
+  },
+  {
+   "node": "TrangTienPlaza",
+   "name": "Tràng Tiền Plaza",
+   "osm": [
+    "w1582903212"
+   ],
+   "wikidata": "Q7833421",
+   "lat": 21.02481,
+   "lon": 105.853385,
+   "x": 92.0,
+   "z": 441.8,
+   "radius": 64.6,
+   "priority": 1,
+   "score": 6,
+   "why": "curated: Trung tâm thương mại tân cổ điển góc Tràng Tiền/Hàng Bài; ảnh so thật thiếu dãy vòm",
+   "curated": true,
+   "parts": 0
+  },
+  {
+   "node": "ToaAnToiCao",
+   "name": "Tòa án Nhân dân Tối cao",
+   "osm": [
+    "w1088847126"
+   ],
+   "wikidata": null,
+   "lat": 21.025458,
+   "lon": 105.847218,
+   "x": -549.0,
+   "z": 370.0,
+   "radius": 47.3,
+   "priority": 1,
+   "score": 5,
+   "why": "curated: Palais de Justice 1906, vàng Pháp, bậc lớn + cột",
+   "curated": true,
+   "parts": 9
+  },
+  {
+   "node": "Metropole",
+   "name": "Sofitel Legend Metropole Hà Nội",
+   "osm": [
+    "w1582903175"
+   ],
+   "wikidata": null,
+   "lat": 21.025341,
+   "lon": 105.855975,
+   "x": 361.2,
+   "z": 383.0,
+   "radius": 84.1,
+   "priority": 1,
+   "score": 4,
+   "why": "curated: Khách sạn 1901 trắng cửa chớp xanh, phố Ngô Quyền",
+   "curated": true,
+   "parts": 5
+  },
+  {
+   "node": "BuuDienLeThach",
+   "name": "Cục Cảnh sát Phòng cháy, Chữa cháy và Cứu nạn cứu hộ",
+   "osm": [
+    "w704153622"
+   ],
+   "wikidata": null,
+   "lat": 21.025938,
+   "lon": 105.854263,
+   "x": 183.3,
+   "z": 316.9,
+   "radius": 22.2,
+   "priority": 1,
+   "score": 1,
+   "why": "curated: Khối Pháp vàng 3 tầng + mansard (ảnh so thật \"dth\"); OSM ghi Cục Cảnh sát PCCC — verify chủ sở hữu",
+   "curated": true,
+   "parts": 0
+  },
+  {
+   "node": "HoaLo",
+   "name": "Nhà tù Hỏa Lò",
+   "osm": [
+    "w340128580"
+   ],
+   "wikidata": "Q1359941",
+   "lat": 21.025288,
+   "lon": 105.846422,
+   "x": -631.8,
+   "z": 388.9,
+   "radius": 70.3,
+   "priority": 2,
+   "score": 12,
+   "why": "curated: Cổng \"Maison Centrale\" (D25: không chữ)",
+   "curated": true,
+   "parts": 0
+  },
+  {
+   "node": "TinLanh",
+   "name": "Hội thánh Tin lành Hà Nội",
+   "osm": [
+    "w1255802866"
+   ],
+   "wikidata": "Q10772316",
+   "lat": 21.031025,
+   "lon": 105.845998,
+   "x": -675.9,
+   "z": -246.3,
+   "radius": 15.6,
+   "priority": 2,
+   "score": 7,
+   "why": "curated: Nhà thờ nhỏ phố Hàng Da",
+   "curated": true,
+   "parts": 0
+  },
+  {
+   "node": "HiltonOpera",
+   "name": "Hilton Hanoi Opera",
+   "osm": [
+    "w37933051"
+   ],
+   "wikidata": "Q5764576",
+   "lat": 21.023226,
+   "lon": 105.857774,
+   "x": 548.3,
+   "z": 617.2,
+   "radius": 68.1,
+   "priority": 2,
+   "score": 6,
+   "why": "curated: Khách sạn tân cổ điển vòm cong ôm Nhà Hát Lớn",
+   "curated": true,
+   "parts": 0
+  },
+  {
+   "node": "RapCongNhan",
+   "name": "Rạp Công Nhân",
+   "osm": [
+    "w1582903215"
+   ],
+   "wikidata": "Q10812079",
+   "lat": 21.025252,
+   "lon": 105.854823,
+   "x": 241.5,
+   "z": 392.9,
+   "radius": 31.5,
+   "priority": 2,
+   "score": 6,
+   "why": "curated: Rạp hát 1929 phố Tràng Tiền",
+   "curated": true,
+   "parts": 0
+  },
+  {
+   "node": "BaoHaNoiMoi",
+   "name": "Báo Hà Nội Mới",
+   "osm": [
+    "w842605285"
+   ],
+   "wikidata": "Q10770828",
+   "lat": 21.026672,
+   "lon": 105.851322,
+   "x": -122.4,
+   "z": 235.6,
+   "radius": 16.1,
+   "priority": 2,
+   "score": 5,
+   "why": "wikidata, wikipedia, name",
+   "curated": false,
+   "parts": 0
+  },
+  {
+   "node": "BaoTangCongAnHaNoi",
+   "name": "Bảo tàng Công an Hà Nội",
+   "osm": [
+    "w704134587"
+   ],
+   "wikidata": null,
+   "lat": 21.024304,
+   "lon": 105.845848,
+   "x": -691.5,
+   "z": 497.7,
+   "radius": 23.3,
+   "priority": 2,
+   "score": 5,
+   "why": "heritage, tourism=museum, name",
+   "curated": false,
+   "parts": 0
+  },
+  {
+   "node": "LM",
+   "name": "",
+   "osm": [
+    "w38029150"
+   ],
+   "wikidata": null,
+   "lat": 21.025957,
+   "lon": 105.8551,
+   "x": 270.3,
+   "z": 314.8,
+   "radius": 49.4,
+   "priority": 2,
+   "score": 5,
+   "why": "heritage, building=government, large",
+   "curated": false,
+   "parts": 0
+  },
+  {
+   "node": "SoGiaoDucVaDaoTaoHaNoi",
+   "name": "Sở Giáo dục và Đào tạo Hà Nội",
+   "osm": [
+    "w1231386926"
+   ],
+   "wikidata": null,
+   "lat": 21.023295,
+   "lon": 105.84845,
+   "x": -421.0,
+   "z": 609.5,
+   "radius": 9.6,
+   "priority": 2,
+   "score": 5,
+   "why": "heritage, building=government, name",
+   "curated": false,
+   "parts": 0
+  },
+  {
+   "node": "StateBankOfVietnam",
+   "name": "Ngân hàng Nhà nước Việt Nam",
+   "osm": [
+    "w1087647927"
+   ],
+   "wikidata": null,
+   "lat": 21.021645,
+   "lon": 105.854993,
+   "x": 259.1,
+   "z": 792.1,
+   "radius": 42.2,
+   "priority": 2,
+   "score": 5,
+   "why": "building=government, amenity=bank, large, name",
+   "curated": false,
+   "parts": 3
+  },
+  {
+   "node": "VanPhongCoQuanCanhSatDieuTra",
+   "name": "Văn phòng Cơ quan Cảnh sát điều tra",
+   "osm": [
+    "w1582903193"
+   ],
+   "wikidata": null,
+   "lat": 21.026219,
+   "lon": 105.851404,
+   "x": -114.0,
+   "z": 285.8,
+   "radius": 20.2,
+   "priority": 2,
+   "score": 5,
+   "why": "heritage, building=government, name",
+   "curated": false,
+   "parts": 0
+  },
+  {
+   "node": "ThuVienKHCN",
+   "name": "Thư viện Khoa học và Công nghệ Quốc gia",
+   "osm": [
+    "w863234966"
+   ],
+   "wikidata": null,
+   "lat": 21.022769,
+   "lon": 105.853525,
+   "x": 106.5,
+   "z": 667.8,
+   "radius": 33.4,
+   "priority": 2,
+   "score": 4,
+   "why": "curated: Nhà Pháp phố Lý Thường Kiệt",
+   "curated": true,
+   "parts": 0
+  },
+  {
+   "node": "BIDVTower",
+   "name": "BIDV Tower",
+   "osm": [
+    "w481822477"
+   ],
+   "wikidata": null,
+   "lat": 21.029485,
+   "lon": 105.857076,
+   "x": 475.7,
+   "z": -75.8,
+   "radius": 30.6,
+   "priority": 2,
+   "score": 3,
+   "why": "curated: Tháp 25 tầng phố Hàng Vôi",
+   "curated": true,
+   "parts": 2
+  },
+  {
+   "node": "CamTuQuan",
+   "name": "Cảm Tử Quân",
+   "osm": [
+    "w700853410"
+   ],
+   "wikidata": null,
+   "lat": 21.031065,
+   "lon": 105.853743,
+   "x": 129.2,
+   "z": -250.8,
+   "radius": 2.9,
+   "priority": 2,
+   "score": 3,
+   "why": "curated: Tượng đài bờ đông bắc hồ",
+   "curated": true,
+   "parts": 0
+  },
+  {
+   "node": "LeThaiToMonument",
+   "name": "Đài Tưởng Niệm Vua Lê Thái Tổ",
+   "osm": [
+    "n4742507123"
+   ],
+   "wikidata": null,
+   "lat": 21.029055,
+   "lon": 105.850958,
+   "x": -160.3,
+   "z": -28.3,
+   "radius": 0.0,
+   "priority": 2,
+   "score": 3,
+   "why": "curated: Tượng vua bờ tây hồ",
+   "curated": true,
+   "parts": 0
+  },
+  {
+   "node": "LyThaiToStatue",
+   "name": "Tượng đài Lý Thái Tổ",
+   "osm": [
+    "n443033827",
+    "w704153598"
+   ],
+   "wikidata": null,
+   "lat": 21.027489,
+   "lon": 105.854501,
+   "x": 208.0,
+   "z": 145.2,
+   "radius": 0.0,
+   "priority": 2,
+   "score": 3,
+   "why": "curated: Tượng 10 m, vườn hoa bờ đông (w704153598 = bệ, thành phố đang vẽ hộp)",
+   "curated": true,
+   "parts": 0
+  },
+  {
+   "node": "NhaThuyTa",
+   "name": "Nhà hàng Thủy Tạ",
+   "osm": [
+    "w1117240270"
+   ],
+   "wikidata": null,
+   "lat": 21.031138,
+   "lon": 105.851142,
+   "x": -141.2,
+   "z": -258.9,
+   "radius": 22.3,
+   "priority": 2,
+   "score": 3,
+   "why": "curated: Nhà ven hồ, bờ tây bắc",
+   "curated": true,
+   "parts": 0
+  },
+  {
+   "node": "TrienLamMyThuat",
+   "name": "Nhà triển lãm Mỹ thuật",
+   "osm": [
+    "w1582903210"
+   ],
+   "wikidata": null,
+   "lat": 21.025143,
+   "lon": 105.855011,
+   "x": 261.0,
+   "z": 404.9,
+   "radius": 13.7,
+   "priority": 2,
+   "score": 3,
+   "why": "curated: Nhà Pháp phố Tràng Tiền",
+   "curated": true,
+   "parts": 0
+  },
+  {
+   "node": "VietcombankTower",
+   "name": "Tòa nhà Vietcombank",
+   "osm": [
+    "w170207462"
+   ],
+   "wikidata": null,
+   "lat": 21.028031,
+   "lon": 105.857645,
+   "x": 534.8,
+   "z": 85.2,
+   "radius": 28.5,
+   "priority": 2,
+   "score": 3,
+   "why": "curated: Tháp kính 22 tầng 80 m, cao nhất quanh hồ",
+   "curated": true,
+   "parts": 0
+  },
+  {
+   "node": "HotelOpera",
+   "name": "Hotel de l'Opera Hanoi",
+   "osm": [
+    "w222427943"
+   ],
+   "wikidata": null,
+   "lat": 21.024536,
+   "lon": 105.855565,
+   "x": 318.6,
+   "z": 472.1,
+   "radius": 34.6,
+   "priority": 2,
+   "score": 2,
+   "why": "curated: Khách sạn Pháp kiểu mới Tràng Tiền",
+   "curated": true,
+   "parts": 0
+  },
+  {
+   "node": "SoGDCK",
+   "name": "Sở Giao dịch Chứng khoán Hà Nội",
+   "osm": [
+    "w1087647923"
+   ],
+   "wikidata": null,
+   "lat": 21.024243,
+   "lon": 105.85675,
+   "x": 441.7,
+   "z": 504.5,
+   "radius": 44.4,
+   "priority": 2,
+   "score": 2,
+   "why": "curated: Khối Pháp góc Tràng Tiền",
+   "curated": true,
+   "parts": 4
+  },
+  {
+   "node": "DongHoHoa",
+   "name": "Đồng hồ hữu nghị Thụy Sĩ (Đồng hồ hoa)",
+   "osm": [
+    "w1220678563"
+   ],
+   "wikidata": null,
+   "lat": 21.025785,
+   "lon": 105.853015,
+   "x": 53.6,
+   "z": 333.9,
+   "radius": 5.9,
+   "priority": 2,
+   "score": 1,
+   "why": "curated: Đồng hồ hoa bờ nam",
+   "curated": true,
+   "parts": 0
+  },
+  {
+   "node": "BaoTangPhuNu",
+   "name": "Bảo tàng Phụ nữ Việt Nam",
+   "osm": [
+    "w704147278"
+   ],
+   "wikidata": "Q10743287",
+   "lat": 21.02347,
+   "lon": 105.851587,
+   "x": -94.9,
+   "z": 590.1,
+   "radius": 47.6,
+   "priority": 3,
+   "score": 10,
+   "why": "curated: Hiện đại, phố Lý Thường Kiệt",
+   "curated": true,
+   "parts": 0
+  },
+  {
+   "node": "Nha48HangNgang",
+   "name": "Nhà 48 phố Hàng Ngang",
+   "osm": [
+    "n445345255",
+    "w1510707032"
+   ],
+   "wikidata": "Q10800786",
+   "lat": 21.034328,
+   "lon": 105.850439,
+   "x": -214.3,
+   "z": -612.0,
+   "radius": 0.0,
+   "priority": 3,
+   "score": 7,
+   "why": "curated: Nhà lưu niệm, nhà ống cổ (w1510707032 = lô ống chứa điểm)",
+   "curated": true,
+   "parts": 0
+  },
+  {
+   "node": "ToaThuongTham",
+   "name": "Tòa Thượng thẩm",
+   "osm": [
+    "w704134579"
+   ],
+   "wikidata": null,
+   "lat": 21.024993,
+   "lon": 105.847058,
+   "x": -565.7,
+   "z": 421.5,
+   "radius": 43.6,
+   "priority": 3,
+   "score": 7,
+   "why": "curated: Cạnh Tòa án Tối cao",
+   "curated": true,
+   "parts": 0
+  },
+  {
+   "node": "NhaHatHongHa",
+   "name": "Nhà hát Hồng Hà",
+   "osm": [
+    "w700853373"
+   ],
+   "wikidata": "Q10800832",
+   "lat": 21.03154,
+   "lon": 105.847295,
+   "x": -541.1,
+   "z": -303.4,
+   "radius": 29.4,
+   "priority": 3,
+   "score": 6,
+   "why": "curated: Rạp phố Đường Thành",
+   "curated": true,
+   "parts": 0
+  },
+  {
+   "node": "DenHoaThan",
+   "name": "Đền Hỏa Thần",
+   "osm": [
+    "w1557804659"
+   ],
+   "wikidata": null,
+   "lat": 21.03332,
+   "lon": 105.8467,
+   "x": -602.9,
+   "z": -500.4,
+   "radius": 10.0,
+   "priority": 3,
+   "score": 4,
+   "why": "heritage, amenity=place_of_worship, name",
+   "curated": false,
+   "parts": 0
+  },
+  {
+   "node": "DenNhanNoi",
+   "name": "Đền Nhân Nội",
+   "osm": [
+    "w1507957173"
+   ],
+   "wikidata": null,
+   "lat": 21.034015,
+   "lon": 105.848204,
+   "x": -446.5,
+   "z": -577.4,
+   "radius": 9.5,
+   "priority": 3,
+   "score": 4,
+   "why": "building=shrine, amenity=place_of_worship, name",
+   "curated": false,
+   "parts": 0
+  },
+  {
+   "node": "KimCoPagoda",
+   "name": "Chủa Kim Cổ",
+   "osm": [
+    "w700853374"
+   ],
+   "wikidata": null,
+   "lat": 21.030813,
+   "lon": 105.847413,
+   "x": -528.8,
+   "z": -222.9,
+   "radius": 11.0,
+   "priority": 3,
+   "score": 4,
+   "why": "heritage, amenity=place_of_worship, name",
+   "curated": false,
+   "parts": 0
+  },
+  {
+   "node": "MB",
+   "name": "MB",
+   "osm": [
+    "w1555370721"
+   ],
+   "wikidata": null,
+   "lat": 21.024107,
+   "lon": 105.854336,
+   "x": 190.9,
+   "z": 519.6,
+   "radius": 8.5,
+   "priority": 3,
+   "score": 4,
+   "why": "heritage, amenity=bank, name",
+   "curated": false,
+   "parts": 0
+  },
+  {
+   "node": "NhaCo87MaMay",
+   "name": "",
+   "osm": [
+    "w323366879"
+   ],
+   "wikidata": null,
+   "lat": 21.034343,
+   "lon": 105.853623,
+   "x": 116.8,
+   "z": -613.7,
+   "radius": 15.7,
+   "priority": 3,
+   "score": 4,
+   "why": "curated: Nhà ống cổ",
+   "curated": true,
+   "parts": 0
+  },
+  {
+   "node": "PeoplesCommitteeOfCuaNamWard",
+   "name": "Đảng uỷ - HĐND phường Cửa Nam",
+   "osm": [
+    "w701882884"
+   ],
+   "wikidata": null,
+   "lat": 21.024222,
+   "lon": 105.851505,
+   "x": -103.4,
+   "z": 506.8,
+   "radius": 15.3,
+   "priority": 3,
+   "score": 4,
+   "why": "building=government, amenity=townhall, name",
+   "curated": false,
+   "parts": 0
+  },
+  {
+   "node": "ServiceDepartmentForDiplomat",
+   "name": "Cục Phục vụ Ngoại giao đoàn",
+   "osm": [
+    "w1233838160"
+   ],
+   "wikidata": null,
+   "lat": 21.026325,
+   "lon": 105.857424,
+   "x": 511.9,
+   "z": 274.0,
+   "radius": 28.6,
+   "priority": 3,
+   "score": 4,
+   "why": "wikipedia, building=government, name",
+   "curated": false,
+   "parts": 2
+  },
+  {
+   "node": "TechcombankHanoiTower",
+   "name": "Techcombank Hanoi Tower",
+   "osm": [
+    "w1080436460"
+   ],
+   "wikidata": null,
+   "lat": 21.024188,
+   "lon": 105.849039,
+   "x": -359.8,
+   "z": 510.6,
+   "radius": 38.4,
+   "priority": 3,
+   "score": 4,
+   "why": "tall, large, name",
+   "curated": false,
+   "parts": 0
+  },
+  {
+   "node": "TuThiCommunalHouse",
+   "name": "Đình Tú Thị",
+   "osm": [
+    "w1557804638"
+   ],
+   "wikidata": null,
+   "lat": 21.032077,
+   "lon": 105.847903,
+   "x": -477.8,
+   "z": -362.8,
+   "radius": 5.7,
+   "priority": 3,
+   "score": 4,
+   "why": "heritage, amenity=place_of_worship, name",
+   "curated": false,
+   "parts": 0
+  },
+  {
+   "node": "YenThaiTemple",
+   "name": "Đình Yên Thái",
+   "osm": [
+    "w700853377"
+   ],
+   "wikidata": null,
+   "lat": 21.03139,
+   "lon": 105.847755,
+   "x": -493.2,
+   "z": -286.7,
+   "radius": 10.2,
+   "priority": 3,
+   "score": 4,
+   "why": "heritage, amenity=place_of_worship, name",
+   "curated": false,
+   "parts": 0
+  },
+  {
+   "node": "BRGTower",
+   "name": "BRG Tower",
+   "osm": [
+    "w852423765"
+   ],
+   "wikidata": null,
+   "lat": 21.028472,
+   "lon": 105.857553,
+   "x": 525.3,
+   "z": 36.3,
+   "radius": 29.8,
+   "priority": 3,
+   "score": 3,
+   "why": "tall, name",
+   "curated": false,
+   "parts": 0
+  },
+  {
+   "node": "BanQuanLyDiTichDanhThangHaNo",
+   "name": "Ban Quản lý Di tích danh thắng Hà Nội",
+   "osm": [
+    "w1230974636"
+   ],
+   "wikidata": null,
+   "lat": 21.022698,
+   "lon": 105.848646,
+   "x": -400.6,
+   "z": 675.6,
+   "radius": 9.1,
+   "priority": 3,
+   "score": 3,
+   "why": "heritage, name",
+   "curated": false,
+   "parts": 0
+  },
+  {
+   "node": "ChuaBaDa",
+   "name": "Chùa Bà Đá",
+   "osm": [
+    "w701605967"
+   ],
+   "wikidata": null,
+   "lat": 21.028622,
+   "lon": 105.850226,
+   "x": -236.3,
+   "z": 19.8,
+   "radius": 40.6,
+   "priority": 3,
+   "score": 3,
+   "why": "curated: Chùa phố Nhà Thờ",
+   "curated": true,
+   "parts": 0
+  },
+  {
+   "node": "CongAnPhuongHoanKiemCoSo2",
+   "name": "Công an phường Hoàn Kiếm (Cơ sở 2)",
+   "osm": [
+    "w704147260"
+   ],
+   "wikidata": null,
+   "lat": 21.025272,
+   "lon": 105.857553,
+   "x": 525.2,
+   "z": 390.6,
+   "radius": 16.8,
+   "priority": 3,
+   "score": 3,
+   "why": "building=government, name",
+   "curated": false,
+   "parts": 0
+  },
+  {
+   "node": "CucXucTienThuongMai",
+   "name": "Cục Xúc tiến thương mại",
+   "osm": [
+    "w1361724796"
+   ],
+   "wikidata": null,
+   "lat": 21.022255,
+   "lon": 105.855168,
+   "x": 277.3,
+   "z": 724.7,
+   "radius": 20.1,
+   "priority": 3,
+   "score": 3,
+   "why": "building=government, name",
+   "curated": false,
+   "parts": 0
+  },
+  {
+   "node": "DiemHoTroDichVuCongSoCuaNam",
+   "name": "Điểm Hỗ trợ dịch vụ công số Cửa Nam",
+   "osm": [
+    "w704147308"
+   ],
+   "wikidata": null,
+   "lat": 21.021558,
+   "lon": 105.848708,
+   "x": -394.2,
+   "z": 801.9,
+   "radius": 10.2,
+   "priority": 3,
+   "score": 3,
+   "why": "building=government, name",
+   "curated": false,
+   "parts": 0
+  },
+  {
+   "node": "DongPhongArtGallery",
+   "name": "Đông Phong Art Gallery",
+   "osm": [
+    "w1234036432"
+   ],
+   "wikidata": null,
+   "lat": 21.025223,
+   "lon": 105.857309,
+   "x": 499.9,
+   "z": 396.0,
+   "radius": 7.0,
+   "priority": 3,
+   "score": 3,
+   "why": "tourism=gallery, name",
+   "curated": false,
+   "parts": 0
+  },
+  {
+   "node": "HoGuomTheatre",
+   "name": "Nhà hát Hồ Gươm",
+   "osm": [
+    "w1189686007"
+   ],
+   "wikidata": null,
+   "lat": 21.022155,
+   "lon": 105.851688,
+   "x": -84.4,
+   "z": 735.7,
+   "radius": 64.0,
+   "priority": 3,
+   "score": 3,
+   "why": "amenity=theatre, large, name",
+   "curated": false,
+   "parts": 0
+  },
+  {
+   "node": "InstituteOfWaterResourcesPla",
+   "name": "Viện Quy hoạch Thủy lợi",
+   "osm": [
+    "w1087731727"
+   ],
+   "wikidata": null,
+   "lat": 21.031882,
+   "lon": 105.855915,
+   "x": 355.0,
+   "z": -341.2,
+   "radius": 19.8,
+   "priority": 3,
+   "score": 3,
+   "why": "heritage, name",
+   "curated": false,
+   "parts": 0
+  },
+  {
+   "node": "LM2",
+   "name": "",
+   "osm": [
+    "w704147271"
+   ],
+   "wikidata": null,
+   "lat": 21.023609,
+   "lon": 105.855991,
+   "x": 362.9,
+   "z": 574.8,
+   "radius": 46.3,
+   "priority": 3,
+   "score": 3,
+   "why": "heritage, large",
+   "curated": false,
+   "parts": 0
+  },
+  {
+   "node": "LM3",
+   "name": "",
+   "osm": [
+    "w704147341"
+   ],
+   "wikidata": null,
+   "lat": 21.022391,
+   "lon": 105.846195,
+   "x": -655.4,
+   "z": 709.6,
+   "radius": 42.5,
+   "priority": 3,
+   "score": 3,
+   "why": "heritage, large",
+   "curated": false,
+   "parts": 0
+  },
+  {
+   "node": "LM4",
+   "name": "",
+   "osm": [
+    "w904135141"
+   ],
+   "wikidata": null,
+   "lat": 21.023512,
+   "lon": 105.845971,
+   "x": -678.7,
+   "z": 585.5,
+   "radius": 43.6,
+   "priority": 3,
+   "score": 3,
+   "why": "building=government, large",
+   "curated": false,
+   "parts": 0
+  },
+  {
+   "node": "NationalSecurityMuseum",
+   "name": "Bảo tàng Công an nhân dân",
+   "osm": [
+    "w704147333"
+   ],
+   "wikidata": null,
+   "lat": 21.022578,
+   "lon": 105.845551,
+   "x": -722.4,
+   "z": 688.8,
+   "radius": 21.3,
+   "priority": 3,
+   "score": 3,
+   "why": "tourism=museum, name",
+   "curated": false,
+   "parts": 0
+  },
+  {
+   "node": "NhaB",
+   "name": "Nhà B",
+   "osm": [
+    "w459907472"
+   ],
+   "wikidata": null,
+   "lat": 21.02157,
+   "lon": 105.858234,
+   "x": 596.1,
+   "z": 800.5,
+   "radius": 36.6,
+   "priority": 3,
+   "score": 3,
+   "why": "building=university, name",
+   "curated": false,
+   "parts": 0
+  },
+  {
+   "node": "NhaXuatBanTonGiao",
+   "name": "Nhà xuất bản Tôn giáo",
+   "osm": [
+    "w1118800017"
+   ],
+   "wikidata": null,
+   "lat": 21.02747,
+   "lon": 105.845653,
+   "x": -711.8,
+   "z": 147.3,
+   "radius": 14.8,
+   "priority": 3,
+   "score": 3,
+   "why": "heritage, name",
+   "curated": false,
+   "parts": 0
+  },
+  {
+   "node": "StateCommitteeForOverseasVie",
+   "name": "Ủy ban Nhà nước về người Việt Nam ở nước ngoài",
+   "osm": [
+    "w842628263"
+   ],
+   "wikidata": null,
+   "lat": 21.024159,
+   "lon": 105.850861,
+   "x": -170.4,
+   "z": 513.8,
+   "radius": 24.3,
+   "priority": 3,
+   "score": 3,
+   "why": "building=government, name",
+   "curated": false,
+   "parts": 0
+  },
+  {
+   "node": "TransportDevelopmentStrategy",
+   "name": "Viện Chiến lược và Phát triển Giao thông vận tải",
+   "osm": [
+    "w1087731726"
+   ],
+   "wikidata": null,
+   "lat": 21.031586,
+   "lon": 105.856203,
+   "x": 384.9,
+   "z": -308.5,
+   "radius": 16.6,
+   "priority": 3,
+   "score": 3,
+   "why": "heritage, name",
+   "curated": false,
+   "parts": 0
+  },
+  {
+   "node": "TrungUongHoiDongYVietNam",
+   "name": "Trung ương Hội Đông y Việt Nam",
+   "osm": [
+    "w1131209409"
+   ],
+   "wikidata": null,
+   "lat": 21.026626,
+   "lon": 105.857911,
+   "x": 562.5,
+   "z": 240.7,
+   "radius": 13.4,
+   "priority": 3,
+   "score": 3,
+   "why": "heritage, name",
+   "curated": false,
+   "parts": 0
+  },
+  {
+   "node": "TungShingTower",
+   "name": "Tung Shing Tower",
+   "osm": [
+    "w700853389"
+   ],
+   "wikidata": null,
+   "lat": 21.029878,
+   "lon": 105.856381,
+   "x": 403.4,
+   "z": -119.3,
+   "radius": 27.5,
+   "priority": 3,
+   "score": 3,
+   "why": "tall, name",
+   "curated": false,
+   "parts": 0
+  },
+  {
+   "node": "ChoHangDa",
+   "name": "Chợ Hàng Da",
+   "osm": [
+    "w28847036"
+   ],
+   "wikidata": null,
+   "lat": 21.031476,
+   "lon": 105.846316,
+   "x": -642.8,
+   "z": -296.3,
+   "radius": 38.9,
+   "priority": 3,
+   "score": 2,
+   "why": "curated: Chợ nhiều tầng",
+   "curated": true,
+   "parts": 0
+  },
+  {
+   "node": "ChuaLyTrieu",
+   "name": "Chùa Lý Triều Quốc Sư",
+   "osm": [
+    "n445345257"
+   ],
+   "wikidata": null,
+   "lat": 21.02951,
+   "lon": 105.849172,
+   "x": -346.0,
+   "z": -78.6,
+   "radius": 0.0,
+   "priority": 3,
+   "score": 2,
+   "why": "curated: Chùa phố Lý Quốc Sư",
+   "curated": true,
+   "parts": 0
+  },
+  {
+   "node": "NhaHatKich",
+   "name": "Nhà hát Kịch Hà Nội",
+   "osm": [
+    "w700840697"
+   ],
+   "wikidata": null,
+   "lat": 21.03503,
+   "lon": 105.851876,
+   "x": -64.9,
+   "z": -689.8,
+   "radius": 18.7,
+   "priority": 3,
+   "score": 2,
+   "why": "curated: Phố Mã Mây",
+   "curated": true,
+   "parts": 0
+  },
+  {
+   "node": "RapChuongVang",
+   "name": "Rạp Chuông Vàng",
+   "osm": [
+    "w700840688"
+   ],
+   "wikidata": null,
+   "lat": 21.03413,
+   "lon": 105.852168,
+   "x": -34.5,
+   "z": -590.1,
+   "radius": 19.2,
+   "priority": 3,
+   "score": 2,
+   "why": "curated: Rạp cũ phố Hàng Bạc",
+   "curated": true,
+   "parts": 0
+  },
+  {
+   "node": "ThuVienHN",
+   "name": "Thư viện Hà Nội",
+   "osm": [
+    "w704147290"
+   ],
+   "wikidata": null,
+   "lat": 21.021778,
+   "lon": 105.850726,
+   "x": -184.4,
+   "z": 777.4,
+   "radius": 22.7,
+   "priority": 3,
+   "score": 2,
+   "why": "curated: Phố Tràng Thi",
+   "curated": true,
+   "parts": 0
+  }
+ ]
+}

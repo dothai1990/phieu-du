@@ -18,6 +18,7 @@ import { GrassSystem } from './grass.js';
 import { loadGroundTextures, patchGroundMaterial, isGrassMaterial, patchPavementMaterial, isPavementMaterial, buildWetField } from './groundmat.js';
 import { loadAssets, prepareStatic, mergeTiles, extractWater, attributionList, fetchManifest, loadRegion, loadRegionFeatures, createGltfLoader } from './assets.js';
 import { TileStream } from './stream.js';
+import { installLandmarkCull } from './landmarkcull.js';
 import { TileMaskBounds } from './bounds.js';
 import { MaterialStore } from './materials.js';
 import { patchBuildingMaterials, patchRoads, setupAO, setNearDetail, setRoofProps, aoUniform } from './buildingmat.js';
@@ -25,6 +26,7 @@ import { giU, updateGIColor } from './gi.js';
 import { NearDetail } from './neardetail.js';
 import { initFacadeAtlas, useAtlasOnNear } from './facadeatlas.js';
 import { RoofProps } from './props.js';
+import { Bikes } from './bikes.js';
 import { chooseStart, skipStart, wireWhereLink } from './startscreen.js'; // D29 start screen
 
 const params = new URLSearchParams(location.search);
@@ -65,7 +67,7 @@ const input = new Input(canvas);
 const pigeon = new Pigeon();
 let characters = null, charId = null, charBusy = false;
 let grassOn = false;
-let player = null, lake = null, grass = null, near = null, roofProps = null, atlas = null, stream = null, treeLayer = null;
+let player = null, lake = null, grass = null, near = null, roofProps = null, bikes = null, atlas = null, stream = null, treeLayer = null;
 let regionList = [], regionInfo = null, spawnList = [], spawnId = null; // D18 S3: manifest regions, the loaded region, its start points
 let state = 'loading'; // loading | menu | play | pause
 let frozenCam = false;
@@ -140,7 +142,12 @@ async function init() {
     if (!treeList) treeList = ph.trees;
   }
   let landmarks = null;
-  if (feats?.landmarks || assets.landmarks) { landmarks = (feats?.landmarks || assets.landmarks).scene; prepareStatic(landmarks, { castAll: true }); scenery.add(landmarks); }
+  if (feats?.landmarks || assets.landmarks) {
+    landmarks = (feats?.landmarks || assets.landmarks).scene;
+    app.landmarkLods = landmarkLods(landmarks, +(params.get('lmlod') || 180)); // before prepareStatic (matrices freeze there)
+    prepareStatic(landmarks, { castAll: true });
+    scenery.add(landmarks);
+  }
   let treeGroup = null;
   if ((treeList?.length || regionInfo) && params.get('trees') !== '0') { // trees=0: A/B for perf
     // ?stream=1: empty library group; the trees of each tile arrive with the tile (addTrees / removeTrees, see stream.layerAttach below)
@@ -166,7 +173,7 @@ async function init() {
     if (feats?.water) store.adopt(feats.water.scene); // Embankment / Ground_Base: shared (textured, patched) materials
     if (params.has('batch')) CFG.stream.batch = Math.max(1, parseInt(params.get('batch'), 10) || 1); // A/B: ?batch=1 = one merged mesh per tile, ?batch=2 = 400 m groups
     stream = new TileStream({ renderer: stage.renderer, parent: tileRoot, world, store, regionInfo, quality,
-      layers: { near: params.get('near') !== '0', props: params.get('props') !== '0' && !!assets.props, trees: !!treeLayer } });
+      layers: { near: params.get('near') !== '0', props: params.get('props') !== '0' && !!assets.props, trees: !!treeLayer, bikes: params.get('bikes') !== '0' && !!assets.bikes } });
     app.stream = stream; app.store = store; app.region = regionInfo.region; app.treeLayer = treeLayer;
     stage.onQuality((q) => stream.setQuality(q));
   }
@@ -228,12 +235,20 @@ async function init() {
       setRoofProps(true, ...roofProps.paintRange());
       lake?.reflectionHide.push(roofProps.root);
     }
+    if (assets.bikes && params.get('bikes') !== '0') {   // parked motorbikes: shared bikes.glb, positions per tile (bikes.json)
+      bikes = new Bikes(assets.bikes);
+      stage.scene.add(bikes.root);
+      bikes.setQuality(quality);
+      stage.onQuality((q) => bikes.setQuality(q));
+      lake?.reflectionHide.push(bikes.root);
+    }
     stream.layerAttach = function* (tl) {
       const ex = tl.extra || {};
-      tl.counts = { near: 0, props: 0, trees: 0 };
+      tl.counts = { near: 0, props: 0, trees: 0, bikes: 0 };
       if (near && ex.near) { tl.counts.near = near.addTile(tl.key, ex.near, (r) => { store.adopt(r); store.finishTile(r); if (atlas) useAtlasOnNear(r); }); ex.near = null; yield; } // shared materials (+ `_ao` = 1 where a material is AO-wrapped); the atlas attaches once per material
       if (roofProps && ex.props) { tl.counts.props = roofProps.addTile(tl.key, ex.props); yield; }
       if (treeLayer?.userData.addTrees && ex.trees) { tl.counts.trees = treeLayer.userData.addTrees(tl.key, parseTrees(ex.trees)); yield; }
+      if (bikes && ex.bikes) { tl.counts.bikes = bikes.addTile(tl.key, ex.bikes); yield; }
       grassTile(tl);
     };
     // lake mirror: skip ground tiles, tiles far from the water (aabb distance) and fine detail (same rules as the v1 city)
@@ -250,12 +265,13 @@ async function init() {
       for (const o of tl.other) if (isNoCol(o) || small(o) || /^Ground_Base/.test(o.name)) lake.reflectionHide.push(o);
     };
     stream.onDetach = (tl) => {
-      near?.removeTile(tl.key); roofProps?.removeTile(tl.key); treeLayer?.userData.removeTrees?.(tl.key); grass?.removeTile(tl.key);
+      near?.removeTile(tl.key); roofProps?.removeTile(tl.key); bikes?.removeTile(tl.key); treeLayer?.userData.removeTrees?.(tl.key); grass?.removeTile(tl.key);
       if (!lake) return;
       const dead = new Set([...(tl.gone?.dead || []), ...tl.other]), r = lake.reflectionHide;
       for (let i = r.length - 1; i >= 0; i--) if (dead.has(r[i])) r.splice(i, 1);
       for (const m of tl.gone?.alive || []) mirrorRule(m);
     };
+    if (params.get('lmcull') !== '0') app.lmCull = installLandmarkCull(landmarks, stream); // landmarks only where their tile is attached (after the hooks above; before prime)
     const sp = spawnXZ();
     ui.setProgress(0.8, 'Đang tải khu phố');
     await stream.prime(sp.x, sp.z, CFG.stream.spawnR, stage.camera, (p) => ui.setProgress(0.8 + p * 0.15, 'Đang tải khu phố'));
@@ -299,7 +315,7 @@ async function init() {
     setRoofProps(true, ...roofProps.paintRange());
     lake?.reflectionHide.push(roofProps.root);
   }
-  app.near = near; app.roofProps = roofProps;
+  app.near = near; app.roofProps = roofProps; app.bikes = bikes;
 
   // --- bird
   // D19: character (URL ?char=, else saved, else Chim Lạc); the others load on demand when picked on the start screen
@@ -359,21 +375,92 @@ async function warmUp(scenery, treeGroup, extra = null) {
   const off = [];
   for (const root of extra ? [scenery, extra] : [scenery]) root.traverse((o) => { if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; off.push(o); } });
   const wt = treeGroup?.userData.warm;
-  near?.warm(true); roofProps?.warm(true);
+  near?.warm(true); roofProps?.warm(true); bikes?.warm(true);
   try {
     for (let i = 0; i < 3; i++) player.updateCamera(1 / 60); // camera at the spawn, so the grass/trees primed are the ones seen first
     grass?.prime(cam);
     wt?.(true);
     const dbg = params.has('glsldebug'), t0 = performance.now();
     r.getContext().canvas.addEventListener('webglcontextlost', () => console.warn('GLSLDBG context lost at ' + Math.round(performance.now() - t0) + ' ms'));
-    try { await r.compileAsync(stage.scene, cam); } catch (e) { console.warn('compileAsync:', e?.message || e); }
+    const sp = dbg ? shaderProbe(r, t0) : null;
+    // post-process pass materials are not in the scene: compile them in parallel too (?warmfx=0 = old behaviour, A/B)
+    const fx = params.get('warmfx') !== '0' ? passScene(stage.composer) : null;
+    try { await Promise.all([r.compileAsync(stage.scene, cam), fx && r.compileAsync(fx, cam)]); } catch (e) { console.warn('compileAsync:', e?.message || e); }
     if (dbg) console.warn('GLSLDBG compileAsync done ' + Math.round(performance.now() - t0) + ' ms');
-    for (let i = 0; i < 2; i++) { stage.render(); r.getContext().finish(); if (dbg) console.warn('GLSLDBG render ' + i + ' done ' + Math.round(performance.now() - t0) + ' ms'); }
+    sp?.mark('compile');
+    for (let i = 0; i < 2; i++) { stage.render(); r.getContext().finish(); if (dbg) console.warn('GLSLDBG render ' + i + ' done ' + Math.round(performance.now() - t0) + ' ms'); sp?.mark('render' + i); }
+    sp?.done(stage.scene);
   } finally {
     wt?.(false);
-    near?.warm(false); roofProps?.warm(false);
+    near?.warm(false); roofProps?.warm(false); bikes?.warm(false);
     for (const o of off) o.frustumCulled = true;
   }
+}
+
+// A throwaway scene holding one quad per post-process material (passes keep them in fields, FullScreenQuads, or arrays like the
+// bloom blur list), so compileAsync can build those programs in the background with the scene's.
+function passScene(composer) {
+  const s = new THREE.Scene(), g = new THREE.PlaneGeometry(1, 1), seen = new Set();
+  const add = (m) => { if (m?.isMaterial && !seen.has(m)) { seen.add(m); const o = new THREE.Mesh(g, m); o.frustumCulled = false; s.add(o); } };
+  const scan = (v, d) => {
+    if (!v || typeof v !== 'object' || d > 1) return;
+    if (v.isMaterial) add(v); else if (Array.isArray(v)) v.forEach((x) => scan(x, d + 1)); else if (v.material?.isMaterial) add(v.material);
+  };
+  for (const p of composer?.passes || []) if (p.enabled !== false) for (const k of Object.keys(p)) scan(p[k], 0);
+  return seen.size ? s : null;
+}
+
+// ?glsldebug=1: which programs the warm-up builds, in which phase (compile / render0 / render1); ?glsldebug=2 also blocks after
+// every link so each program's own compile+link time is measured (serial, slower total). Result: window.__shaderStats (shadercost harness).
+function shaderProbe(r, t0) {
+  const gl = r.getContext(), lp = gl.linkProgram, recs = new Map(), serial = params.getAll('glsldebug').includes('2');
+  const marks = {}; let phase = 'compile';
+  gl.linkProgram = function (p) {
+    const t = performance.now(); lp.call(gl, p);
+    if (serial) gl.getProgramParameter(p, gl.LINK_STATUS);
+    recs.set(p, { phase, at: Math.round(t - t0), ms: serial ? Math.round(performance.now() - t) : null });
+  };
+  return {
+    mark(name) { marks[name] = Math.round(performance.now() - t0); phase = name === 'compile' ? 'render0' : name === 'render0' ? 'render1' : 'late'; },
+    done(scene) {
+      gl.linkProgram = lp;
+      const label = new Map();
+      scene.traverse((o) => {
+        for (const m of o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []) {
+          const p = r.properties.get(m).currentProgram; if (!p) continue;
+          const e = label.get(p) || { mats: new Set(), key: m.customProgramCacheKey?.() || '' }; e.mats.add(m.name || m.type); label.set(p, e);
+        }
+      });
+      const progs = r.info.programs.map((p) => {
+        const rec = recs.get(p.program) || {}, l = label.get(p), sh = gl.getAttachedShaders(p.program) || [];
+        const len = sh.map((s) => (gl.getShaderSource(s) || '').length);
+        return { name: p.name, key: l?.key || '', mats: l ? [...l.mats].slice(0, 4).join(',') : '', phase: rec.phase || 'before', at: rec.at, ms: rec.ms, vs: len[0], fs: len[1] };
+      });
+      window.__shaderStats = { q: stage.quality, startMs: Math.round(t0), marks, programs: progs.length, list: progs };
+      console.warn('GLSLDBG programs ' + progs.length + ' marks ' + JSON.stringify(marks));
+    },
+  };
+}
+
+// Landmark LOD (pipeline/landmarks build_landmarks.make_lod): each node has <Node>_LOD0 + <Node>_LOD1 children -> one THREE.LOD
+// (LOD1 from `dist` m). LOD1 meshes are render-only (never collided, no grass blades); LOD0 stays the collision mesh even when
+// hidden. Colliders / grass ground stay outside the pair. Old glb without _LOD names: nothing changes. Returns the LOD count.
+function landmarkLods(root, dist) {
+  const pairs = [];
+  root.traverse((o) => {
+    const m = /^(.+)_LOD0$/.exec(o.name);
+    const l1 = m && o.parent?.children.find((c) => c.name === m[1] + '_LOD1');
+    if (l1) pairs.push([o, l1, m[1]]);
+  });
+  for (const [l0, l1, base] of pairs) {
+    const lod = new THREE.LOD();
+    lod.name = base + '_LOD';
+    l0.parent.add(lod); // identity under the node root: the switch distance is measured from the node origin
+    lod.addLevel(l0, 0);
+    lod.addLevel(l1, dist, 0.05);
+    l1.traverse((o) => { if (o.isMesh) o.userData.renderOnly = true; });
+  }
+  return pairs.length;
 }
 
 // Lake mirror: tile meshes farther than this from the water's bounding box are left out of the reflection (v1: 450 m from the lake centre).
@@ -571,7 +658,7 @@ function tick(now) {
   stream?.update(stage.camera, player.pos, dt);
   const c1 = performance.now();
   grass?.update(stage.camera, dt);
-  near?.update(stage.camera); roofProps?.update(stage.camera);
+  near?.update(stage.camera); roofProps?.update(stage.camera); bikes?.update(stage.camera);
   const c2 = performance.now();
   stage.render();
   const c3 = performance.now();

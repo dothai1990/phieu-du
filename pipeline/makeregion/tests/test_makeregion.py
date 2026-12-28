@@ -2,7 +2,7 @@
 
   python -m pipeline.makeregion.tests.test_makeregion
 """
-import hashlib, json, os, shutil, struct, sys, tempfile, unittest
+import hashlib, json, os, shutil, struct, sys, tempfile, types, unittest
 
 from ...regionsetup import net
 from ...regionsetup.geocode import resolve
@@ -106,7 +106,11 @@ class Markers(unittest.TestCase):
         P.set(step="osm", state="running", msg_vi="Tải bản đồ 1/6", sub=0.5)
         d = json.load(open(pp, encoding="utf-8"))
         self.assertEqual((d["state"], d["step"], d["stepIndex"], d["msg_vi"]), ("running", "osm", 3, "Tải bản đồ 1/6"))
-        self.assertEqual(set(d), {"state", "step", "stepIndex", "steps", "pct", "msg_vi", "etaS", "startedAt", "regionId", "error_vi", "logTail"})
+        self.assertEqual(set(d), {"state", "step", "stepIndex", "steps", "pct", "msg_vi", "etaS", "startedAt", "regionId", "error_vi", "logTail",
+                                  "waiting", "tiles", "summary"})
+        P.set_tiles(["0_0", "1_0"], "build")
+        P.set_tiles(["0_0"], "done")
+        self.assertEqual(json.load(open(pp, encoding="utf-8"))["tiles"], [{"k": "0_0", "s": "done"}, {"k": "1_0", "s": "build"}])
         self.assertFalse(P.cancelled())
         open(pp + ".cancel", "w").close()
         self.assertRaises(core.Cancelled, P.check_cancel)
@@ -185,13 +189,12 @@ class Publish(unittest.TestCase):
 
 
 class Hooks(unittest.TestCase):
-    def test_empty_glb(self):
-        b = hooks.empty_glb()
-        magic, ver, n = struct.unpack("<4sII", b[:12])
-        self.assertEqual((magic, ver, n, len(b) % 4), (b"glTF", 2, len(b), 0))
-        jl, typ = struct.unpack("<I4s", b[12:20])
-        self.assertEqual(typ, b"JSON")
-        self.assertEqual(json.loads(b[20:20 + jl])["scenes"], [{"nodes": []}])
+    def test_has_lake(self):
+        d = tempfile.mkdtemp()
+        rc = types.SimpleNamespace(base_osm_dir=lambda: d)
+        self.assertFalse(hooks.has_lake(rc))
+        json.dump({"elements": [{"type": "relation", "tags": {"water": "lake"}}]}, open(os.path.join(d, "water.json"), "w"))
+        self.assertTrue(hooks.has_lake(rc))
 
     def test_gen_files_parsed(self):
         g = S.gen_files()

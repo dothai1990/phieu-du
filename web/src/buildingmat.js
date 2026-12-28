@@ -6,6 +6,10 @@
 // lot differs. Detail is averaged out by pixel footprint (fwidth) so far buildings do not shimmer.
 import * as THREE from 'three';
 import { giU, GI_VERT_DECL, GI_VERT, GI_FRAG_DECL, GI_FRAG } from './gi.js';
+import { WD, wdWatch, WD_WALL_DECL, WD_WALL, WD_NORMAL, WD_ROUGH } from './walldetail.js';   // walldetail: close-range wall materials
+import { intU, INT_ON, INT_DECL, INT_FAR_VIEW, INT_FAR_ATWIN, INT_FAR_STORE, INT_FAR_APPLY } from './interior.js';   // [interior] rooms behind window glass
+import { GLASS_DECL, GLASS_MODERN, GLASS_ROOM, GLASS_TINT, GLASS_FAR, GLASS_FARGL, GLASS_NRM, GLASS_STREET } from './glass.js';   // [glass] modern curtain walls
+import { fkU, FK_ON, FR_DECL, FR_MAIN, FR_TONE, FR_KIT, FR_AFTER, SH_KIT } from './frenchfacade.js';   // [facades] French + shophouse kits
 
 const Q = new URLSearchParams(location.search);
 const qnum = (k, d) => (Q.has(k) && Number.isFinite(parseFloat(Q.get(k))) ? parseFloat(Q.get(k)) : d);
@@ -13,7 +17,7 @@ const U = {
   uBQ: { value: 0 },                          // 0 low, 1 high, 2 max (stage quality; richer detail only when affordable)
   uSoft: { value: qnum('soft', 1) },
   uPoiDbg: { value: qnum('poidbg', 0) },       // ?poidbg=1: every tube / tập thể lot shows a hashed POI class (preview before the asset rebuild); 2..7 = force class 1..6            // far soft corners + parapet grime (soft=0 off, for A/B)
-  uWx: { value: qnum('wx', 1) },              // weathering strength (wx=0 off, for A/B)
+  uWx: { value: qnum('wx', 0.5) },            // weathering strength (wx=0 off, wx=1 = old full grime; 0.5 since 2026-12-28: cream walls read grey at 1, light_1225 rawe sat 0.18 -> 0.27)
   uNear: { value: 0 },                        // 1 when real near-detail geometry exists: painted balconies/cages are off wherever its 100 m cell is drawn
   uNearG: { value: new THREE.Vector4(0, 0, 1, 1) }, // cell grid of the near-detail visibility texture: (ix0, iz0, nx, nz)
   uNearTex: { value: null },
@@ -25,11 +29,14 @@ const U = {
   uAO: { value: new THREE.Vector4(qnum('aok', 1), qnum('aod', 0.3), qnum('aog', 1.2), qnum('aof', 0.22)) }, // baked AO: ambient strength, direct share, gamma, floor
 };
 
+wdWatch(U.uBQ);   // walldetail: loads its textures when quality >= Cao
+
 const COMMON = /* glsl */`
 varying vec2 vBP; varying vec4 vBA; varying float vEL; varying vec2 vWXZ;
 uniform float uBQ, uWx, uSoft, uNear, uRP, uPoiDbg; uniform vec2 uRPD; uniform vec4 uNearG; uniform sampler2D uNearTex;
 uniform sampler2D uAT, uATN, uATM; uniform float uATOn, uATDelight, uATNOn, uNearWin; uniform vec4 uCntA; uniform vec2 uCntB;
 float gPF = 1.0; float gRP = 1.0; float gH = 0.0; // painted-feature fades (near geometry / roof props), set per pixel in main
+float gCB = 0.0;   // 1 = this wall has real cast balcony slabs + rails in the city mesh (_BA.y += 32, massing round 2): no painted ones
 float gPW = 1.0; float gPWw = 1.0; float gPK1 = 0.0; float gPC = 0.0;   // gPC: POI ground-floor class (0 none, 1 glass, 2 shutter, 3 eatery, 4 office, 5 hotel, 6 civic)                                   // photo windows: 0 where real near-detail window units are drawn
 vec2 gDPX = vec2(0.0), gDPY = vec2(0.0);           // screen derivatives of the wall coordinate (continuous, taken once in main)
 float gGlR = 0.0, gPY = 1.0; vec3 gEm = vec3(0.0); // glass reflection weight, height inside the pane (0 bottom .. 1 top), rare lit interior
@@ -41,7 +48,7 @@ float bn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
 float bx(vec2 q, vec2 hs, float e){ vec2 d = abs(q) - hs; return 1.0 - smoothstep(-e, e, max(d.x, d.y)); }
 `;
 
-const FACADE = /* glsl */`
+const FACADE = /* glsl */`${INT_DECL /* [interior] */}
 vec3 pickCol(float r, vec3 a, vec3 b, vec3 c, vec3 d){ return r < 0.25 ? a : r < 0.5 ? b : r < 0.75 ? c : d; }
 
 // ---------------- D24 photo atlas (web/assets/facade_atlas): real windows, doors and shop fronts cropped from street photos.
@@ -81,7 +88,7 @@ vec4 atWin(float t, float pick, vec2 q, vec2 box, float e, float stretch, float 
     vec2 g = vec2(cl.x, 1.0 - cl.y);
     gm = max(gm, 0.55 * step(r1.y, g.x) * step(g.x, r1.w) * step(r1.z, g.y) * step(g.y, r2.x));
   }
-  cy = cl.y;
+  cy = cl.y;${INT_FAR_ATWIN /* [interior] */}
   if (uATDelight > 0.5) col *= pow(clamp(0.3 / (lum + 0.06), 0.55, 1.9), 0.45);                  // de-light: flatten the sun / shade baked into the photo, the game sun does the lighting
   if (uATNOn > 0.5) {
     vec3 n = textureGrad(uATN, uv, gx, gy).xyz * 2.0 - 1.0;
@@ -133,17 +140,19 @@ void atRun(inout vec3 col, int mode, vec3 wall, float t, float pick, vec2 q, vec
   pc *= 1.0 - 0.5 * (1.0 - smoothstep(0.0, 0.16, topD)) - 0.28 * (1.0 - smoothstep(0.0, 0.1, sideD));
   float gmk = ph.a * gm * k;
   if (pr > 0.8 && pr < 0.93) pc = mix(pc, vec3(0.62, 0.52, 0.42) * (0.55 + 0.5 * fract(pr * 91.0)), clamp(gm * 1.4, 0.0, 0.75)); // curtain behind the glass
-  col = mix(col, pc, ph.a * k);
+  col = mix(col, pc, ph.a * k);${INT_FAR_STORE /* [interior] */}
   gGlR = max(gGlR, gmk * (0.55 + 0.9 * fract(pr * 37.0)));                  // pane-to-pane variation of the reflection
   gPY = cy;
   if (pr > 0.972 && gm > 0.3) gEm += vec3(1.0, 0.76, 0.46) * 0.22 * gmk * (0.6 + fract(pr * 53.0)); // rare lit room
   if (gNW > 0.0) gNW *= k;
 }
 void atFinish(inout vec3 col) {
-  if (gAM > 0) atRun(col, gAM, gAw, gAt, gAp, gAq, gAb, gAe, gAdq, gAr, gAs, gAmr, gAk);
+  if (gAM > 0) atRun(col, gAM, gAw, gAt, gAp, gAq, gAb, gAe, gAdq, gAr, gAs, gAmr, gAk);${INT_FAR_APPLY /* [interior] */}
   if (gBM > 0) atRun(col, 2, vec3(0.0), gBt, gBp, gBq, gBb, gBe, 0.0, 0.0, 0.0, 0.0, gBk);
 }
 
+${GLASS_DECL /* [glass] */}
+${FR_DECL /* [facades] */}
 vec3 facade0(vec2 p, vec3 wall, float seed, float st, float kind, float fh, float L, float e, out float gl) {
   gl = 0.0;
   float u = p.x, v = p.y;
@@ -280,17 +289,11 @@ vec3 facade0(vec2 p, vec3 wall, float seed, float st, float kind, float fh, floa
   if (st > 1.5 && st < 2.5) {
     float ww = min(bwid * 0.42, 1.25), wh = (ground > 0.5 ? gh : fh) * 0.62;
     float sill = ground > 0.5 ? 0.55 : 0.32 * fh;
-    vec2 q = vec2(bxl, fy - sill - wh * 0.5);
+    vec2 q = vec2(bxl, fy - sill - wh * 0.5);${FR_KIT /* [facades] */}
     if (uATOn > 0.5) {                      // photo French window (louvred shutters, casement): fitted into the old opening plus the shutter leaves
       float pk = bh2(vec2(fi * 3.7 + 1.0, seed * 2.1)) * 0.55 + 0.45 * bh2(vec2(bi * 1.3 + fi * 3.7, seed * 2.1));
       atPaint(col, wall, 1.0, pk, q, vec2(min(bwid * 0.85, ww * 1.9), wh), e, 1.0 - smoothstep(0.04, 0.22, e), r2, fract(seed * 0.37) - 0.5);
-      float pil = max(step(u, 0.5), step(L - 0.5, u));
-      col = mix(col, wall * 1.12 + 0.04, pil * 0.6);
-      float band = step(fy, 0.14) * (1.0 - ground) + step(fh - 0.28, fy) * (1.0 - ground);
-      col = mix(col, wall * 1.12 + 0.03, band * 0.7);
-      if (ground > 0.5) col *= 0.92 + 0.08 * step(0.5, fract(v * 2.0));
-      return col;
-    }
+    } else {                                // one tail below for both window paths ([facades]: one kit call site = one inlined copy)
     float win = bx(q, vec2(ww * 0.5, wh * 0.5), e);
     float frame = win - bx(q, vec2(ww * 0.5 - 0.07, wh * 0.5 - 0.07), e);
     vec3 glass = mix(SRGB(48, 62, 76), SRGB(120, 150, 170), smoothstep(-0.4, 0.4, q.y) * 0.5 + 0.2 * r2);
@@ -306,6 +309,7 @@ vec3 facade0(vec2 p, vec3 wall, float seed, float st, float kind, float fh, floa
     col = mix(col, SRGB(240, 238, 228), frame);
     gl = win * (1.0 - clamp(mull, 0.0, 1.0)) * (1.0 - frame);
     col = mix(col, col * 1.15 + 0.05, bx(vec2(bxl, fy - sill + 0.04), vec2(ww * 0.5 + 0.1, 0.05), e));           // sill
+    }${FR_AFTER /* [facades] */}
     float pil = max(step(u, 0.5), step(L - 0.5, u));
     col = mix(col, wall * 1.12 + 0.04, pil * 0.6);
     float band = step(fy, 0.14) * (1.0 - ground) + step(fh - 0.28, fy) * (1.0 - ground);
@@ -314,29 +318,12 @@ vec3 facade0(vec2 p, vec3 wall, float seed, float st, float kind, float fh, floa
     return col;
   }
 
-  // ---------------- modern: even curtain-wall rhythm, one glass tint per building, soft sky reflection, rare lit panes
-  if (st > 2.5 && st < 3.5) {
-    float spandrel = fh * 0.34;
-    float np = max(1.0, floor(L / 1.5 + 0.5)), pw = L / np;
-    float pi = min(floor(u / pw), np - 1.0);
-    float pfu = u - (pi + 0.5) * pw;
-    float pr = bh2(vec2(pi + seed * 9.0, fi + ground * 5.0));
-    vec3 tint = pickCol(fract(seed * 0.29), SRGB(70, 96, 112), SRGB(78, 100, 98), SRGB(88, 100, 116), SRGB(64, 84, 100));
-    float refl = smoothstep(0.35, 0.9, bn(vec2(u * 0.09 + v * 0.05, v * 0.11 + seed)));          // broad sky reflection across many panes
-    vec3 glass = mix(tint, SRGB(176, 196, 208), refl * 0.55 + 0.1 * smoothstep(0.0, 1.0, (fy - spandrel) / max(fh - spandrel, 0.5)));
-    glass *= 0.94 + 0.12 * pr;
-    glass = mix(glass, SRGB(240, 212, 150), step(0.99, pr) * 0.35);
-    float inb = bx(vec2(0.0, fy - (spandrel + fh - 0.18) * 0.5), vec2(1.0, (fh - 0.18 - spandrel) * 0.5), e);
-    float mull = 1.0 - bx(vec2(pfu, 0.0), vec2(pw * 0.5 - 0.035, 1.0), e);
-    float gband = inb * (1.0 - mull);
-    if (ground > 0.5) { gband = bx(vec2(0.0, v - (gh - 0.5 + 0.5) * 0.5), vec2(1.0, (gh - 1.0) * 0.5), e) * (1.0 - (1.0 - bx(vec2(pfu * 0.5, 0.0), vec2(pw * 0.25 - 0.03, 1.0), e))); }
-    col = mix(col, glass, gband);
-    col = mix(col, SRGB(210, 212, 210) * 0.8, mull * inb * 0.8);                                  // frames
-    col = mix(col, col * 0.86, (1.0 - inb) * 0.3 * (1.0 - ground) + (1.0 - ground) * step(spandrel, fy) * step(fy, spandrel + 0.1) * 0.25);
-    gl = gband;
+  // ---------------- modern [glass]: curtain wall / ribbon / punched windows, tinted glass, frames, dirt (web/src/glass.js)
+  if (st > 2.5 && st < 3.5) {${GLASS_MODERN}${GLASS_ROOM}
     return col;
   }
 
+${SH_KIT /* [facades] */}
   // ---------------- tube house / old house / tập thể: windows with balcony, cage, shutter, AC, laundry
   float old = step(0.5, st) * step(st, 1.5);
   float tt = step(3.5, st);
@@ -404,9 +391,9 @@ vec3 facade0(vec2 p, vec3 wall, float seed, float st, float kind, float fh, floa
     col = mix(col, iron, clamp(edge + cage * grid * 0.7, 0.0, 1.0) * 0.9);
   }
   // balcony slab + rail at the sill of some lots
-  if (fvar > 0.7 && tt < 0.5 && old < 0.5 && uATOn > 0.5 && uCntB.x > 1.5) {   // one balcony cell would stretch over whole walls
+  if (fvar > 0.7 && tt < 0.5 && old < 0.5 && gCB < 0.5 && uATOn > 0.5 && uCntB.x > 1.5) {   // one balcony cell would stretch over whole walls
     atPanelB(col, 4.0, 0.0, vec2(u - L * 0.5, fy - 0.45), vec2(max(L - 0.3, 1.0), 0.95), e, gPF);
-  } else if (fvar > 0.7 && tt < 0.5 && old < 0.5) {
+  } else if (fvar > 0.7 && tt < 0.5 && old < 0.5 && gCB < 0.5) {
     float slab = bx(vec2(u - L * 0.5, fy - 0.1), vec2(L * 0.5 - 0.15, 0.12), e) * gPF;
     float rail = bx(vec2(u - L * 0.5, fy + 0.45), vec2(L * 0.5 - 0.15, 0.4), e) * step(0.5, fract(u * 5.0)) * gPF;
     col = mix(col, wall * 0.75, slab);
@@ -490,6 +477,7 @@ vec3 weatherWall(vec3 c, vec2 p, float seed, float st, float kind, float fh, flo
   float gate = smoothstep(0.6, 1.0, wk) * step(0.4, pl) * (kind > 1.5 ? 0.0 : 1.0);
   float outer = smoothstep(thr, thr + 0.02, x) * gate;
   float inner = smoothstep(thr + 0.03, thr + 0.05, x) * gate;
+  gWPeel = inner;   // walldetail: photo brick here
   float row = floor(v / 0.075);
   vec2 bc = vec2(u / 0.22 + 0.5 * row, row);
   float mortar = max(step(fract(bc.x), 0.07), step(fract(v / 0.075), 0.14));
@@ -524,7 +512,8 @@ vec3 facade(vec2 p, vec3 wall, float seed, float st, float kind, float fh, float
   vec3 w = weatherWall(wall, p, seed, st, kind, fh, L, dq, wk);
   gAM = 0; gBM = 0;
   vec3 col = facade0(p, w, seed, st, kind, fh, L, e, gl);
-  atFinish(col);
+  atFinish(col);${GLASS_TINT /* [glass] */}
+  gWM = wdWallMask(col, w);   // walldetail: plain-wall share of the pixel
   col = wxDesat(col, 0.3 * wk);                           // faded paint, dull signs and shutters
   return col * (1.0 - 0.06 * wk);
 }
@@ -534,12 +523,13 @@ vec3 facade(vec2 p, vec3 wall, float seed, float st, float kind, float fh, float
 const GLASS_REFL = /* glsl */`
 #if defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_CUBE_UV )
 if (gGlR > 0.003) {
-  float nvG = saturate(dot(geometryNormal, geometryViewDir));
+  vec3 nG = geometryNormal;${GLASS_NRM}
+  float nvG = saturate(dot(nG, geometryViewDir));
   float frG = 0.06 + 0.94 * pow(1.0 - nvG, 5.0);
-  vec3 radG = getIBLRadiance(geometryViewDir, geometryNormal, 0.16);
-  float ryG = inverseTransformDirection(reflect(-geometryViewDir, geometryNormal), viewMatrix).y;
+  vec3 radG = getIBLRadiance(geometryViewDir, nG, 0.16);
+  vec3 rwG = inverseTransformDirection(reflect(-geometryViewDir, nG), viewMatrix); float ryG = rwG.y;
   radG = mix(radG, radG * vec3(0.24, 0.23, 0.22) + 0.01, smoothstep(0.42, -0.1, ryG) * 0.85);   // reflected ray goes down: street + facades across
-  radG *= mix(0.5, 1.0, smoothstep(0.0, 0.5, gPY));                                              // lower part of the pane mirrors the buildings opposite
+  radG *= mix(0.5, 1.0, smoothstep(0.0, 0.5, gPY));${GLASS_STREET}                                              // lower part of the pane mirrors the buildings opposite
   reflectedLight.indirectSpecular += radG * (0.05 + 1.1 * frG) * gGlR;
 }
 #endif
@@ -607,7 +597,7 @@ function patch(mat, kind) {
   mat.userData.bldgPatched = true;
   mat.roughness = 0.9; mat.metalness = 0;
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uAT: U.uAT, uATN: U.uATN, uATM: U.uATM, uATOn: U.uATOn, uATDelight: U.uATDelight, uATNOn: U.uATNOn, uNearWin: U.uNearWin, uCntA: U.uCntA, uCntB: U.uCntB, uBQ: U.uBQ, uWx: U.uWx, uSoft: U.uSoft, uPoiDbg: U.uPoiDbg, uNear: U.uNear, uNearG: U.uNearG, uNearTex: U.uNearTex, uRP: U.uRP, uRPD: U.uRPD });
+    Object.assign(sh.uniforms, { uAT: U.uAT, uATN: U.uATN, uATM: U.uATM, uATOn: U.uATOn, uATDelight: U.uATDelight, uATNOn: U.uATNOn, uNearWin: U.uNearWin, uCntA: U.uCntA, uCntB: U.uCntB, uBQ: U.uBQ, uWx: U.uWx, uSoft: U.uSoft, uPoiDbg: U.uPoiDbg, uNear: U.uNear, uNearG: U.uNearG, uNearTex: U.uNearTex, uRP: U.uRP, uRPD: U.uRPD }, WD.uniforms, intU, fkU);   // walldetail uniforms; [interior] intU; [facades] fkU
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 _ba; attribute float _bl; attribute float _el;\nvarying vec2 vBP; varying vec4 vBA; varying float vEL; varying vec2 vWXZ;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n vBP = vec2(uv.x, 1.0 - uv.y); vBA = vec4(_ba, _bl); vEL = _el; vWXZ = (modelMatrix * vec4(transformed, 1.0)).xz;');
@@ -618,20 +608,21 @@ function patch(mat, kind) {
         gPF = 1.0 - on; gPW = on;   // gPW holds the near flag until kd is known (below)
       }
       vec2 bp = vBP; float aa = max(fwidth(bp.x), fwidth(bp.y));
-      gDPX = dFdx(bp); gDPY = dFdy(bp);
+      gDPX = dFdx(bp); gDPY = dFdy(bp);${INT_FAR_VIEW /* [interior] */}
       float e = max(aa * 0.7, 0.012);
-      float sk = vBA.y; float kd = floor((sk + 0.5) / 8.0); float sty = floor(sk - kd * 8.0 + 0.5);
+      float sk = vBA.y; gCB = step(31.5, sk); sk -= 32.0 * gCB; float kd = floor((sk + 0.5) / 8.0); float sty = floor(sk - kd * 8.0 + 0.5);${FR_MAIN /* [facades] */}
       gPK1 = uNear > 0.5 ? gPW * uNearWin * step(0.5, kd) * step(sty, 4.5) : 0.0;   // kind-1 rule, applied per floor row in facade()
       gPW = uNear > 0.5 ? 1.0 - gPW * uNearWin * step(kd, 0.5) : 1.0;   // front walls: no painted photo window where the real window units are drawn
       float gGl = 0.0;
       vec3 wc = vColor.rgb;
-      float Lw = vEL > 0.5 ? vEL : vBA.w;               // _EL (bevel-aware wall length) when the pipeline provides it
+      float Lw = vEL > 0.5 ? vEL : vBA.w;               // _EL (bevel-aware wall length) when the pipeline provides it${FR_TONE /* [facades] */}
       gPC = floor(vBA.z / 8.0); float fhz = vBA.z - 8.0 * gPC;   // _BA.z = floorH + 8 * POI class (pipeline/bldg.py ex_fh)
       if (uPoiDbg > 0.5) gPC = uPoiDbg > 1.5 ? uPoiDbg - 1.0 : floor(fract(vBA.x * 0.917 + 0.13) * 7.0);
       vec3 cc = facade(bp, wc, vBA.x, sty, kd, max(fhz, 2.5), max(Lw, 1.0), e, gGl);
       gH = wallBump(bp, vBA.x, sty, kd, max(fhz, 2.5), aa);
+      cc = wdWall(cc, bp, vBA.x, sty, kd, max(fhz, 2.5), max(Lw, 1.0), aa);   // walldetail: photo detail, grime, glass panes
       float fade = smoothstep(0.25, 1.1, aa);
-      cc = mix(cc, facadeFar(wc, sty, kd), fade); gGl *= 1.0 - fade;
+      cc = mix(cc, facadeFar(wc, sty, kd)${GLASS_FAR /* [glass] */}, fade); gGl *= 1.0 - fade;
       if (uSoft > 0.0) {   // soft corners at any distance: the band widens with the pixel size so a far corner keeps a ~2 px dark/rounded edge
         float cdc = bp.x > Lw + 0.1 ? 99.0 : max(min(bp.x, Lw - bp.x), 0.0);   // u past _EL (walls cut at 63 m) is not a corner
         float rS = max(0.28, aa * 1.8);
@@ -644,7 +635,7 @@ function patch(mat, kind) {
         float tr = step(1.5, kd) * (1.0 - step(2.5, kd));                  // slabs / parapet trim: soot + rain grime
         cc *= 1.0 - 0.2 * uSoft * tr * (0.35 + 0.65 * bn(vec2(bp.x * 0.7 + vBA.x * 5.0, 1.0 + bp.y * 0.5)));
       }
-      gGlR *= 1.0 - fade; gNW *= 1.0 - fade; gEm *= 1.0 - fade;
+      gGlR *= 1.0 - fade;${GLASS_FARGL /* [glass] */} gNW *= 1.0 - fade; gEm *= 1.0 - fade;
       gGl = max(gGl, gGlR);
       diffuseColor.rgb = cc;` : `
       gRP = uRP > 0.5 ? smoothstep(uRPD.x, uRPD.y, length(vViewPosition)) : 1.0;
@@ -656,7 +647,7 @@ function patch(mat, kind) {
       cc = mix(cc, roofBase(rc, vBA.x, vBA.y, vBA.z) * 0.86, smoothstep(0.3, 1.2, aa));
       diffuseColor.rgb = cc;`;
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + COMMON + (kind === 'facade' ? FACADE : ROOF))
+      .replace('#include <common>', '#include <common>\n' + COMMON + (kind === 'facade' ? WD_WALL_DECL + FACADE + WD_WALL : ROOF))
       .replace('#include <map_fragment>', body)
       .replace('#include <color_fragment>', '')
       .replace('#include <normal_fragment_maps>', kind === 'facade' ? `#include <normal_fragment_maps>
@@ -670,14 +661,14 @@ function patch(mat, kind) {
       }
       { vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition); float dhx = dFdx(gH), dhy = dFdy(gH);
         vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx); float det = dot(dpx, r1);
-        normal = normalize(abs(det) * normal - sign(det) * (dhx * r1 + dhy * r2)); }` : '#include <normal_fragment_maps>')
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.2, gGl);')
+        normal = normalize(abs(det) * normal - sign(det) * (dhx * r1 + dhy * r2)); }` + WD_NORMAL : '#include <normal_fragment_maps>')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.2, gGl);' + (kind === 'facade' ? WD_ROUGH : ''))
       .replace('#include <emissivemap_fragment>', kind === 'facade' ? '#include <emissivemap_fragment>\n totalEmissiveRadiance += gEm;' : '#include <emissivemap_fragment>')
       .replace('#include <lights_fragment_end>', kind === 'facade' ? '#include <lights_fragment_end>\n' + (Q.get('gr') === '0' ? '' : GLASS_REFL) : '#include <lights_fragment_end>');
     if (Q.get('atn') === '0') sh.fragmentShader = sh.fragmentShader.replaceAll('uATNOn > 0.5', 'false');
     if (Q.has('atcode')) { let i = 0; const m = parseInt(Q.get('atcode')); sh.fragmentShader = sh.fragmentShader.replaceAll('uATOn > 0.5', () => ((m >> i++) & 1 ? 'uATOn > 0.5' : 'false')); }   // debug: bitmask of photo-window sites kept
   };
-  mat.customProgramCacheKey = () => 'bldg-' + kind + '-v7';
+  mat.customProgramCacheKey = () => 'bldg-' + kind + '-v7wd' + (INT_ON ? 'i1' : '') + 'g1' + (FK_ON ? 'fk1' : '');   // [interior] [facades]
   mat.needsUpdate = true;
 }
 
@@ -706,6 +697,27 @@ export const setNearDetail = (on, tex, grid) => { U.uNear.value = on ? 1 : 0; if
 export const setRoofProps = (on, d0, d1) => { U.uRP.value = on ? 1 : 0; if (d0) U.uRPD.value.set(d0, d1); };
 export const aoUniform = U.uAO.value; // (ambient strength, direct share, gamma, floor): tuned live via app.ao
 
+// Wraps one material with the baked _ao / _gi light (see setupAO). Needs `_ao` + `_gi` on every mesh that draws it (a missing attribute reads 0).
+// Exported for materials.js: the batched Ground_* group meshes use the ground-offset clone of a material, which no tile root holds (2026-12-25).
+export function wrapAO(m) {
+  if (m.userData.aoWrapped) return;
+  m.userData.aoWrapped = true;
+  const prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
+  m.onBeforeCompile = function (sh, r) {
+    prev.call(this, sh, r);
+    sh.uniforms.uAO = U.uAO; sh.uniforms.uGI = giU.uGI; sh.uniforms.uGIc = giU.uGIc;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float _ao; varying float vAOv; ' + GI_VERT_DECL)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n vAOv = _ao;' + GI_VERT);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vAOv; uniform vec4 uAO; ' + GI_FRAG_DECL)
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ float a = mix(1.0, mix(uAO.w, 1.0, pow(clamp(vAOv, 0.0, 1.0), uAO.z)), uAO.x);\n reflectedLight.indirectDiffuse *= a; reflectedLight.indirectSpecular *= a; reflectedLight.directDiffuse *= mix(1.0, a, uAO.y); }' + GI_FRAG);
+  };
+  const base = key();
+  m.customProgramCacheKey = () => base + '+ao+gi1';
+  m.needsUpdate = true;
+}
+
 // Baked per-vertex light (pipeline ao.py + gi.py) on Bldg_*/Ground_*/Near_*/Detail_* meshes: _AO (sky visibility, 0 occluded .. 1 open)
 // scales the indirect light fully and the sun a little (dark alleys); _GI (one bounce of the default sun, D31) adds warm fill; plus a
 // wall-foot contact shadow (gi.js). Call after every other material patch (it wraps their onBeforeCompile). No _AO in the file -> nothing
@@ -727,24 +739,7 @@ export function setupAO(root) {
     if (!ga._gi) o.geometry.setAttribute('_gi', new THREE.BufferAttribute(new Float32Array(n), 1));
   }
   if (!mats.size) return 0;
-  for (const m of mats) {
-    if (m.userData.aoWrapped) continue;
-    m.userData.aoWrapped = true;
-    const prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
-    m.onBeforeCompile = function (sh, r) {
-      prev.call(this, sh, r);
-      sh.uniforms.uAO = U.uAO; sh.uniforms.uGI = giU.uGI; sh.uniforms.uGIc = giU.uGIc;
-      sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute float _ao; varying float vAOv; ' + GI_VERT_DECL)
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\n vAOv = _ao;' + GI_VERT);
-      sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying float vAOv; uniform vec4 uAO; ' + GI_FRAG_DECL)
-        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ float a = mix(1.0, mix(uAO.w, 1.0, pow(clamp(vAOv, 0.0, 1.0), uAO.z)), uAO.x);\n reflectedLight.indirectDiffuse *= a; reflectedLight.indirectSpecular *= a; reflectedLight.directDiffuse *= mix(1.0, a, uAO.y); }' + GI_FRAG);
-    };
-    const base = key();
-    m.customProgramCacheKey = () => base + '+ao+gi1';
-    m.needsUpdate = true;
-  }
+  for (const m of mats) wrapAO(m);
   return mats.size;
 }
 

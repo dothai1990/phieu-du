@@ -1,0 +1,1 @@
+{"url": "https://commons.wikimedia.org/w/api.php?action=query&format=json&list=geosearch&gsnamespace=6&gslimit=100&gsradius=220&gscoord=21.034228|105.858274", "data": {"batchcomplete": "", "query": {"geosearch": [{"pageid": 63462758, "ns": 6, "title": "File:Alley near the Red River in Hanoi 12.jpg", "lat": 21.032576, "lon": 105.859383, "dist": 216.8, "primary": ""}]}}}

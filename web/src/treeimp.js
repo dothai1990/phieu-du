@@ -5,6 +5,7 @@ import * as THREE from 'three';
 export const NV = 8;          // azimuth views
 export const TS = 160;        // tile size in px
 export const EL = 25 * Math.PI / 180; // camera elevation of the baked views
+export const MIP = new URLSearchParams(location.search).get('impmip') !== '0';
 
 const VS = `
 varying vec2 vUv; varying vec3 vN; varying vec4 vCol;
@@ -47,8 +48,10 @@ export function bakeImpostor(renderer, parts) {
   }
   const hw = rr * 1.03, pad = (vmax - vmin) * 0.02;
   vmax += pad; vmin -= pad;
+  // 2026-12-24: mipmapped. Without mips a far impostor (4x minified at 250 m) samples random texels and the alpha cut sparkles
+  // every frame under TAA jitter / camera motion ("trees flicker at a distance"). ?impmip=0 = old (A/B).
   const mk = (srgb) => {
-    const rt = new THREE.WebGLRenderTarget(NV * TS, TS, { depthBuffer: true, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    const rt = new THREE.WebGLRenderTarget(NV * TS, TS, { depthBuffer: true, generateMipmaps: MIP, minFilter: MIP ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter, magFilter: THREE.LinearFilter });
     rt.texture.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     return rt;
   };

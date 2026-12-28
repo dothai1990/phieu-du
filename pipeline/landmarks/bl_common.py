@@ -457,6 +457,33 @@ def ccw(pts):
     return pts if area > 0 else pts[::-1]
 
 
+def shrink_images(cache_dir, cap_for):
+    """Downscale every file-backed image larger than cap_for(name) px (None = keep) to a cached JPEG and repoint the
+    image at it, so the glb embeds the small copy. Returns {name: [old_px, new_px]}."""
+    os.makedirs(cache_dir, exist_ok=True)
+    done = {}
+    for im in list(bpy.data.images):
+        cap = cap_for(im.name)
+        w, h = im.size
+        if not cap or not im.filepath or max(w, h) <= cap:
+            continue
+        f = cap / max(w, h)
+        nw, nh = max(1, round(w * f)), max(1, round(h * f))
+        out = os.path.join(cache_dir, "%s_%d.jpg" % (bpy.path.clean_name(im.name), cap))
+        if not os.path.exists(out):
+            c = im.copy()
+            c.scale(nw, nh)
+            c.filepath_raw = out[:-4] + ".tmp.jpg"
+            c.file_format = "JPEG"
+            c.save()
+            bpy.data.images.remove(c)
+            os.replace(out[:-4] + ".tmp.jpg", out)
+        im.filepath = out
+        im.reload()
+        done[im.name] = [max(w, h), max(im.size)]
+    return done
+
+
 def export_glb(path, draco=True, animations=False, objs=None):
     """Atomic glb export (+Y up). Draco only for static meshes."""
     tmp = path[:-4] + ".tmp.glb"

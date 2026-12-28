@@ -1,7 +1,9 @@
 """Validate the D18 tile export (S1): python pipeline/check_tiles.py [--region ha-noi] [--fast] [--no-v1]
 Pure Python (reads GLB JSON chunks only). `--stage DIR` = validate staged P3a tiles (DIR/regions/<id>/, see build_city.py --region) instead of web/assets. Checks: region.json/tile.json/manifest v2 schema, files + bytes + sha256 (skip sha with --fast),
 every cell exactly once and in its own tile, tile glb carry no images and only materials present in materials.glb, per-node triangle counts and
-attribute sets equal the v1 single files (city.glb, near_detail.glb), props/trees union == v1 roofprops.json/trees.json. Exit 1 on any error."""
+attribute sets equal the v1 single files (city.glb, near_detail.glb), props/trees union == v1 roofprops.json/trees.json. Exit 1 on any error.
+D31 clutter: a tile near.glb node Near_<c>_NoCol also holds the cell's Near_<c>_Clut / _ClutW npz (facade clutter, pole tangles); v1 near_detail.glb has none,
+so the near comparison with v1 allows exactly that: nodes of clutter-only cells, and tris between v1 and v1 + the clutter npz tris of data/work/cells."""
 import json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -9,6 +11,7 @@ sys.path.insert(0, HERE)
 import tiles as TL  # noqa: E402
 
 ERR, WARN = [], []
+LEGACY_CLUT_RE = re.compile(r"^(Clut|ClutW)_(-?\d+)_(-?\d+)(_NoCol)?$")      # D31 first test build named the clutter nodes like this (current code merges them into Near_<c>_NoCol)
 
 
 def err(m):
@@ -17,6 +20,20 @@ def err(m):
 
 def load(p):
     return json.load(open(p, encoding="utf8"))
+
+
+def clutter_tris(cdir):
+    """{Near_<c>_NoCol: triangles of its Near_<c>_Clut + Near_<c>_ClutW npz} of a cells dir (D31 clutter layer); None when the dir does not exist."""
+    if not os.path.isdir(cdir):
+        return None
+    import numpy as np
+    out = {}
+    for f in os.listdir(cdir):
+        m = re.match(r"^Near_(-?\d+)_(-?\d+)_Clut(W?)\.npz$", f)
+        if m:
+            nm = "Near_%s_%s_NoCol" % m.group(1, 2)
+            out[nm] = out.get(nm, 0) + int(np.load(os.path.join(cdir, f))["pos"].size // 9)
+    return out
 
 
 def node_attrs(path):
@@ -67,6 +84,81 @@ def overflow(path, rc, strict_ground=False):
     return out
 
 
+SHIFT_KINDS = ("Bldg", "Detail", "Near")      # nodes whose cell is picked by the lot (v1: one point of the lot, tiles: owner tile of its buildings, cell clamped into the tile): lots at tile edges change cell
+V1_ONLY = ("Ground_Base",)                    # v1 single base quad; tiles carry Ground_Base_<tx>_<tz> (rect - water) instead
+BAKED = {"_AO", "_GI"}                        # D31 baked light: tile near nodes carry it (build_city passes the height map), v1 step_near does not
+SUM_TOL, MOVE_TOL, NODE_FRAC = 0.001, 0.03, 0.03   # shift kinds: total within 0.1 % (measured 3 of 1.04M tris); tris that changed cell <= 3 % (measured 1.7 %); one-sided nodes <= 3 % of nodes (measured 1.3 %)
+RIM, GROUND_MAX, GROUND_LOW = 2, 3.0, 8                        # tile grid = bbox rounded up to whole tiles: Ground nodes only in tiles lie <= 2 cells from the grid edge; D31 street ground (kerbs, 1.4 m pavement, paint) is 2.4x v1 (limit 3x); a tile Ground node may lose <= 8 tris (tile clip of a sliver cell: Ground_-2_7 20 -> 14)
+CLUT_SLACK = 0.05                             # tile wires (poles + ClutW tangles) near the region edge are not clipped at v1 BOUNDS: ClutW +1.9 % measured (limit 5 %)
+TREE_V1_MIN = 0.75                            # share of v1 trees.json found in the tile trees (measured 79 %: the OSM trees)
+TREE_MOVE = 5.1                               # trees.off_road() moves an OSM tree off the carriageway by <= 5 m: a v1 tree counts as present when a tile tree is this close
+
+
+def cell_of(nm):
+    """(prefix, (ix, iz)) of Bldg_/Ground_/Detail_/Near_ nodes, else (prefix, None)."""
+    m = re.match(r"^(Bldg|Detail|Near|Ground)_(-?\d+)_(-?\d+)", nm)
+    return (m.group(1), (int(m.group(2)), int(m.group(3)))) if m else (nm.split("_")[0], None)
+
+
+def compare_v1(kind, v1n, v1a, mine, clut, cr):
+    """Tile nodes vs v1 file, per node family (prefix), each difference by design and bounded. v1n {node: tris}, v1a {node: attrs}, mine {node: (tris, attrs)},
+    clut {Near_<c>_NoCol: clutter tris} | None, cr = region cellRange [x0, z0, x1, z1]. Returns (errors, one summary line)."""
+    out, rows = [], []
+    v1n = {n: t for n, t in v1n.items() if n not in V1_ONLY}
+    fam = {}
+    for n in set(v1n) | set(mine):
+        fam.setdefault(cell_of(n)[0], []).append(n)
+    for pre, names in sorted(fam.items()):
+        a = {n: v1n[n] for n in names if n in v1n}
+        b = {n: mine[n][0] for n in names if n in mine}
+        sa, sb = sum(a.values()), sum(b.values())
+        both, only_v, only_t = sorted(set(a) & set(b)), sorted(set(a) - set(b)), sorted(set(b) - set(a))
+        rows.append("%s %d/%d" % (pre, sb, sa))
+        for n in both:                       # attributes: equal; near tiles may add the baked light
+            ta, va = set(mine[n][1]), set(v1a[n])
+            if not ((va <= ta and ta - va <= BAKED) if pre == "Near" else ta == va):
+                out.append("%s node %s attrs %s vs v1 %s" % (kind, n, sorted(ta), sorted(va))); break
+        if pre not in SHIFT_KINDS and pre != "Ground":      # Water, Embankment ...: identical
+            if only_v or only_t:
+                out.append("%s %s node set differs from v1: only-v1 %s only-tiles %s" % (kind, pre, only_v[:5], only_t[:5]))
+            bad = [n for n in both if a[n] != b[n]]
+            if bad:
+                out.append("%s node %s differs from v1 (%d vs %d tris)" % (kind, bad[0], b[bad[0]], a[bad[0]]))
+        elif pre == "Ground":
+            if only_v:
+                out.append("%s Ground nodes only in v1: %s" % (kind, only_v[:5]))
+            for n in only_t:                 # outside the v1 bbox: must be on the rim of the tile grid
+                ix, iz = cell_of(n)[1]
+                if min(ix - cr[0], cr[2] - ix, iz - cr[1], cr[3] - iz) > RIM:
+                    out.append("%s %s is only in tiles but %d+ cells inside the grid (v1 covers it)" % (kind, n, RIM + 1)); break
+            low = [n for n in both if b[n] < a[n] - GROUND_LOW]
+            if low:
+                out.append("%s %s has fewer tris than v1 (%d vs %d): tile ground only adds street detail (slack %d)" % (kind, low[0], b[low[0]], a[low[0]], GROUND_LOW))
+            if sb > GROUND_MAX * sa:
+                out.append("%s Ground tris %d > %gx v1 %d (D31 street ground is ~2.4x)" % (kind, sb, GROUND_MAX, sa))
+        else:                                # Bldg / Detail / Near: lots at tile edges change cell
+            cells_b = {cell_of(n)[1] for n in b}; cells_a = {cell_of(n)[1] for n in a}
+            near_ = lambda c, S: any((c[0] + i, c[1] + j) in S for i in range(-2, 3) for j in range(-2, 3))  # noqa: E731
+            lone = [n for n in only_v if not near_(cell_of(n)[1], cells_b)] + \
+                   [n for n in only_t if not near_(cell_of(n)[1], cells_a) and not (pre == "Near" and clut is not None and n in clut)]
+            if lone:
+                out.append("%s %s node has no same-kind node within 2 cells on the other side: %s" % (kind, pre, lone[:5]))
+            if len(only_v) + len(only_t) > max(3, NODE_FRAC * len(a)) + (sum(1 for n in only_t if pre == "Near" and clut and n in clut)):
+                out.append("%s %s: %d one-sided nodes (only-v1 %s only-tiles %s)" % (kind, pre, len(only_v) + len(only_t), only_v[:4], only_t[:4]))
+            if pre == "Near":                # tile = v1 + the cell clutter (+ CLUT_SLACK on ClutW at the region edge)
+                cl = sum(clut.values()) if clut else 0
+                hi = sa + int(cl * (1 + CLUT_SLACK))
+                if sb < sa or (clut is not None and sb > hi):
+                    out.append("%s Near tris %d outside v1 %d .. %d (clutter %d x %.2f)" % (kind, sb, sa, hi, cl, 1 + CLUT_SLACK))
+            else:
+                moved = sum(max(0, b[n] - a[n]) for n in both) + sum(b[n] for n in only_t)
+                if abs(sb - sa) > SUM_TOL * sa:
+                    out.append("%s %s tris %d != v1 %d (> %.1f %%)" % (kind, pre, sb, sa, SUM_TOL * 100))
+                if moved > MOVE_TOL * sa:
+                    out.append("%s %s: %d tris sit in another cell than in v1 (> %.0f %% of %d)" % (kind, pre, moved, MOVE_TOL * 100, sa))
+    return out, "%s vs v1 (tiles/v1 tris): %s" % (kind, ", ".join(rows))
+
+
 def check_stage(root, rid):
     """python pipeline/check_tiles.py --stage DIR : staged P3a tiles (DIR/regions/<id>/..., no manifest, no v1 comparison): tile.json rows, bytes/sha256,
     cells of each node inside its own tile and unique, no images, materials in materials.glb, ground nodes cut at the rect (ERROR when > GROUND_TOL)."""
@@ -104,7 +196,7 @@ def check_stage(root, rid):
             if b:
                 WARN.append("building overhang > %g m (owner rule) in %s: %s" % (BUILD_TOL, f["file"], b[:3]))
             for nm in st["nodes"]:
-                m = TL.CITY_RE.match(nm) or TL.NEAR_RE.match(nm) or re.match(r"^Ground_Base_(-?\d+)_(-?\d+)$", nm)
+                m = TL.CITY_RE.match(nm) or TL.NEAR_RE.match(nm) or LEGACY_CLUT_RE.match(nm) or re.match(r"^Ground_Base_(-?\d+)_(-?\d+)$", nm)
                 if not m:
                     err("unexpected node %s in %s" % (nm, f["file"])); continue
                 g_ = m.groups()
@@ -150,7 +242,8 @@ def main():
     carrier = set(TL.glb_stats(mpath)["materials"]) if os.path.exists(mpath) else set()
     if not carrier:
         err("web/assets/materials.glb missing/empty")
-    seen = {"Bldg": {}, "Ground": {}, "Detail": {}, "Near": {}}      # kind -> {cell: tile key}
+    seen = {"Bldg": {}, "Ground": {}, "Detail": {}, "Near": {}, "Clut": {}, "ClutW": {}}      # kind -> {cell: tile key}
+    legacy = {"city": 0, "near": 0}                                 # tris of legacy Clut_/ClutW_ nodes (not in v1)
     tot = {"city": [0, 0], "near": [0, 0]}                          # [tris, bytes]
     v2nodes = {"city": {}, "near": {}}                              # node -> (tris, attrs) across tiles
     n_files = 0
@@ -202,7 +295,13 @@ def main():
                     for w in overflow(p, r["rect"]):
                         WARN.append(w)
                 for nm, nt in st["nodes"].items():
-                    m = TL.CITY_RE.match(nm) or TL.NEAR_RE.match(nm)
+                    gb = re.match(r"^Ground_Base_(-?\d+)_(-?\d+)$", nm)     # tile-only base quad (rect - water): v1 has no such node, keep it out of the v1 comparison
+                    if gb:
+                        if (int(gb.group(1)), int(gb.group(2))) != t:
+                            err("node %s is in the wrong tile %s" % (nm, tk))
+                        tot[kind][0] -= nt
+                        continue
+                    m = TL.CITY_RE.match(nm) or TL.NEAR_RE.match(nm) or LEGACY_CLUT_RE.match(nm)
                     if not m:
                         err("unexpected node %s in %s" % (nm, f["file"])); continue
                     g = m.groups()
@@ -213,7 +312,10 @@ def main():
                     if cell in seen[pre]:
                         err("cell %s of %s appears twice (%s, %s)" % (cell, pre, seen[pre][cell], tk))
                     seen[pre][cell] = tk
-                    v2nodes[kind][nm] = (nt, at[nm])
+                    if pre in ("Clut", "ClutW"):
+                        legacy[kind] += nt
+                    else:
+                        v2nodes[kind][nm] = (nt, at[nm])
                 if kind == "near" and any("NORMAL" in x for x in at.values()):
                     err("near glb must have no NORMAL " + f["file"])
     # features
@@ -254,24 +356,40 @@ def main():
             v1["props"] = len(v)
         if os.path.exists(os.path.join(A, "trees.json")):
             v = load(os.path.join(A, "trees.json"))["trees"]
-            if sorted(map(k, v)) != sorted(map(k, trees_all)):
-                err("trees union != trees.json (%d vs %d)" % (len(trees_all), len(v)))
+            # v1 trees.json is owned by build_trees.py (species library, build_city.step_trees skips it), tiles place their own trees per tile (trees.place_trees,
+            # incl. D31 street-tree rows): OSM trees are identical, park/infill are re-seeded, rows are tile-only -> compare as "v1 mostly contained", not equal.
+            xz = lambda o: (round(o["x"], 2), round(o["z"], 2))  # noqa: E731
+            tk_, vk_ = set(map(xz, trees_all)), set(map(xz, v))
+            # 2026-12-28: trees.off_road() moves OSM trees standing on the carriageway up to TREE_MOVE m onto the pavement -> match v1 by distance, not exact position
+            grid = {}
+            for (tx, tz) in tk_:
+                grid.setdefault((int(tx // TREE_MOVE), int(tz // TREE_MOVE)), []).append((tx, tz))
+            def _near(x, z):
+                gx, gz = int(x // TREE_MOVE), int(z // TREE_MOVE)
+                return any((px - x) ** 2 + (pz - z) ** 2 <= TREE_MOVE ** 2 for i in (-1, 0, 1) for j in (-1, 0, 1) for (px, pz) in grid.get((gx + i, gz + j), ()))
+            hit = sum(1 for (x, z) in vk_ if _near(x, z)) / max(len(vk_), 1)
+            if hit < TREE_V1_MIN:
+                err("trees: only %.0f %% of v1 trees.json are in the tiles (need >= %.0f %%: OSM trees are the same in both)" % (hit * 100, TREE_V1_MIN * 100))
+            if len(trees_all) < len(v):
+                err("trees: tiles have fewer trees than v1 (%d vs %d)" % (len(trees_all), len(v)))
+            if len(tk_) != len(trees_all):
+                err("trees: %d tree positions appear twice in the tile union (a tree is owned by exactly one tile)" % (len(trees_all) - len(tk_)))
             v1["trees"] = len(v)
         for kind, fn in (("city", "city.glb"), ("near", "near_detail.glb")):
             p = os.path.join(A, fn)
             if not os.path.exists(p):
                 continue
             st = TL.glb_stats(p); at, _ = node_attrs(p)
-            mine = v2nodes[kind]
-            if set(mine) != set(st["nodes"]):
-                err("%s node set differs from v1: only-v1 %s only-tiles %s" % (kind, sorted(set(st["nodes"]) - set(mine))[:5], sorted(set(mine) - set(st["nodes"]))[:5]))
-            for nm, nt in st["nodes"].items():
-                if nm in mine and (mine[nm][0] != nt or mine[nm][1] != at[nm]):
-                    err("node %s differs from v1 (tris %d vs %d, attrs %s vs %s)" % (nm, mine[nm][0], nt, mine[nm][1], at[nm])); break
+            # D31 clutter: tile near nodes also hold the cell's clutter (Near_<c>_Clut/_ClutW, only in the tile path); v1 near_detail.glb has none.
+            # clut = {node: clutter tris} from the v1 cells dir (None = dir gone: only the lower bound is checked).
+            clut = clutter_tris(os.path.join(TL.WORK, "cells")) if kind == "near" else {}
+            if clut is None:
+                WARN.append("near: data/work/cells missing, clutter tris of the tile near nodes are not verified (only >= v1)")
+            errs, line = compare_v1(kind, st["nodes"], at, v2nodes[kind], clut, reg["cellRange"])
+            for e in errs:
+                err(e)
+            print(line)
             v1[kind] = st["tris"]
-            wt = tot[kind][0] + (sum(x[0] for n, x in mine.items() if n in TL.FEATURE_NODES) if kind == "city" else 0)
-            if wt != st["tris"]:
-                err("%s triangle sum %d != v1 %d" % (kind, wt, st["tris"]))
     # manifest
     mf = load(os.path.join(A, "manifest.json"))
     for k in ("files", "bbox", "coordinates", "cell", "totalBytes"):

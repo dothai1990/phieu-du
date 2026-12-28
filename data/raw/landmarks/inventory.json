@@ -1,0 +1,735 @@
+{
+ "region": "ha-noi",
+ "snapshot": "base_20261217",
+ "coords": "x east, z south (scene metres, geo.to_scene)",
+ "owner": "landmarks agent (pipeline/landmarks); other agents skip these buildings",
+ "items": [
+  {
+   "node": "NhaHatLon",
+   "name": "Nhà Hát Lớn Hà Nội",
+   "osm": [
+    "w37933050"
+   ],
+   "wikidata": "Q1186043",
+   "lat": 21.024179,
+   "lon": 105.857835,
+   "x": 554.6,
+   "z": 511.6,
+   "radius": 43.2,
+   "priority": 1,
+   "why": "Nhà hát 1911 kiểu Palais Garnier; ảnh so thật: đang là hộp trắng",
+   "osmTags": {
+    "building": "yes",
+    "building:colour": "#FAEBBC",
+    "building:levels": "4",
+    "roof:colour": "#A47355"
+   }
+  },
+  {
+   "node": "NhaThoLon",
+   "name": "Nhà thờ Lớn (St Joseph)",
+   "osm": [
+    "w28912942"
+   ],
+   "wikidata": "Q1923783",
+   "lat": 21.028637,
+   "lon": 105.848835,
+   "x": -380.9,
+   "z": 18.0,
+   "radius": 34.2,
+   "priority": 1,
+   "why": "Nhà thờ gothic 1886, 2 tháp chuông 31,5 m, đá xám",
+   "osmTags": {
+    "building": "church",
+    "building:colour": "#BEC0C5",
+    "building:levels": "1",
+    "height": "6.3",
+    "roof:colour": "#B28174"
+   }
+  },
+  {
+   "node": "BuuDienHN",
+   "name": "Bưu điện Hà Nội (75 Đinh Tiên Hoàng)",
+   "osm": [
+    "w704153620"
+   ],
+   "wikidata": "Q113457479",
+   "lat": 21.026349,
+   "lon": 105.853676,
+   "x": 122.3,
+   "z": 271.3,
+   "radius": 74.2,
+   "priority": 1,
+   "why": "Tòa bưu điện bờ hồ có tháp đồng hồ, nhìn thẳng ra hồ",
+   "osmTags": {
+    "building": "yes"
+   }
+  },
+  {
+   "node": "TrangTienPlaza",
+   "name": "Tràng Tiền Plaza",
+   "osm": [
+    "w1582903212"
+   ],
+   "wikidata": "Q7833421",
+   "lat": 21.02481,
+   "lon": 105.853385,
+   "x": 92.0,
+   "z": 441.8,
+   "radius": 64.6,
+   "priority": 1,
+   "why": "Trung tâm thương mại tân cổ điển góc Tràng Tiền/Hàng Bài; ảnh so thật thiếu dãy vòm",
+   "osmTags": {
+    "building": "retail",
+    "building:levels": "6",
+    "height": "19"
+   }
+  },
+  {
+   "node": "UBNDHaNoi",
+   "name": "UBND Thành phố Hà Nội (79 Đinh Tiên Hoàng)",
+   "osm": [
+    "r16523383"
+   ],
+   "wikidata": "Q10843014",
+   "lat": 21.028291,
+   "lon": 105.854213,
+   "x": 178.1,
+   "z": 56.3,
+   "radius": 55.3,
+   "priority": 1,
+   "why": "Trụ sở thành phố, mặt bờ đông hồ",
+   "osmTags": {
+    "building": "government"
+   }
+  },
+  {
+   "node": "NganHangNN",
+   "name": "Ngân hàng Nhà nước (49 Lý Thái Tổ)",
+   "osm": [
+    "w170207454"
+   ],
+   "wikidata": "Q2234553",
+   "lat": 21.027191,
+   "lon": 105.856404,
+   "x": 405.9,
+   "z": 178.1,
+   "radius": 58.0,
+   "priority": 1,
+   "why": "Banque de l'Indochine 1930, art deco đá xám",
+   "osmTags": {
+    "building": "government",
+    "building:levels": "3"
+   }
+  },
+  {
+   "node": "BacBoPhu",
+   "name": "Bắc Bộ Phủ / Nhà khách Chính phủ",
+   "osm": [
+    "w704153616"
+   ],
+   "wikidata": "Q10743330",
+   "lat": 21.026651,
+   "lon": 105.855272,
+   "x": 288.2,
+   "z": 237.9,
+   "radius": 28.6,
+   "priority": 1,
+   "why": "Dinh Thống sứ 1919, vàng Pháp, mái mansard",
+   "osmTags": {
+    "building": "yes",
+    "building:colour": "#DFC86D",
+    "building:levels": "2",
+    "roof:colour": "#8C6D63"
+   }
+  },
+  {
+   "node": "Metropole",
+   "name": "Sofitel Legend Metropole",
+   "osm": [
+    "w1233792151",
+    "w1234286139",
+    "w1234286140",
+    "w37933426"
+   ],
+   "wikidata": null,
+   "lat": 21.02551,
+   "lon": 105.855939,
+   "x": 357.5,
+   "z": 364.2,
+   "radius": 74.9,
+   "priority": 1,
+   "why": "Khách sạn 1901 trắng cửa chớp xanh, phố Ngô Quyền",
+   "osmTags": {
+    "building": "hotel",
+    "building:levels": "1"
+   }
+  },
+  {
+   "node": "ThapHoaPhong",
+   "name": "Tháp Hòa Phong",
+   "osm": [
+    "w1219991538"
+   ],
+   "wikidata": "Q10825843",
+   "lat": 21.026341,
+   "lon": 105.85331,
+   "x": 84.1,
+   "z": 272.2,
+   "radius": 3.9,
+   "priority": 1,
+   "why": "Tháp 3 tầng cổng chùa Báo Ân 1846, ngay bờ đông hồ",
+   "osmTags": {
+    "building": "tower",
+    "building:levels": "3"
+   }
+  },
+  {
+   "node": "DenBaKieu",
+   "name": "Đền Bà Kiệu",
+   "osm": [
+    "r16640104"
+   ],
+   "wikidata": "Q16481078",
+   "lat": 21.031085,
+   "lon": 105.853399,
+   "x": 93.4,
+   "z": -253.0,
+   "radius": 32.2,
+   "priority": 1,
+   "why": "Cổng đền 2 tầng mái cong, mặt hồ phía đông",
+   "osmTags": {
+    "building": "temple"
+   }
+  },
+  {
+   "node": "ToaAnToiCao",
+   "name": "Tòa án Nhân dân Tối cao (48 Lý Thường Kiệt)",
+   "osm": [
+    "w1088847126"
+   ],
+   "wikidata": null,
+   "lat": 21.025458,
+   "lon": 105.847218,
+   "x": -549.0,
+   "z": 370.0,
+   "radius": 47.3,
+   "priority": 1,
+   "why": "Palais de Justice 1906, vàng Pháp, bậc lớn + cột",
+   "osmTags": {
+    "building": "government"
+   }
+  },
+  {
+   "node": "BuuDienLeThach",
+   "name": "Bưu điện cũ phố Lê Thạch (khối Pháp)",
+   "osm": [
+    "w704153622"
+   ],
+   "wikidata": null,
+   "lat": 21.025938,
+   "lon": 105.854263,
+   "x": 183.3,
+   "z": 316.9,
+   "radius": 22.2,
+   "priority": 1,
+   "why": "Khối Pháp vàng 3 tầng + mansard (ảnh so thật \"dth\"); OSM ghi Cục Cảnh sát PCCC — verify chủ sở hữu",
+   "osmTags": {
+    "building": "yes"
+   }
+  },
+  {
+   "node": "HiltonOpera",
+   "name": "Hilton Hanoi Opera",
+   "osm": [
+    "w37933051"
+   ],
+   "wikidata": "Q5764576",
+   "lat": 21.023226,
+   "lon": 105.857774,
+   "x": 548.3,
+   "z": 617.2,
+   "radius": 68.1,
+   "priority": 2,
+   "why": "Khách sạn tân cổ điển vòm cong ôm Nhà Hát Lớn",
+   "osmTags": {
+    "building": "hotel"
+   }
+  },
+  {
+   "node": "VietcombankTower",
+   "name": "Tòa nhà Vietcombank",
+   "osm": [
+    "w170207462"
+   ],
+   "wikidata": null,
+   "lat": 21.028031,
+   "lon": 105.857645,
+   "x": 534.8,
+   "z": 85.2,
+   "radius": 28.5,
+   "priority": 2,
+   "why": "Tháp kính 22 tầng 80 m, cao nhất quanh hồ",
+   "osmTags": {
+    "building": "office",
+    "building:levels": "22",
+    "height": "80"
+   }
+  },
+  {
+   "node": "BIDVTower",
+   "name": "BIDV Tower",
+   "osm": [
+    "w481822477"
+   ],
+   "wikidata": null,
+   "lat": 21.029485,
+   "lon": 105.857076,
+   "x": 475.7,
+   "z": -75.8,
+   "radius": 30.6,
+   "priority": 2,
+   "why": "Tháp 25 tầng phố Hàng Vôi",
+   "osmTags": {
+    "building": "office",
+    "building:levels": "25",
+    "building:levels:underground": "2"
+   }
+  },
+  {
+   "node": "NhaThuyTa",
+   "name": "Nhà hàng Thủy Tạ",
+   "osm": [
+    "w1117240270"
+   ],
+   "wikidata": null,
+   "lat": 21.031138,
+   "lon": 105.851142,
+   "x": -141.2,
+   "z": -258.9,
+   "radius": 22.3,
+   "priority": 2,
+   "why": "Nhà ven hồ, bờ tây bắc",
+   "osmTags": {
+    "building": "yes",
+    "building:levels": "2"
+   }
+  },
+  {
+   "node": "SoGDCK",
+   "name": "Sở Giao dịch Chứng khoán Hà Nội",
+   "osm": [
+    "w1087647923"
+   ],
+   "wikidata": null,
+   "lat": 21.024243,
+   "lon": 105.85675,
+   "x": 441.7,
+   "z": 504.5,
+   "radius": 44.4,
+   "priority": 2,
+   "why": "Khối Pháp góc Tràng Tiền",
+   "osmTags": {
+    "building": "yes"
+   }
+  },
+  {
+   "node": "TrienLamMyThuat",
+   "name": "Nhà triển lãm Mỹ thuật 16 Tràng Tiền",
+   "osm": [
+    "w1582903210"
+   ],
+   "wikidata": null,
+   "lat": 21.025143,
+   "lon": 105.855011,
+   "x": 261.0,
+   "z": 404.9,
+   "radius": 13.7,
+   "priority": 2,
+   "why": "Nhà Pháp phố Tràng Tiền",
+   "osmTags": {
+    "building": "yes",
+    "building:levels": "4"
+   }
+  },
+  {
+   "node": "RapCongNhan",
+   "name": "Rạp Công Nhân",
+   "osm": [
+    "w1582903215"
+   ],
+   "wikidata": "Q10812079",
+   "lat": 21.025252,
+   "lon": 105.854823,
+   "x": 241.5,
+   "z": 392.9,
+   "radius": 31.5,
+   "priority": 2,
+   "why": "Rạp hát 1929 phố Tràng Tiền",
+   "osmTags": {
+    "building": "yes",
+    "building:levels": "5"
+   }
+  },
+  {
+   "node": "ThuVienKHCN",
+   "name": "Thư viện KH&CN Quốc gia",
+   "osm": [
+    "w863234966"
+   ],
+   "wikidata": null,
+   "lat": 21.022769,
+   "lon": 105.853525,
+   "x": 106.5,
+   "z": 667.8,
+   "radius": 33.4,
+   "priority": 2,
+   "why": "Nhà Pháp phố Lý Thường Kiệt",
+   "osmTags": {
+    "building": "yes"
+   }
+  },
+  {
+   "node": "HoaLo",
+   "name": "Nhà tù Hỏa Lò (cổng)",
+   "osm": [
+    "w340128580"
+   ],
+   "wikidata": "Q1359941",
+   "lat": 21.025288,
+   "lon": 105.846422,
+   "x": -631.8,
+   "z": 388.9,
+   "radius": 70.3,
+   "priority": 2,
+   "why": "Cổng \"Maison Centrale\" (D25: không chữ)",
+   "osmTags": {
+    "building": "yes",
+    "building:levels": "2"
+   }
+  },
+  {
+   "node": "CamTuQuan",
+   "name": "Đài Cảm Tử Quân",
+   "osm": [
+    "w700853410"
+   ],
+   "wikidata": null,
+   "lat": 21.031065,
+   "lon": 105.853743,
+   "x": 129.2,
+   "z": -250.8,
+   "radius": 2.9,
+   "priority": 2,
+   "why": "Tượng đài bờ đông bắc hồ",
+   "osmTags": {
+    "building": "yes"
+   }
+  },
+  {
+   "node": "LeThaiToMonument",
+   "name": "Đài tưởng niệm Vua Lê Thái Tổ",
+   "osm": [
+    "n4742507123"
+   ],
+   "wikidata": null,
+   "lat": 21.029055,
+   "lon": 105.850958,
+   "x": -160.3,
+   "z": -28.3,
+   "radius": 0.0,
+   "priority": 2,
+   "why": "Tượng vua bờ tây hồ",
+   "osmTags": {}
+  },
+  {
+   "node": "LyThaiToStatue",
+   "name": "Tượng đài Lý Thái Tổ",
+   "osm": [
+    "n443033827",
+    "w704153598"
+   ],
+   "wikidata": null,
+   "lat": 21.027496,
+   "lon": 105.854495,
+   "x": 207.4,
+   "z": 144.3,
+   "radius": 4.4,
+   "priority": 2,
+   "why": "Tượng 10 m, vườn hoa bờ đông (w704153598 = bệ, thành phố đang vẽ hộp)",
+   "osmTags": {
+    "height": "3.3",
+    "building": "yes"
+   }
+  },
+  {
+   "node": "DongHoHoa",
+   "name": "Đồng hồ hoa (Thụy Sĩ)",
+   "osm": [
+    "w1220678563"
+   ],
+   "wikidata": null,
+   "lat": 21.025785,
+   "lon": 105.853015,
+   "x": 53.6,
+   "z": 333.9,
+   "radius": 5.9,
+   "priority": 2,
+   "why": "Đồng hồ hoa bờ nam",
+   "osmTags": {
+    "building": "monument",
+    "height": "1"
+   }
+  },
+  {
+   "node": "TinLanh",
+   "name": "Hội thánh Tin lành Hà Nội",
+   "osm": [
+    "w1255802866"
+   ],
+   "wikidata": "Q10772316",
+   "lat": 21.031025,
+   "lon": 105.845998,
+   "x": -675.9,
+   "z": -246.3,
+   "radius": 15.6,
+   "priority": 2,
+   "why": "Nhà thờ nhỏ phố Hàng Da",
+   "osmTags": {
+    "building": "church"
+   }
+  },
+  {
+   "node": "HotelOpera",
+   "name": "Hotel de l'Opera",
+   "osm": [
+    "w222427943"
+   ],
+   "wikidata": null,
+   "lat": 21.024536,
+   "lon": 105.855565,
+   "x": 318.6,
+   "z": 472.1,
+   "radius": 34.6,
+   "priority": 2,
+   "why": "Khách sạn Pháp kiểu mới Tràng Tiền",
+   "osmTags": {
+    "building": "hotel",
+    "building:levels": "5"
+   }
+  },
+  {
+   "node": "RapChuongVang",
+   "name": "Rạp Chuông Vàng",
+   "osm": [
+    "w700840688"
+   ],
+   "wikidata": null,
+   "lat": 21.03413,
+   "lon": 105.852168,
+   "x": -34.5,
+   "z": -590.1,
+   "radius": 19.2,
+   "priority": 3,
+   "why": "Rạp cũ phố Hàng Bạc",
+   "osmTags": {
+    "building": "yes"
+   }
+  },
+  {
+   "node": "NhaHatHongHa",
+   "name": "Nhà hát Hồng Hà",
+   "osm": [
+    "w700853373"
+   ],
+   "wikidata": "Q10800832",
+   "lat": 21.03154,
+   "lon": 105.847295,
+   "x": -541.1,
+   "z": -303.4,
+   "radius": 29.4,
+   "priority": 3,
+   "why": "Rạp phố Đường Thành",
+   "osmTags": {
+    "building": "yes"
+   }
+  },
+  {
+   "node": "ChoHangDa",
+   "name": "Chợ Hàng Da",
+   "osm": [
+    "w28847036"
+   ],
+   "wikidata": null,
+   "lat": 21.031476,
+   "lon": 105.846316,
+   "x": -642.8,
+   "z": -296.3,
+   "radius": 38.9,
+   "priority": 3,
+   "why": "Chợ nhiều tầng",
+   "osmTags": {
+    "building": "yes"
+   }
+  },
+  {
+   "node": "Nha48HangNgang",
+   "name": "Nhà 48 Hàng Ngang",
+   "osm": [
+    "n445345255",
+    "w1510707032"
+   ],
+   "wikidata": "Q10800786",
+   "lat": 21.034285,
+   "lon": 105.850314,
+   "x": -227.2,
+   "z": -607.3,
+   "radius": 28.3,
+   "priority": 3,
+   "why": "Nhà lưu niệm, nhà ống cổ (w1510707032 = lô ống chứa điểm)",
+   "osmTags": {
+    "building": "yes"
+   }
+  },
+  {
+   "node": "NhaCo87MaMay",
+   "name": "Nhà cổ 87 Mã Mây",
+   "osm": [
+    "w323366879"
+   ],
+   "wikidata": null,
+   "lat": 21.034343,
+   "lon": 105.853623,
+   "x": 116.8,
+   "z": -613.7,
+   "radius": 15.7,
+   "priority": 3,
+   "why": "Nhà ống cổ",
+   "osmTags": {
+    "building": "yes"
+   }
+  },
+  {
+   "node": "ThuVienHN",
+   "name": "Thư viện Hà Nội",
+   "osm": [
+    "w704147290"
+   ],
+   "wikidata": null,
+   "lat": 21.021778,
+   "lon": 105.850726,
+   "x": -184.4,
+   "z": 777.4,
+   "radius": 22.7,
+   "priority": 3,
+   "why": "Phố Tràng Thi",
+   "osmTags": {
+    "building": "yes"
+   }
+  },
+  {
+   "node": "BaoTangPhuNu",
+   "name": "Bảo tàng Phụ nữ Việt Nam",
+   "osm": [
+    "w704147278"
+   ],
+   "wikidata": "Q10743287",
+   "lat": 21.02347,
+   "lon": 105.851587,
+   "x": -94.9,
+   "z": 590.1,
+   "radius": 47.6,
+   "priority": 3,
+   "why": "Hiện đại, phố Lý Thường Kiệt",
+   "osmTags": {}
+  },
+  {
+   "node": "ChuaBaDa",
+   "name": "Chùa Bà Đá",
+   "osm": [
+    "w701605967"
+   ],
+   "wikidata": null,
+   "lat": 21.028622,
+   "lon": 105.850226,
+   "x": -236.3,
+   "z": 19.8,
+   "radius": 40.6,
+   "priority": 3,
+   "why": "Chùa phố Nhà Thờ",
+   "osmTags": {}
+  },
+  {
+   "node": "ChuaLyTrieu",
+   "name": "Chùa Lý Triều Quốc Sư",
+   "osm": [
+    "n445345257"
+   ],
+   "wikidata": null,
+   "lat": 21.02951,
+   "lon": 105.849172,
+   "x": -346.0,
+   "z": -78.6,
+   "radius": 0.0,
+   "priority": 3,
+   "why": "Chùa phố Lý Quốc Sư",
+   "osmTags": {}
+  },
+  {
+   "node": "NhaHatKich",
+   "name": "Nhà hát Kịch Hà Nội",
+   "osm": [
+    "w700840697"
+   ],
+   "wikidata": null,
+   "lat": 21.03503,
+   "lon": 105.851876,
+   "x": -64.9,
+   "z": -689.8,
+   "radius": 18.7,
+   "priority": 3,
+   "why": "Phố Mã Mây",
+   "osmTags": {
+    "building": "yes"
+   }
+  },
+  {
+   "node": "ToaThuongTham",
+   "name": "Tòa Thượng thẩm",
+   "osm": [
+    "w704134579"
+   ],
+   "wikidata": null,
+   "lat": 21.024993,
+   "lon": 105.847058,
+   "x": -565.7,
+   "z": 421.5,
+   "radius": 43.6,
+   "priority": 3,
+   "why": "Cạnh Tòa án Tối cao",
+   "osmTags": {
+    "building": "government"
+   }
+  }
+ ],
+ "skipped": [
+  {
+   "name": "Hàm Cá Mập (quảng trường Đông Kinh Nghĩa Thục)",
+   "why": "đã phá dỡ; OSM 2026-12-17 không còn nhà ở đó"
+  },
+  {
+   "name": "Bảo tàng Lịch sử Quốc gia",
+   "osm": "w37933258",
+   "why": "ngoài bbox (x≈649 > mép đông ≈ 589)"
+  },
+  {
+   "name": "Ô Quan Chưởng",
+   "why": "ngoài bbox phía bắc (21.0377 > 21.0355)"
+  },
+  {
+   "name": "Chùa Quán Sứ",
+   "osm": "w704134588",
+   "why": "ngoài bbox phía tây"
+  }
+ ]
+}

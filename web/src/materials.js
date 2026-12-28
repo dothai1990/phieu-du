@@ -6,8 +6,10 @@
 // tame -> building shader -> ground shader -> road -> (per tile) AO. Ground overlay layers (grass/pavement/asphalt) get a polygonOffset clone for the merged draw meshes.
 import * as THREE from 'three';
 import { tameMaterial } from './assets.js';
-import { patchBuildingMaterials, isBuildingMaterial, patchRoads, setupAO, atlasUniforms } from './buildingmat.js';
+import { patchBuildingMaterials, isBuildingMaterial, patchRoads, setupAO, wrapAO, atlasUniforms } from './buildingmat.js';
 import { patchGroundMaterial, isGrassMaterial, patchPavementMaterial, isPavementMaterial, patchAsphaltMaterial } from './groundmat.js';
+const GWRAP = new URLSearchParams(location.search).get('gwrap') !== '0' && new URLSearchParams(location.search).get('bao') !== '0'; // ground wrap switch (A/B)
+const BWRAP = new URLSearchParams(location.search).get('bwrap') !== '0'; // building group wrap switch (A/B)
 
 const GROUND_OFFSET = { M_grass: 2, M_pavement: 3, M_asphalt: 4 }; // same numbers as assets.js mergeTiles (v1)
 const TEX_KEYS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap', 'bumpMap'];
@@ -77,6 +79,10 @@ export class MaterialStore {
       } else s = m;
     }
     this._patch(s);
+    // 2026-12-25: batched Ground_* meshes draw this ground-offset clone, which no tile root holds, so setupAO never wrapped it (shaded streets lost the
+    // baked _ao/_gi). Wrap it here; batch.js gives every Ground_* mesh `_ao` = 1 / `_gi` = 0 when the tile has none. ?bao=0 / ?gwrap=0 = old look.
+    // Bldg_* group meshes (M_wallwin_*, M_wallbay, M_broof ...) are in the same case: wrap when the sample mesh carries `_ao` (?bwrap=0 = off).
+    if (GWRAP && ((offset && this.ground && (s.name === 'M_asphalt' || isPavementMaterial(s) || isGrassMaterial(s))) || (BWRAP && !offset && sampleMesh?.geometry?.attributes?._ao))) wrapAO(s);
     this.map.set(key, s);
     this.stats.adopted++;
     if (this.frozen) { this.lateKeys.push(key); console.warn('stream: material first seen after warm-up (shader compiles on first draw):', key); }

@@ -1,24 +1,66 @@
 // Materials for the tree library: MeshStandardMaterial patched with per-instance transform (position/scale/yaw/fade/tint attributes),
 // wind in the vertex shader (attribute _wind = sway, flutter, phase, hang) and dithered LOD cross-fade. Keeps three's lights, shadows, fog, AO.
 import * as THREE from 'three';
+import { MIP } from './treeimp.js';
 
 export const windU = {
   uTime: { value: 0 },
   uWindDir: { value: new THREE.Vector3(0.94, 0.34, 1.0) }, // xz direction, strength
   uTrans: { value: 0 }, // D22: leaf back-light strength (0 = off: low/high are unchanged)
   uSunDirW: { value: new THREE.Vector3(0.3, 0.3, -0.9) }, // world direction toward the sun (set by stage.js)
+  // 2026-12-25 near-leaf look (all levels, ALU only): per-cluster colour, thin-leaf sun transmission, backlit leaf rims. ?tleaf=0 = old look.
+  uLeafFx: { value: (() => { try { const v = new URLSearchParams(location.search).get('tleaf'); return v === null ? 1 : Number(v); } catch (e) { return 1; } })() },
+  // 2026-12-25 b2: leaf colour a bit more saturated and warmer (b1 read pale/cyan next to the photos). ?tcol=0 = b1 colour values.
+  uLeafCol: { value: (() => { try { const v = new URLSearchParams(location.search).get('tcol'); return v === null ? 1 : Number(v); } catch (e) { return 1; } })() },
 };
 
 const HEAD = `
 attribute vec4 iA; attribute vec4 iB; attribute vec4 _wind;
-uniform float uTime; uniform vec3 uWindDir;
-varying float vFade; varying float vTint;
+uniform float uTime; uniform vec3 uWindDir; uniform float uLeafFx;
+varying float vFade; varying float vTint; varying float vLeafR;
+`;
+// 2026-12-25: a leaf card is 4 consecutive vertices (treegen card(), treemid keeps the order); corners 1 and 3 are pushed along the crown
+// normal (+-0.16..0.28 m) so the quad folds along its 0-2 diagonal: two leaf planes per cluster, no new vertices. Shadow pass folds too.
+const LEAF_FOLD = `
+{
+  int cv = gl_VertexID % 4;
+  float lr0 = fract( _wind.z * 7.13 );
+  float fs = ( cv == 1 || cv == 3 ) ? ( lr0 < 0.5 ? -1.0 : 1.0 ) * ( 0.16 + 0.12 * fract( lr0 * 5.3 ) ) : 0.0;
+  transformed += normal * fs * uLeafFx;
+}
 `;
 const FHEAD = `
-varying float vFade; varying float vTint;
-uniform float uTrans; uniform vec3 uSunDirW;
+varying float vFade; varying float vTint; varying float vLeafR;
+uniform float uTrans; uniform vec3 uSunDirW; uniform float uLeafFx; uniform float uLeafCol;
 float treeNoise() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); }
 `;
+
+// 2026-12-25: cards were one flat collage each (every leaf of a cluster in one plane, same green, lit by the smooth crown normal only),
+// so up close they read as cut paper. vLeafR = the card's random wind phase -> colour/brightness/roughness per cluster.
+const LEAF_COLOR = `
+  if ( uLeafFx > 0.0 ) {
+    float lr = vLeafR, ll = dot( diffuseColor.rgb, vec3( 0.299, 0.587, 0.114 ) );
+    vec3 lc = mix( vec3( ll ), diffuseColor.rgb, mix( 0.86, 0.92, uLeafCol ) );   // less candy green
+    lc *= mix( mix( vec3( 1.10, 1.03, 0.76 ), vec3( 1.26, 1.04, 0.60 ), uLeafCol ), mix( vec3( 0.90, 1.0, 1.05 ), vec3( 1.12, 1.0, 0.72 ), uLeafCol ), lr ); // olive-yellow .. blue-green per cluster
+    lc *= 0.84 + 0.3 * fract( lr * 13.7 );                                         // brightness per cluster
+    diffuseColor.rgb = mix( diffuseColor.rgb, lc * ( 1.0 + 0.3 * leafRim ), uLeafFx ); // thin leaf margin a bit lighter
+  }`;
+// true card plane (derivatives), turned toward the eye; mixed into the smoothed crown normal so each cluster catches light on its own tilt
+const LEAF_NORMAL = `
+  vec3 leafFN = normalize( cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) );
+  leafFN *= dot( leafFN, vViewPosition ) < 0.0 ? -1.0 : 1.0;
+  if ( uLeafFx > 0.0 ) normal = normalize( mix( normal, leafFN, 0.3 * uLeafFx ) );`;
+// thin-leaf transmission: sun on the far side of the card (true plane) -> the leaf glows yellow-green; uses the sun after its shadow
+// (directLight = last directional light of three's loop = the sun), so leaves inside the crown shade stay dark.
+const LEAF_TRANS = `
+#if NUM_DIR_LIGHTS > 0
+  if ( uLeafFx > 0.0 ) {
+    float thr = max( - dot( leafFN, directLight.direction ), 0.0 );
+    float fwd = pow( max( dot( - normalize( vViewPosition ), directLight.direction ), 0.0 ), 4.0 );
+    vec3 tcol = diffuseColor.rgb * vec3( 1.0, 1.0, 0.5 ) * ( 1.0 + 2.0 * leafRim );
+    reflectedLight.directDiffuse += directLight.color * tcol * ( 0.7 * thr + 0.6 * fwd * thr + 0.3 * fwd ) * RECIPROCAL_PI * uLeafFx;
+  }
+#endif`;
 
 const BEGIN_VERTEX = `
 vec3 transformed = vec3( position );
@@ -36,7 +78,7 @@ vec3 transformed = vec3( position );
   float yc = cos( iB.x ), ys = sin( iB.x );
   transformed = vec3( yc * transformed.x + ys * transformed.z, transformed.y, -ys * transformed.x + yc * transformed.z ) * iA.w + iA.xyz;
 }
-vFade = iB.y; vTint = iB.z;
+vFade = iB.y; vTint = iB.z; vLeafR = fract( _wind.z * 7.13 + iB.w * 3.7 );
 `;
 const BEGIN_NORMAL = `
 float ycn = cos( iB.x ), ysn = sin( iB.x );
@@ -58,23 +100,38 @@ const TRANS = `
     totalEmissiveRadiance += diffuseColor.rgb * vec3( 1.0, 0.95, 0.45 ) * ( uTrans * 2.2 * back * wrap );
   }`;
 
-function patch(mat, { leaf, depth = false, key, mid = false }) {
+// ?treeshcut=0.12 (debug, 2026-12-24): leaf shadow pass cuts plainly at that atlas alpha instead of the colour-pass rule, to check whether
+// gaps between leaflets thin the tree shadows. Measured on Đinh Tiên Hoàng: no change (the crown already covers the shadow map fully).
+const SHADOW_CUT = (() => { try { const v = parseFloat(new URLSearchParams(location.search).get('treeshcut')); return v > 0 ? v : 0; } catch (e) { return 0; } })();
+
+function patch(mat, { leaf, depth = false, key, mid = false, atlasPx = null, normalMapped = false }) {
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uTime = windU.uTime; sh.uniforms.uWindDir = windU.uWindDir; sh.uniforms.uTrans = windU.uTrans; sh.uniforms.uSunDirW = windU.uSunDirW;
+    sh.uniforms.uTime = windU.uTime; sh.uniforms.uWindDir = windU.uWindDir; sh.uniforms.uTrans = windU.uTrans; sh.uniforms.uSunDirW = windU.uSunDirW; sh.uniforms.uLeafFx = windU.uLeafFx; sh.uniforms.uLeafCol = windU.uLeafCol;
     sh.vertexShader = HEAD + sh.vertexShader
       .replace('#include <beginnormal_vertex>', BEGIN_NORMAL)
-      .replace('#include <begin_vertex>', BEGIN_VERTEX);
+      .replace('#include <begin_vertex>', leaf ? BEGIN_VERTEX.replace('vec3 transformed = vec3( position );', 'vec3 transformed = vec3( position );' + LEAF_FOLD) : BEGIN_VERTEX);
     // LOD cross-fade dither only in the colour pass: the shadow pass draws both LODs whole (a dithered shadow map = speckled shadows on buildings).
     // Leaf alpha is sharpened with its screen-space slope (the mipmapped atlas otherwise blurs the card edge and the canopy turns into a sieve
     // at distance); the cut then sits at 0.5 of the sharpened value = 0.4 of the texture.
     const fade = depth ? '' : mid ? '\n  ' + MID_DISCARD : '\n  if ( treeNoise() > vFade ) discard;'; // mid LOD: vFade is t in 0..2 (MID_DISCARD)
-    const sharp = leaf ? '\n  diffuseColor.a = clamp( ( diffuseColor.a - 0.4 ) / max( fwidth( diffuseColor.a ), 0.0001 ) * 0.6 + 0.5, 0.0, 1.0 );' : '';
+    // 2026-12-24: alpha boost by mip level first (like treeImp8m): the box-filtered mips lose coverage, so far crowns thinned out.
+    const mipA = leaf && atlasPx ? `
+  { vec2 tp = vMapUv * vec2( ${atlasPx[0].toFixed(1)}, ${atlasPx[1].toFixed(1)} );
+    float mipL = max( 0.0, 0.5 * log2( max( dot( dFdx( tp ), dFdx( tp ) ), dot( dFdy( tp ), dFdy( tp ) ) ) ) );
+    diffuseColor.a *= 1.0 + 0.3 * min( mipL, 4.0 ); }` : '';
+    // leafRim (2026-12-25, colour pass): raw atlas alpha below ~0.95 = the leaf margin; only up close (small alpha slope on screen)
+    const rim = leaf && !depth ? '\n  float leafRim = ( 1.0 - smoothstep( 0.45, 0.95, diffuseColor.a ) ) * ( 1.0 - smoothstep( 0.08, 0.4, fwidth( diffuseColor.a ) ) );' : '';
+    const sharp = !leaf ? '' : depth && SHADOW_CUT ? mipA + `\n  diffuseColor.a = step( ${SHADOW_CUT.toFixed(3)}, diffuseColor.a );`
+      : mipA + rim + '\n  diffuseColor.a = clamp( ( diffuseColor.a - 0.4 ) / max( fwidth( diffuseColor.a ), 0.0001 ) * 0.6 + 0.5, 0.0, 1.0 );';
     let f = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>' + sharp + fade);
     if (!depth) {
-      f = f.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb *= ' + (leaf ? '1.275 * vTint' : '1.275') + ';');
+      f = f.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb *= ' + (leaf ? '1.275 * vTint' : '1.275') + ';' + (leaf ? LEAF_COLOR : ''));
       if (leaf) {
-        f = f.replace('#include <normal_fragment_begin>', NORMAL_NOFLIP)
-          .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * 0.07;' + TRANS);
+        f = f.replace('#include <normal_fragment_begin>', NORMAL_NOFLIP + LEAF_NORMAL)
+          .replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>' + LEAF_TRANS)
+          .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * 0.07;\n  if ( uLeafFx <= 0.0 ) {' + TRANS + '\n  }');
+        // waxy cuticle: some clusters glossier (only with the leaf normal map: smooth crown normals would give blob highlights)
+        if (normalMapped) f = f.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  if ( uLeafFx > 0.0 ) roughnessFactor = mix( roughnessFactor, mix( 0.6, 0.85, fract( vLeafR * 7.3 ) ), uLeafFx );');
       }
     }
     sh.fragmentShader = FHEAD + f;
@@ -83,12 +140,15 @@ function patch(mat, { leaf, depth = false, key, mid = false }) {
   return mat;
 }
 
-export function leafMaterial(atlas, mid = false) {
-  const sfx = mid ? 'Mid' : '';
+// atlasN (2026-12-24, Cao/Tối đa only: trees.js loads it there): tangent-space leaf normals (veins, leaf curl) on top of the smoothed crown normal.
+export function leafMaterial(atlas, mid = false, atlasN = null) {
+  const sfx = (mid ? 'Mid' : '') + (atlasN ? 'N' : '');
+  const px = atlas.image?.width ? [atlas.image.width, atlas.image.height] : null;
   const m = new THREE.MeshStandardMaterial({ map: atlas, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.82, metalness: 0, vertexColors: true });
+  if (atlasN) { m.normalMap = atlasN; m.normalScale.set(0.7, 0.7); }
   m.envMapIntensity = 0.9;
-  const d = patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: atlas, alphaTest: 0.5, side: THREE.DoubleSide }), { leaf: true, depth: true, mid, key: 'treeLeafDepth' + sfx });
-  return { mat: patch(m, { leaf: true, mid, key: 'treeLeaf' + sfx }), depth: d };
+  const d = patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: atlas, alphaTest: 0.5, side: THREE.DoubleSide }), { leaf: true, depth: true, mid, key: 'treeLeafDepth2' + (mid ? 'Mid' : ''), atlasPx: px });
+  return { mat: patch(m, { leaf: true, mid, key: 'treeLeaf2' + sfx, atlasPx: px, normalMapped: !!atlasN }), depth: d };
 }
 
 export function barkMaterial(map, nmap, tint, mid = false) {
@@ -105,7 +165,7 @@ export function impostorMaterial(alb, nor, quad, nViews) {
   m.envMapIntensity = 0.9;
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = windU.uTime; sh.uniforms.uWindDir = windU.uWindDir;
-    sh.uniforms.tAlb = { value: alb }; sh.uniforms.tNor = { value: nor }; sh.uniforms.uQuad = { value: quad };
+    sh.uniforms.tAlb = { value: alb }; sh.uniforms.tNor = { value: nor }; sh.uniforms.uQuad = { value: quad }; sh.uniforms.uLeafFx = windU.uLeafFx; sh.uniforms.uLeafCol = windU.uLeafCol;
     sh.vertexShader = `
 attribute vec4 iA; attribute vec4 iB;
 uniform float uTime; uniform vec3 uWindDir; uniform vec3 uQuad;
@@ -122,7 +182,7 @@ float fr = mod( ( atan( h.x, h.y ) - iB.x ) / 6.2831853 * ${nViews}.0, ${nViews}
 vF0 = floor( fr ); vT = fract( fr ); vQ = position.xy + 0.5; vYaw = iB.x; vFade = iB.y; vTint = iB.z;
 `);
     sh.fragmentShader = `
-uniform sampler2D tAlb; uniform sampler2D tNor;
+uniform sampler2D tAlb; uniform sampler2D tNor; uniform float uLeafFx; uniform float uLeafCol;
 varying float vFade; varying float vTint; varying vec2 vQ; varying float vF0; varying float vT; varying float vYaw;
 float treeNoise() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); }
 ` + sh.fragmentShader
@@ -133,6 +193,11 @@ float treeNoise() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.
   vec2 uB = vec2( ( mod( vF0 + 1.0, ${nViews}.0 ) + q.x ) / ${nViews}.0, q.y );
   vec4 alb = mix( texture2D( tAlb, uA ), texture2D( tAlb, uB ), vT );
   diffuseColor.rgb *= alb.rgb * vTint; diffuseColor.a *= alb.a;
+  // 2026-12-25: same mean colour shift as the near leaves (LEAF_COLOR averaged over clusters) so LOD switches keep the hue
+  if ( uLeafFx > 0.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( dot( diffuseColor.rgb, vec3( 0.299, 0.587, 0.114 ) ) ), diffuseColor.rgb, mix( 0.86, 0.92, uLeafCol ) ) * mix( vec3( 1.0, 1.015, 0.905 ), vec3( 1.19, 1.02, 0.66 ), uLeafCol ), uLeafFx );${MIP ? `
+  { vec2 tp = uA * vec2( ${(alb.image?.width || nViews * 160).toFixed(1)}, ${(alb.image?.height || 160).toFixed(1)} );
+    float mipL = max( 0.0, 0.5 * log2( max( dot( dFdx( tp ), dFdx( tp ) ), dot( dFdy( tp ), dFdy( tp ) ) ) ) );
+    diffuseColor.a *= 1.0 + 0.35 * mipL; }` : ''}
 `)
       .replace('#include <normal_fragment_begin>', `
   vec3 nB = mix( texture2D( tNor, uA ).xyz, texture2D( tNor, uB ).xyz, vT ) * 2.0 - 1.0;
@@ -143,7 +208,7 @@ float treeNoise() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.
 `)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * 0.07;');
   };
-  m.customProgramCacheKey = () => 'treeImp' + nViews;
+  m.customProgramCacheKey = () => 'treeImp2_' + nViews + (MIP ? 'm' : '');
   return m;
 }
 

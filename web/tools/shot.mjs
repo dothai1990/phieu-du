@@ -49,7 +49,7 @@ async function evaluate(expr) {
 let code = 0;
 try {
   let targets;
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 240; i++) {
     try { targets = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json(); if (targets.length) break; } catch { /* wait */ }
     await sleep(500);
   }

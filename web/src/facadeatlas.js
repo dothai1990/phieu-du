@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { atlasUniforms as U } from './buildingmat.js';
 import { wantedQuality } from './config.js';
+import { intU, INT_ON, INT_DECL, INT_NEAR, setInteriorQuality, setInteriorSwatches } from './interior.js';   // [interior] rooms behind the glass of near window units
 
 const TYPES = ['window_tube', 'window_french', 'door', 'shopfront', 'balcony', 'window_modern']; // row order in the shader (uATM)
 const WIDTH = 64;
@@ -89,7 +90,7 @@ function applyQuality() {
 const NEAR_GLASS = /* glsl */`
 #if defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_CUBE_UV )
 { float lumA = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-  float gmA = (1.0 - smoothstep(0.045, 0.2, lumA)) * smoothstep(-0.015, 0.02, diffuseColor.b - diffuseColor.r + 0.012);
+  float gmA = (1.0 - smoothstep(0.045, 0.2, lumA)) * smoothstep(-0.015, 0.02, diffuseColor.b - diffuseColor.r + 0.012);${INT_ON ? ' gmA = max(gmA, gIntW * 0.85);' : '' /* [interior] */}
   float nvG = saturate(dot(geometryNormal, geometryViewDir));
   float frG = 0.06 + 0.94 * pow(1.0 - nvG, 5.0);
   vec3 radG = getIBLRadiance(geometryViewDir, geometryNormal, 0.16);
@@ -111,11 +112,14 @@ export function useAtlasOnNear(root) {
       m.onBeforeCompile = (sh) => {
         // de-light only for raw photos (?atraw=1): the default albedo_delit* is already de-lit
         const delight = RAW ? '\n diffuseColor.rgb *= pow(clamp(0.3 / (dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)) + 0.06), 0.55, 1.9), 0.45);' : '';
+        if (INT_ON) Object.assign(sh.uniforms, intU);   // [interior]
         sh.fragmentShader = sh.fragmentShader
-          .replace('#include <map_fragment>', '#include <map_fragment>' + delight)
+          .replace('#include <common>', '#include <common>\n' + INT_DECL)
+          .replace('#include <map_fragment>', '#include <map_fragment>' + delight + INT_NEAR)
+          .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>' + (INT_ON ? '\n totalEmissiveRadiance += gIntEm;' : ''))
           .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + NEAR_GLASS);
       };
-      m.customProgramCacheKey = () => 'facadeAtlasNear-v4' + (RAW ? 'r' : 'd');
+      m.customProgramCacheKey = () => 'facadeAtlasNear-v4' + (RAW ? 'r' : 'd') + (INT_ON ? 'i1' : '');
       if (state.tex.a2k || state.tex.a4k) { m.map = state.tex.a4k && state.q !== 'low' ? state.tex.a4k : state.tex.a2k; }
       m.needsUpdate = true;
     }
@@ -136,6 +140,7 @@ export async function initFacadeAtlas(stage, baseUrl, manifest) {
   state.files = (typeof listed === 'object' && listed?.files) || meta.files || {};
   state.attribution = meta.attribution || [];
   const m = buildMeta(meta);
+  setInteriorSwatches(meta);   // [interior]
   U.uATM.value = m.tex;
   U.uCntA.value.set(m.counts[0], m.counts[1], m.counts[2], m.counts[3]);
   U.uCntB.value.set(m.counts[4], m.counts[5]);
@@ -147,6 +152,7 @@ export async function initFacadeAtlas(stage, baseUrl, manifest) {
   if (!state.tex[first]) { state.ok = false; return null; }
   U.uAT.value = state.tex[first];
   U.uATOn.value = 1; U.uATDelight.value = RAW ? 1 : 0;
-  stage.onQuality((q) => { state.q = q || 'low'; applyQuality(); });
+  setInteriorQuality(state.q);   // [interior]
+  stage.onQuality((q) => { state.q = q || 'low'; applyQuality(); setInteriorQuality(state.q); });
   return { meta, credits: atlasCredits(meta) };
 }

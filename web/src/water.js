@@ -82,6 +82,10 @@ export function footprintToXY(worldGeom) {
   return g;
 }
 
+// 2026-12-28 review: lake read olive-brown (b/r 0.99 vs photo 1.07). New body colour 0x648682, bluer sky tint, neutral sun. ?lk=0 = the old look.
+// Measured with light plan B: lakeN box rgb (163,170,161) -> (176,186,189), photo (164,178,176); data/work/quick_1228/lakestats.py.
+const LK_NEW = (() => { try { return new URLSearchParams(location.search).get('lk') !== '0'; } catch (e) { return true; } })();
+
 export class Lake {
   constructor(stage, geomXY, y = CFG.lakeY) {
     this.stage = stage;
@@ -132,10 +136,10 @@ export class Lake {
     if (cfg.reflection && !this.high) {
       const w = new Water(this.geom, {
         textureWidth: cfg.waterRes, textureHeight: cfg.waterRes,
-        waterNormals: this.normals, sunDirection: this.stage.sunDir.clone(), sunColor: 0xffe2b8,
-        waterColor: look ? 0x3b4d33 : 0x3a5030, distortionScale: look ? 0.11 : 0.25, fog: true, alpha: 0.96,
+        waterNormals: this.normals, sunDirection: this.stage.sunDir.clone(), sunColor: LK_NEW ? 0xfff4ea : 0xffe2b8,
+        waterColor: look ? (LK_NEW ? 0x648682 : 0x6a7a68) : 0x3a5030, distortionScale: look ? 0.06 : 0.25, // 2026-12-24 photo-match: was 0x3b4d33 / 0.11 (too dark, choppy) fog: true, alpha: 0.96,
       });
-      w.material.uniforms.size.value = 20; // normal map tile ~5 m
+      w.material.uniforms.size.value = 20; // normal map tile ~5 m: 2026-12-25 small ripples like the photos (12 on 2026-12-24 gave long wavy ones)
       // stronger mirror at steep angles (stock rf0 = 0.02 reads as dark open water)
       // and tint the mirrored sky slightly green-brown
       w.material.fragmentShader = w.material.fragmentShader
@@ -156,7 +160,11 @@ export class Lake {
         for (const h of this.reflectionHooks) h.after();
         hide.forEach((m, i) => { m.visible = prev[i]; });
       };
-      w.receiveShadow = false;
+      // 2026-12-24: the mirror lake (Cao/Tối đa) takes tree/building sun shadows. The stock shader scaled body + sun diffuse by the
+      // shadow mask (black water); now: sun diffuse + sun glint go, sky-lit body keeps uShAmb, reflection dims a little. ?lakeshadow=0 = old.
+      const lakeShadow = new URLSearchParams(location.search).get('lakeshadow') !== '0';
+      if (lakeShadow) this._patchShadow(w);
+      w.receiveShadow = lakeShadow;
       this.high = w;
       this.group.add(w);
     }
@@ -169,16 +177,32 @@ export class Lake {
   // lime), and the ripple strength varies over ~250 m patches (calm glassy areas next to wind-ruffled ones) so the normal map tiling breaks up.
   _patchLook(w) {
     const u = w.material.uniforms;
-    u.uBody = { value: 0.6 }; // body brightness (linear gain on waterColor: the HDR scene is lit with sun 3.4 + sky)
-    u.uTint = { value: new THREE.Vector3(0.8, 0.86, 0.7) };
+    // 2026-12-24 photo-match (light_1224): the lake read dark and mirror-like next to the photos (real: pale opaque jade, soft reflections).
+    // uBody 0.6 -> 0.95 with a lighter waterColor; uRefMax caps the Fresnel mirror at grazing angles so the body always shows through.
+    u.uBody = { value: LK_NEW ? 1.05 : 1.1 }; // 2026-12-25 tune l2 (was 0.95): // body brightness (linear gain on waterColor: the HDR scene is lit with sun 3.4 + sky)
+    u.uRefMax = { value: LK_NEW ? 0.5 : 0.45 }; // main 2026-12-25 (l2 0.35 read olive/dark vs the pale photo; was 0.6): opaque grey-green body, soft shore mirror, clouds barely
+    u.uTint = { value: LK_NEW ? new THREE.Vector3(0.78, 0.86, 0.88) : new THREE.Vector3(0.62, 0.76, 0.72) }; // main 2026-12-25: more blue, l2 (0.66, 0.76, 0.6) read khaki (was 0.8, 0.86, 0.7)
     w.material.fragmentShader = w.material.fragmentShader
-      .replace('uniform float time;', 'uniform float time; uniform float uBody; uniform vec3 uTint;')
+      .replace('uniform float time;', 'uniform float time; uniform float uBody; uniform vec3 uTint; uniform float uRefMax;')
       .replace('vec3 surfaceNormal = normalize( noise.xzy * vec3( 1.5, 1.0, 1.5 ) );', `float calm = texture2D( normalSampler, worldPosition.xz * 0.0041 + vec2( time * 0.011, time * 0.007 ) ).r;
-					float rip = mix( 0.28, 1.05, smoothstep( 0.38, 0.66, calm ) );
+					float rip = mix( 0.22, 0.75, smoothstep( 0.38, 0.66, calm ) ); // was 0.28..1.05
 					vec3 surfaceNormal = normalize( noise.xzy * vec3( 1.5 * rip, 1.0, 1.5 * rip ) );`)
       .replace('float rf0 = 0.14;', 'float rf0 = 0.06;')
+      .replace('float reflectance = rf0 + ( 1.0 - rf0 ) * pow( ( 1.0 - theta ), 5.0 );', 'float reflectance = min( rf0 + ( 1.0 - rf0 ) * pow( ( 1.0 - theta ), 5.0 ), uRefMax );')
       .replace('vec3 scatter = max( 0.0, dot( surfaceNormal, eyeDirection ) ) * waterColor;', 'vec3 scatter = waterColor * uBody * ( 0.75 + 0.25 * eyeDirection.y );')
       .replace('reflectionSample * vec3( 0.72, 0.84, 0.62 ) + specularLight', 'reflectionSample * uTint + specularLight * 0.6');
+  }
+
+  _patchShadow(w) {
+    w.material.uniforms.uShAmb = { value: 0.42 }; // body brightness left in full shadow (sky light only)
+    const fs = w.material.fragmentShader;
+    const at = 'vec3 albedo = mix( ( sunColor * diffuseLight * 0.3 + scatter ) * getShadowMask(),';
+    if (!fs.includes(at)) { console.warn('water: shadow patch skipped (shader changed)'); return; }
+    w.material.fragmentShader = fs
+      .replace('uniform float time;', 'uniform float time; uniform float uShAmb;')
+      .replace(at, `float shM = getShadowMask();
+					specularLight *= shM; reflectionSample *= mix( 0.85, 1.0, shM );
+					vec3 albedo = mix( sunColor * diffuseLight * 0.3 * shM + scatter * mix( uShAmb, 1.0, shM ),`);
   }
 
   // Shader additions for cfg.water (max, and high since D31): roughness blur of the mirror (taps, wider with distance) and a finer ripple layer.

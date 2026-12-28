@@ -197,7 +197,7 @@ def step_play(check):
     if man.get("regions"):
         log(f"  checked {nt} region tile files")
     # D22: optional hi-res files for quality max (not in manifest.json); the game falls back to the normal files when absent
-    hi = ["env/DaySkyHDRI063B_4K.exr"] + [f"ground_hi/{x}.jpg" for x in ("grass_a", "grass_b", "grass_dry", "dirt", "grass_a_nor")]
+    hi = ["env/DaySkyHDRI067B_4K.exr"] + [f"ground_hi/{x}.jpg" for x in ("grass_a", "grass_b", "grass_dry", "dirt", "grass_a_nor")]
     miss = [h for h in hi if not os.path.exists(os.path.join(ROOT, "web", "assets", h))]
     if miss:
         log(f"  note: {len(miss)} optional hi-res files missing (quality max falls back); run: python pipeline/fetch_hires.py")

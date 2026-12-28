@@ -32,3 +32,9 @@ data/raw/poi/*/
 experiments/*/out/
 data/raw/grade_refs/*
 !data/raw/grade_refs/refs.json
+data/raw/photo_refs/*
+!data/raw/photo_refs/refs.json
+# anh's Street View screenshots: temporary visual reference, never in git, deleted after use
+data/raw/user_refs/
+# Mapillary photos (CC BY-SA): temporary reference for redrawing, never in git, deleted after use
+data/raw/mapillary/

@@ -11,7 +11,7 @@ import { parseTrees } from './trees.js';
 const BASE = new URL('../assets/', import.meta.url).href;
 const DEFAULTS = {
   city: 'city.glb', landmarks: 'landmarks.glb', pigeon: 'pigeon.glb', colliders: 'colliders.glb', trees: 'trees.json',
-  treeModels: 'trees_models.glb', nearDetail: 'near_detail.glb', props: 'props.glb', roofProps: 'roofprops.json',
+  treeModels: 'trees_models.glb', nearDetail: 'near_detail.glb', props: 'props.glb', roofProps: 'roofprops.json', bikes: 'bikes.glb',
 };
 
 async function fetchJson(name) {
@@ -39,6 +39,7 @@ function fileMap(manifest) {
     if (l.includes('near_detail')) return 'nearDetail';
     if (l.includes('roofprops')) return 'roofProps';
     if (l === 'props.glb') return 'props';
+    if (l === 'bikes.glb') return 'bikes';
     return Object.keys(DEFAULTS).find((k) => l.includes(k.toLowerCase()));
   };
   if (f && !Array.isArray(f) && typeof f === 'object') {
@@ -121,11 +122,11 @@ export async function loadAssets(renderer, onProgress = () => {}, { skip = [] } 
   const listed = fileMap(manifest);
   const named = { ...DEFAULTS, ...listed };
   const hasListed = Object.keys(listed).length > 0;
-  const result = { manifest, city: null, landmarks: null, colliders: null, pigeon: null, trees: null, treeModels: null, nearDetail: null, props: null, roofProps: null, missing: [] };
+  const result = { manifest, city: null, landmarks: null, colliders: null, pigeon: null, trees: null, treeModels: null, nearDetail: null, props: null, roofProps: null, bikes: null, missing: [] };
 
   const { loader: gltf, dispose: disposeLoaders } = createGltfLoader(renderer);
 
-  const jobs = ['city', 'landmarks', 'pigeon', 'colliders', 'trees', 'treeModels', 'nearDetail', 'props', 'roofProps'];
+  const jobs = ['city', 'landmarks', 'pigeon', 'colliders', 'trees', 'treeModels', 'nearDetail', 'props', 'roofProps', 'bikes'];
   const frac = Object.fromEntries(jobs.map((j) => [j, 0]));
   const report = () => onProgress(jobs.reduce((s, j) => s + frac[j], 0) / jobs.length);
 

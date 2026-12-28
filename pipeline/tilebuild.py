@@ -4,7 +4,7 @@ Steps (each writes into data/work/<region>/tiles/<t>/ and is followed by a <step
   prep    OSM of the tile + 64 m context margin -> owned / context buildings, ledger file (pipeline/regions/<id>/ledger/<tx>_<tz>.json), prep.pkl
   ground  roads / kerbs / grass cut at the tile rect (groundgen.build_tile_ground) + Ground_Base_<tx>_<tz> (rect - water)
   cells   lots of ALL buildings (owned + context) -> Bldg_/Detail_/Near_<cell>.npz + RoofProps_<cell>.json for OWNED lots only, hmap.npz (AO raster)
-  wires   poles/cables/bikes + sidewalks, computed with a 40 m wider window and kept only for the tile's 4 cells (owner = position)
+  wires   poles/cables/bikes, computed with a 40 m wider window and kept only for the tile's 4 cells (owner = position); sidewalks (Side_) cut at the rect
   trees   D18 P3b: trees.place_trees on rect + 48 m (hash-priority spacing, neighbours' trees count as occupied), kept = trunk inside the rect
 Ownership (docs/D18_PLAN.md 2.3): building -> tile of its centroid (first writer wins, ledger); lot -> cell of its centre clamped to the tile's 4 cells;
 ground / roads / grass -> cut at the rect; wires -> poles by position, spans by their start pole; trees -> trunk position.
@@ -79,14 +79,31 @@ def ledger_path(rid, t):
     return os.path.join(ledger_dir(rid), TL.tkey(t) + ".json")
 
 
+def frame_regions(rid):
+    """Ids of the regions that share the frame (same origin lat/lon in pipeline/regions/<id>.json) of region `rid`, `rid` first, the rest sorted.
+    Tile keys mean the same 200 m square in all of them, so a building on the border of two regions has ONE owner tile across their ledgers."""
+    def origin(r):
+        try:
+            with open(os.path.join(HERE, "regions", r + ".json"), encoding="utf8") as f:
+                o = json.load(f)["origin"]
+            return (o["lat"], o["lon"])
+        except (OSError, ValueError, KeyError):
+            return None
+    me, rd = origin(rid), os.path.join(HERE, "regions")
+    others = sorted(f[:-5] for f in os.listdir(rd) if f.endswith(".json") and f[:-5] != rid) if os.path.isdir(rd) else []
+    return [rid] + [r for r in others if me is not None and origin(r) == me]
+
+
 def read_owners(rid):
-    """{building id: 'tx_tz'} over all ledger files (the tile that wrote an id first owns it)."""
+    """{building id: 'tx_tz'} over the ledger files of the whole frame (the tile that wrote an id first owns it; this region's own ledger wins a tie)."""
     out = {}
-    d = ledger_dir(rid)
-    for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
-        if f.endswith(".json"):
-            for i in json.load(open(os.path.join(d, f), encoding="utf8"))["buildings"]:
-                out.setdefault(i, f[:-5])
+    for r in frame_regions(rid):
+        d = ledger_dir(r)
+        for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+            if f.endswith(".json"):
+                with open(os.path.join(d, f), encoding="utf8") as fh:
+                    for i in json.load(fh)["buildings"]:
+                        out.setdefault(i, f[:-5])
     return out
 
 
@@ -200,6 +217,46 @@ def step_cells(rc, t, wd):
     log(TL.tkey(t), "lots", len(lots), "owned lots", sum(len(v) for v in by_cell.values()), "cells", len(by_cell))
 
 
+def clip_soups(d, rect, t):
+    """{cell: Soup} -> {tile cell: Soup}: every triangle cut at rect (Blender x0, y0, x1, y1; 3D half-space cuts, so vertical faces work too;
+    uv / colour / ex interpolated) and re-bucketed by its centroid (clamped to the tile's 4 cells). Used for the wires.sidewalk strips: a strip spans a
+    whole facade and was kept by the facade midpoint, so a facade across the tile edge left the tile (Ground_-3_-2 of -2_-1 reached 16.7 m past it).
+    The neighbour builds the same strip (per-facade seed), so each tile keeps exactly its own part and the seam has neither gap nor overlap."""
+    x0, y0, x1, y1 = rect
+    planes = ((0, x0, 1.0), (0, x1, -1.0), (1, y0, 1.0), (1, y1, -1.0))     # keep s * (p[axis] - value) >= 0
+    out = {}
+    for _, S in sorted(d.items()):
+        for k, mi in enumerate(S.mat):
+            poly = [(tuple(S.pos[3 * k + i]), tuple(S.uv[3 * k + i]), tuple(S.col[3 * k + i]), tuple(S.ex[3 * k + i])) for i in range(3)]
+            if not all(x0 <= v[0][0] <= x1 and y0 <= v[0][1] <= y1 for v in poly):
+                for ax, val, s in planes:
+                    nxt = []
+                    for i, a in enumerate(poly):
+                        b = poly[(i + 1) % len(poly)]
+                        da, db = s * (a[0][ax] - val), s * (b[0][ax] - val)
+                        if da >= 0:
+                            nxt.append(a)
+                        if (da >= 0) != (db >= 0):
+                            f = da / (da - db)
+                            nxt.append(tuple(tuple(p + (q - p) * f for p, q in zip(A, B)) for A, B in zip(a, b)))
+                    poly = nxt
+                    if len(poly) < 3:
+                        break
+                if len(poly) < 3:
+                    continue
+                poly = [(v[0], v[1], tuple(int(round(c)) for c in v[2]), v[3]) for v in poly]
+            for j in range(1, len(poly) - 1):
+                tri = (poly[0], poly[j], poly[j + 1])
+                p = [v[0] for v in tri]
+                u = [p[1][i] - p[0][i] for i in range(3)]; w = [p[2][i] - p[0][i] for i in range(3)]
+                if (u[1] * w[2] - u[2] * w[1]) ** 2 + (u[2] * w[0] - u[0] * w[2]) ** 2 + (u[0] * w[1] - u[1] * w[0]) ** 2 < 1e-12:
+                    continue                                 # sliver of a vertex lying on the cut
+                c = clamp_cell(G.cell_of(sum(q[0] for q in p) / 3, sum(q[1] for q in p) / 3), t)
+                T = out.setdefault(c, C.Soup())
+                T.pos.extend(p); T.uv.extend(v[1] for v in tri); T.col.extend(v[2] for v in tri); T.ex.extend(v[3] for v in tri); T.mat.append(mi)
+    return out
+
+
 def step_wires(rc, t, wd):
     P = load_prep(wd)
     cdir = cells_dir(wd)
@@ -210,10 +267,11 @@ def step_wires(rc, t, wd):
     nw = {}                                          # D31 clutter: pole tangles / extra cables (near layer)
     bk, sd = W.build(P["roads"], P["buildings"], (x0 - WIRE_PAD, y0 - WIRE_PAD, x1 + WIRE_PAD, y1 + WIRE_PAD), P["lake"], own=TL.rect_of(t), spans_out=spans, near_out=nw)
     mine = tile_cells(t)
+    sd = clip_soups(sd, (x0, y0, x1, y1), t)          # sidewalks of every facade in the window, cut at the rect (not kept by facade midpoint)
     n = 0
     for pre, d in (("Wire", bk), ("Side", sd), ("NearW", nw)):
         for c, S in sorted(d.items()):
-            if c in mine:                            # poles / drop cables / spans already are (own=rect); parked bikes + sidewalks (by position) are cut here
+            if c in mine:                            # poles / drop cables / spans already are (own=rect); parked bikes by position; sidewalks already cut (clip_soups)
                 S.save(os.path.join(cdir, (G.cell_name("Near", c) + "_ClutW" if pre == "NearW" else G.cell_name(pre, c)) + ".npz")); n += S.n_tris()   # D31 clutter: Near_<cell>_ClutW
     TL.write_atomic(os.path.join(wd, "wires_debug.json"), TL.dump_json(sorted(spans)))      # (road id, sample index, start x, y, end x, y) of every span this tile wrote
     log(TL.tkey(t), "wires/sidewalk tris", n, "spans", len(spans))
@@ -223,7 +281,7 @@ def trees_gen():
     """Id of the tree recipe (sources that shape the trees + the style file): neighbours' trees are trusted as `occupied` only when built with the same recipe."""
     import hashlib
     h = hashlib.sha256()
-    for f in ("trees.py", "osmdata.py", "groundgen.py", os.path.join("styles", "hanoi.py")):
+    for f in ("trees.py", "roadmask.py", "osmdata.py", "groundgen.py", os.path.join("styles", "hanoi.py")):
         h.update(f.encode()); h.update(open(os.path.join(HERE, f), "rb").read())
     return h.hexdigest()[:8]
 
