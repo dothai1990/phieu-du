@@ -1701,6 +1701,10 @@
    "size": 27030,
    "sha256": "1c25146242d3a0d4701b6dd80ef856d3a6daa7bd08bd2c5d602686170f7895b2"
   },
+  "landmarks/ha-noi/places_list.json": {
+   "size": 4705,
+   "sha256": "6adf16b4eafae7ee5aed5b0eedba2591300c50cbf8e9c8272662728095a37619"
+  },
   "landmarks/ha-noi/wikidata.json": {
    "size": 426,
    "sha256": "fa9cd409493705cc97083fae0cb42f079c85458340d2818090c809463d6b3368"
@@ -2032,6 +2036,54 @@
   "landmarks/van-mieu/wikidata.json": {
    "size": 20,
    "sha256": "540240041034cfd15e878621dd82520994984bba20baf084a715f9bce5b83032"
+  },
+  "mapillary/meta/105.84892_21.03114_105.85022_21.03244.json": {
+   "size": 878373,
+   "sha256": "f5fce444ad8a413685b529d4c13cb1d17575e8f268cca8d4fcbc3af91b0500d4"
+  },
+  "mapillary/meta/105.84892_21.03244_105.85022_21.03285.json": {
+   "size": 475303,
+   "sha256": "c9b69c1d9124beb0c26f72410eb3e1f32902548b544b34a21f96e13dfa1261c0"
+  },
+  "mapillary/meta/105.85022_21.03114_105.85142_21.03244.json": {
+   "size": 885962,
+   "sha256": "31bf31ba2493a6d143255356cc1cb2882f14cb74005faaf5e2ec78a4cd2f834c"
+  },
+  "mapillary/meta/105.85022_21.03244_105.85142_21.03285.json": {
+   "size": 830679,
+   "sha256": "b00eb70fe6412f09b15c08e3a930fcee57611dbe90acce76129e7eebb3550d98"
+  },
+  "mapillary/meta/105.85162_21.02502_105.85292_21.02602.json": {
+   "size": 884168,
+   "sha256": "c6d7dd6220d4b60924bc9e60c69878cb6238709f8152760a0dad57bc39cd2503"
+  },
+  "mapillary/meta/105.85292_21.02502_105.85323_21.02602.json": {
+   "size": 887260,
+   "sha256": "fde65dd144b89948e73bb527de605fa0db5606a7eba1fdde684c0b8cdc39277a"
+  },
+  "mapillary/meta/105.85334_21.02408_105.85464_21.02538.json": {
+   "size": 888166,
+   "sha256": "6c4be6694f6cefd26a5466cb1da86e2d984056217334f848f06a45cb4a0ae5bb"
+  },
+  "mapillary/meta/105.85334_21.02538_105.85464_21.02592.json": {
+   "size": 474403,
+   "sha256": "94e8a8af296fec62a8fc6a758d3a5a1a52ca3928157850b3084f7d75856fa6bb"
+  },
+  "mapillary/meta/105.85464_21.02408_105.85594_21.02538.json": {
+   "size": 889610,
+   "sha256": "c6ae718a75f9552e03e32e1226a15a8d5d755aa70d0b39c54f30bb893ed86517"
+  },
+  "mapillary/meta/105.85464_21.02538_105.85594_21.02592.json": {
+   "size": 575514,
+   "sha256": "8e10784157dd221219eb321a90eb876c5014121729b41f0ee7b45b4b8653bae0"
+  },
+  "mapillary/meta/105.85594_21.02408_105.85679_21.02538.json": {
+   "size": 886764,
+   "sha256": "1c39d3322a3fcf1d3ae6d69136635d7060fd94b3f6544cddfe9c124e4692e1f4"
+  },
+  "mapillary/meta/105.85594_21.02538_105.85679_21.02592.json": {
+   "size": 419672,
+   "sha256": "12355c7c0905fe3ef38568883969a592567aee25774025b8cb7b11957f600430"
   },
   "osm/ha-noi/base_20261217/buildings.json": {
    "size": 5300584,

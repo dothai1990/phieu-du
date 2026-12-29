@@ -191,11 +191,26 @@ export const FR_MAIN = !FK_ON ? /* glsl */`
 // main, after Lw: French colour tone for heuristic French lots (data lots keep their reference colour)
 export const FR_TONE = !FK_ON ? '' : /* glsl */`
       if (gKit > 2.5 && gKit < 3.5) wc = frTone(wc, vBA.x);`;
+// [frenchdepth] 2026-12-28: contact shadows of the REAL relief that pipeline/frenchdepth.py builds on every French lot (string
+// courses at each floor line, pilasters at the ends + every 2nd bay line, ground cornice). Runs in every MODE (also kit off),
+// ALU only, French branch only. ?fdepth=0 = old look (assets built before frenchdepth have no relief: keep 0 for them).
+const FD_ON = !(Q.has('fdepth') && Q.get('fdepth') === '0');
+const FR_DEPTH = !FD_ON ? '' : /* glsl */`
+    if (ground < 0.5) {
+      col *= 1.0 - 0.16 * smoothstep(fh - 0.34, fh - 0.04, fy);              // under the next string course (12 cm ledge)
+      col *= 1.0 - 0.08 * (1.0 - smoothstep(0.16, 0.36, fy));               // just above this floor's course
+      float fdDb = abs(fract(u / bwid + 0.5) - 0.5) * bwid;
+      float fdEv = step(0.5, 1.0 - mod(floor(u / bwid + 0.5), 2.0)) * step(3.5, nb) * step(0.6, u) * step(u, L - 0.6);
+      float fdP = max(1.0 - smoothstep(0.6, 0.9, min(u, L - u)), fdEv * (1.0 - smoothstep(0.2, 0.45, fdDb)));
+      col *= 1.0 - 0.13 * fdP;                                               // ambient occlusion beside the pilasters
+    } else {
+      col *= 1.0 - 0.2 * smoothstep(gh - 1.0, gh - 0.4, fy);                 // under the 24 cm ground cornice
+    }`;
 // French branch, after `vec2 q`: ground floor kit (not in near cells: wlayout units there), wall structure under the windows
-export const FR_KIT = !FK_ON ? '' : /* glsl */`
+export const FR_KIT = FR_DEPTH + (!FK_ON ? '' : /* glsl */`
     float frK = ((gKit > 0.5 && gKit < 1.5) || (gKit > 2.5 && gKit < 3.5)) ? 1.0 : 0.0;
     if (frK > 0.5 && ground > 0.5 && gPW > 0.5) return frGround(wall, u, v, L, gh, seed, e, bwid, bxl, bi, nb, step(fract(seed * 0.731), 0.4) * step(14.0, L), gl);
-    if (frK > 0.5 && ground < 0.5) col = frPre(frUpper(col, wall, u, fy, fh, L, seed, e, bwid, nb), wall, bxl, fy, fi, ww, wh, sill, seed, e);`;
+    if (frK > 0.5 && ground < 0.5) col = frPre(frUpper(col, wall, u, fy, fh, L, seed, e, bwid, nb), wall, bxl, fy, fi, ww, wh, sill, seed, e);`);
 // French branch, after the window (one site for photo and procedural windows): fanlight glass + balustrade, then done
 export const FR_AFTER = !FK_ON ? '' : /* glsl */`
     if (frK > 0.5 && ground < 0.5) { gl = max(gl, gFrGl); return frBal(col, wall, bxl, fy, fi, seed); }`;

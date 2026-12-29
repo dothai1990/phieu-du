@@ -17,7 +17,7 @@
   16.66,
   -196.74
  ],
- "gen": "2434aedf",
+ "gen": "5f003003",
  "osm": "base_20261217:0e3032c1",
  "files": {
   "city": {
@@ -30,10 +30,10 @@
   },
   "near": {
    "file": "tiles/3_-2/near.glb",
-   "bytes": 90556,
-   "sha256": "d85db8175609c0528464f9a1cd61a4b156dd483f458a6e638955adf529860fc0",
-   "tris": 9049,
-   "gpu": 538098,
+   "bytes": 87928,
+   "sha256": "a40d33b4c60867fbfa19a1e9ad98f06bf01a3ce242f3deea1b698e79d8baef4c",
+   "tris": 7918,
+   "gpu": 495348,
    "nodes": 1
   },
   "props": {
