@@ -25,6 +25,15 @@ import ao as AO
 RHO_WALL = 0.5     # Hanoi walls: light lime / yellow paint
 RHO_GROUND = 0.3   # pavement, asphalt, tiles
 _CFG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web", "src", "config.js")
+# BAKE_GI2=1 (t1231_bake): second sun bounce (walls / ground lit by the first bounce) + adaptive wall / roof refinement (pipeline/bakefine.py).
+# Same attribute names and units as v1, so tiles of both kinds render with the same web shader. Off = byte-identical v1 output.
+V2 = os.environ.get("BAKE_GI2") == "1"
+FINE = V2 and os.environ.get("BAKE_FINE") == "1"   # + adaptive refinement of Bldg_ walls / roofs (slow: ~x1.7 Bldg tris, ~+3 min per dense tile)
+
+
+def tag():
+    """Fingerprint part for tile markers / gen id: default sun + bake version (toggling BAKE_GI2 re-exports tiles)."""
+    return "%s%s%s" % (baked_sun(), "|gi2" if V2 else "", "|fine" if FINE else "")
 
 
 def baked_sun():
@@ -96,7 +105,9 @@ def outward_normals(hm, pos, nrm):
     return out
 
 
-def gi_points(hm, pos, nrm, chunk=40000):
+def gi_points(hm, pos, nrm, chunk=40000, e1=None):
+    """e1 (BAKE_GI2): first-bounce irradiance rasters {wlo, whi: on walls (dilated into the building), g: on open ground}; the hit wall /
+    ground then also reflects its own first bounce (= second bounce at the receiver)."""
     g = prep(hm)
     h, x0, y0, S = hm["h"], hm["x0"], hm["y0"], g["S"]
     ny, nx = h.shape
@@ -131,7 +142,7 @@ def gi_points(hm, pos, nrm, chunk=40000):
             best = np.zeros(n, np.float32)
             s1 = np.full(n, np.inf, np.float32); h1 = np.zeros(n, np.float32); so = np.full(n, 0.5, np.float32)
             hit = np.zeros(n, bool)
-            gnum = np.zeros(n, np.float32); gden = np.zeros(n, np.float32)
+            gnum = np.zeros(n, np.float32); gden = np.zeros(n, np.float32); ge1 = np.zeros(n, np.float32)
             sprev = 0.5
             for s in np.concatenate([[0.5], steps]).astype(np.float32):
                 iy, ix, ok = cell(px + dx * s, py + dy * s)
@@ -145,6 +156,8 @@ def gi_points(hm, pos, nrm, chunk=40000):
                 lit = (np.where(ok, S[iy, ix], 0.0) <= 0.05).astype(np.float32)
                 w = (free / (1.0 + (s / zg) ** 2)).astype(np.float32)
                 gnum += w * lit; gden += w
+                if e1 is not None:
+                    ge1 += w * np.where(ok, e1["g"][iy, ix], 0.0)
                 sprev = s
             litg = np.where(gden > 0, gnum / np.maximum(gden, 1e-6), 0.0)
             # wall hit: radiance (x pi) = rho * lambert * lit fraction, tested in the open cell in front of it
@@ -161,6 +174,10 @@ def gi_points(hm, pos, nrm, chunk=40000):
             Lup = np.where(hit, RHO_WALL * lam * lit_up, 0.0)
             Llo = np.where(hit, RHO_WALL * lam * lit_lo, 0.0)
             Lg = RHO_GROUND * sel * litg
+            if e1 is not None:       # second bounce: the hit wall / the ground along the ray re-emit their first-bounce irradiance
+                Lup = Lup + np.where(hit, RHO_WALL * e1["whi"][hy, hx], 0.0)
+                Llo = Llo + np.where(hit, RHO_WALL * e1["wlo"][hy, hx], 0.0)
+                Lg = Lg + RHO_GROUND * np.where(gden > 0, ge1 / np.maximum(gden, 1e-6), 0.0)
             th = np.arctan(best)
             # walls: outward half only, band weights F(.) * cos(dphi) * (2pi/NAZ) / pi
             cw = np.maximum(0.0, dx * nh[:, 0] + dy * nh[:, 1])
@@ -171,8 +188,70 @@ def gi_points(hm, pos, nrm, chunk=40000):
         # undersides (balcony / eave soffits): lit ground below
         iy, ix, ok = cell(P[:, 0], P[:, 1])
         Ed = RHO_GROUND * sel * (np.where(ok, S[iy, ix], 0.0) <= 0.05)
+        if e1 is not None:
+            Ed = Ed + RHO_GROUND * np.where(ok, e1["g"][iy, ix], 0.0)
         out[c0:c0 + chunk] = np.where(down, Ed, E)
     return np.clip(out, 0.0, 1.0).astype(np.float32)
+
+
+def _dilate(v, have, iters=16):
+    """Spread raster values into cells without one (3x3 mean of valued neighbours, `iters` rings): wall values reach the building interior,
+    where coarse ray steps land after passing the facade."""
+    v = np.where(have, v, 0.0).astype(np.float32); have = have.copy()
+    for _ in range(iters):
+        if have.all():
+            break
+        sv = np.zeros_like(v); sn = np.zeros_like(v)
+        for a in (-1, 0, 1):
+            for b in (-1, 0, 1):
+                if a or b:
+                    sv += _shift(v, a, b); sn += _shift(have.astype(np.float32), a, b)
+        new = ~have & (sn > 0)
+        v = np.where(new, sv / np.maximum(sn, 1.0), v); have |= new
+    return v
+
+
+def prep2(hm):
+    """BAKE_GI2 first-bounce rasters (cached in hm): wall cells (building cells next to open ground) at a low (<= 2 m) and a high (0.6 H)
+    point, open ground cells at 0.1 m facing up. Values in sun units like _GI."""
+    if "_gi2" in hm:
+        return hm["_gi2"]
+    g = prep(hm)
+    h, x0, y0 = hm["h"], hm["x0"], hm["y0"]
+    bld = h > 1.0
+    opn = ~bld
+    edge = bld & (_shift(opn, 1, 0, True) | _shift(opn, -1, 0, True) | _shift(opn, 0, 1, True) | _shift(opn, 0, -1, True))
+    iy, ix = np.nonzero(edge)
+    nwx, nwy = g["nwx"][iy, ix], g["nwy"][iy, ix]
+    cx = x0 + (ix + 0.5) * AO.RES + 0.5 * nwx; cy = y0 + (iy + 0.5) * AO.RES + 0.5 * nwy
+    hh = h[iy, ix]
+    pts, nrm = [], []
+    for zz in (np.minimum(2.0, 0.5 * hh), 0.6 * hh):
+        pts.append(np.stack([cx, cy, zz], 1)); nrm.append(np.stack([nwx, nwy, np.zeros_like(nwx)], 1))
+    gy, gx = np.nonzero(opn)
+    pts.append(np.stack([x0 + (gx + 0.5) * AO.RES, y0 + (gy + 0.5) * AO.RES, np.full(len(gx), 0.1)], 1))
+    nrm.append(np.tile(np.array([[0.0, 0.0, 1.0]]), (len(gx), 1)))
+    e = gi_points(hm, np.concatenate(pts).astype(np.float32), np.concatenate(nrm).astype(np.float32))
+    n = len(ix)
+    tabs = {}
+    for k, vals in (("wlo", e[:n]), ("whi", e[n:2 * n])):
+        r = np.zeros_like(h); r[iy, ix] = vals
+        tabs[k] = _dilate(r, edge)
+    r = np.zeros_like(h); r[gy, gx] = e[2 * n:]
+    tabs["g"] = r
+    hm["_gi2"] = tabs
+    return tabs
+
+
+def bake_points(hm, pts, nrm):
+    """(ao, gi) for points with bake normals; unique (point, normal) rows are baked once (exact: the bake is per point)."""
+    key = np.concatenate([pts.astype(np.float32), nrm.astype(np.float32)], 1)
+    uq, inv = np.unique(key, axis=0, return_inverse=True)
+    inv = inv.reshape(-1)
+    P, N = uq[:, :3], uq[:, 3:]
+    ao = np.clip(0.06 + 0.94 * AO.ao_points(hm, P, N), 0.0, 1.0).astype(np.float32)
+    gi = gi_points(hm, P, N, e1=prep2(hm) if V2 else None)
+    return ao[inv], gi[inv]
 
 
 def bake(hm, pos, facade=False):
@@ -180,5 +259,7 @@ def bake(hm, pos, facade=False):
     nrm = AO.corner_normals(pos)
     if facade:
         nrm = outward_normals(hm, pos, nrm)
+    if V2:
+        return bake_points(hm, pos, nrm)
     ao = np.clip(0.06 + 0.94 * AO.ao_points(hm, pos, nrm), 0.0, 1.0).astype(np.float32)
     return ao, gi_points(hm, pos, nrm)

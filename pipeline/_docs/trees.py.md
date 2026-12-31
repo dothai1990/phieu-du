@@ -40,3 +40,16 @@ Kiểm: `python pipeline/check_onroad.py` (cả vùng, trước: 98/2490 thân c
 - Cây OSM mapped trên nhựa (băng đường 11 m của Lê Thái Tổ/Hàng Khay quá rộng so với thực): `off_road()` đẩy ra vỉa hè gần nhất (<= 5 m, sau bó vỉa 0,8-2,6 m, không vào nước/nhà); không có chỗ thì bỏ. Cây giữa hai làn song song (dải phân cách) vẫn giữ (`RoadMask.edge` trả +0,01).
 - Thân nghiêng: bảng `lean`/`th` ở treegen (lộc vừng 2,2-2,8 m, liễu 0,9-1,4 m, bằng lăng đến ~0,85 m) + `yaw` ngẫu nhiên -> `fit_lean()`: thử yaw quanh yaw đã chọn (bước pi/8), rồi biến thể khác, rồi loài thân thấp (`LEAN_FALLBACK` sấu/bằng lăng/liễu); hết cách thì bỏ cây. `LEAN_OK` 0,2 m.
 - Sau (dựng cây cả vùng 72 tile, `data/work/onroad_1228/trees_all.py`): 1/2473 trên nhựa, 0 nghiêng ra nhựa; mất 17 cây (2490 -> 2473). Tất định theo vị trí nên v1 và tile như nhau; `roadmask.py` đã vào `GEN_FILES` + `trees_gen()`.
+
+## Tán cây không đè lòng đường (2026-12-29, review phố mục 3)
+- `fit_lean()` giờ kiểm cả TÁN: lá thấp hơn `CROWN_CAP` 4,5 m không lấn quá `CROWN_OK` 0,5 m qua mép nhựa. Lá lấy từ thư viện thật (`treelow.crown_cells`), độ sâu lòng đường lấy từ lưới cục bộ `crown_grid` (31x31 ô 0,8 m). Thử theo thứ tự: yaw, biến thể, cao hơn (trần HRANGE) của loài đã chọn; rồi `LEAN_FALLBACK` (phạt `CROWN_SWAP`). Không đạt thì giữ phương án lấn ít nhất (không bỏ cây vì tán).
+- Bề rộng đường: `groundgen.road_w(r)` (thay `ROADS[hw][0]`).
+- Đo (72 tile, bước cây Python): tán lấn > 0,3 m 1579/2473 -> 251/2725; > 1 m 1478 -> 45; thân trên nhựa / nghiêng ra nhựa (check_onroad) 0 / 0; check_trees PASS. Đo lại: `data/work/fix_1229/trees_lm/trees_all.py` rồi `crown_check.py after`.
+- Cần: `tree_lowfoliage.json` (chạy lại `treelow.py` khi đổi thư viện cây). `treelow.py` và file json CHƯA nằm trong `tilebuild.trees_gen()`.
+- 2026-12-30: ứng viên cây không phải OSM cách cột đèn (`wires.lamp_points`) < `LAMP_CLEAR` 1,0 m bị bỏ.
+
+## 2026-12-30 tầm nhìn địa danh + crown check
+- `SIGHTS` / `sight_zones()` / `sight_cap()` (chỉ khi style `hanoi`; điểm lat/lon): Tháp Hòa Phong (cao ~10 m): cây trong 10 m cao <= 5,5 m, trong 18 m <= 7 m, loài tán nhỏ. Toà Metropole 1901 (mặt Ngô Quyền): <= 11 m trong 14 m, <= 13 m trong 22 m, cây trồng thêm (không phải OSM) giãn >= 18 m. Cây OSM không bị xoá / dời, chỉ thấp đi. Thêm địa danh = thêm 1 dòng `SIGHTS` (mặt tiền = 2 điểm).
+- `fit_lean(..., hmax)`: thử cây cao hơn không được vượt trần này (trước đây có thể phá trần vùng cổng cầu).
+- Crown check: `CROWN_N` 15 -> 25 (lưới 20 m, tán si / xà cừ vượt 12 m); phép hỏi "có đường gần đây không" dùng `CROWN_RMAX` = 40 m cố định (mặc định theo đường rộng nhất được nạp -> v1 và tile có thể khác nhau). Lưới 2601 ô / cây phố: bước cây tile chậm hơn.
+- Đo (4 tile quanh 2 địa danh): Hoà Phong max 16,5 -> 7,0 m; Metropole 6 cây cao TB 16,5 -> 3 cây 11,3 m; cây OSM mất 0; `check_trees` PASS. CHƯA dựng lại tile thật. Chạy lại: data/work/r1230_trees/README.md. Cập nhật: 2026-12-30

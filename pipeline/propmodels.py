@@ -7,7 +7,7 @@ Facade parts (near detail, merged per cell): wall AC unit on L-brackets with pip
 guide rails, awning frame, pots. Local frame: origin at the base centre, +x long axis, z up (props); facade parts use propgeo.Xf.wall.
 No randomness inside: shapes are fixed per type (props are instanced) or come from the caller's values (facade parts keep their rng streams).
 """
-import math
+import math, random
 from citygen import Soup
 from prim import shade
 from propgeo import Xf, bbox, lathe, disc, ring, tube, rod, fillet, quad, tri
@@ -246,7 +246,9 @@ def plants():
     lathe(S, G, "paint", [(0.13, 0.0), (0.19, 0.06), (0.22, 0.2), (0.205, 0.33), (0.225, 0.35), (0.225, 0.375), (0.195, 0.375), (0.19, 0.34)],
           12, [(40, 70, 120), (52, 92, 150), (60, 104, 164), (60, 104, 164), (230, 230, 224), (230, 230, 224), (200, 200, 196), (60, 50, 40)])
     disc(S, G, "paint", 0, 0, 0.34, 0.19, 12, (64, 48, 36))
-    blob(S, G, "paint", 0, 0, 0.32, 0.3, 0.42, 10, 3, (62, 118, 58), seed=1.0)
+    from signage import leaves                                            # late import: signage imports this module
+    rs = random.Random(31)
+    leaves(S, 0.08, -0.32, 0.56, 0.3, 0.26, 60, 0.13, rs, (66, 100, 48), soil=0.33)
     T = I.sub(0.42, 0.08, 0.0)                                           # terracotta pot + strap leaves
     lathe(S, T, "paint", [(0.12, 0.0), (0.17, 0.3), (0.19, 0.31), (0.19, 0.35), (0.165, 0.35), (0.16, 0.3)], 12,
           [(150, 78, 52), (178, 96, 64), (186, 102, 70), (186, 102, 70), (160, 86, 58), (60, 46, 36)])
@@ -256,7 +258,7 @@ def plants():
         P2 = I.sub(x, y, 0.0)
         lathe(S, P2, "paint", [(0.08, 0.0), (0.11, 0.18), (0.12, 0.19), (0.105, 0.19)], 10, BLACK)
         disc(S, P2, "paint", 0, 0, 0.17, 0.105, 10, (60, 46, 36))
-        blob(S, P2, "paint", 0, 0, 0.16, 0.13, 0.2, 8, 2, (88, 140, 66), seed=x * 10)
+        leaves(S, x, y, 0.25, 0.13, 0.11, 18, 0.085, rs, (92, 128, 58), soil=0.16)
     return S
 
 

@@ -22,3 +22,10 @@ buildingmat.js
 ## Ghi chú
 - Đổi công thức chọn hệ mặt / màu khung / nhịp / `spandrel` / `hd` thì PHẢI đổi cả `pipeline/modernfacade.py` (hình đố thật lệch với đố vẽ).
 - Khóa chương trình buildingmat thêm `g1`.
+
+## 2026-12-30: `?winsoft=1` + `?glass2=1` (mặc định TẮT, chờ main duyệt)
+- File này giờ giữ thêm GLSL cửa sổ: `WS_*` (mép bo/lệch, bóng viền, khe khung, vệt bẩn dưới bậu; chèn vào `atRun` của buildingmat.js và shader `M_facadeAtlas`), `G2_*` (kính: lệch từng ô, trời ở nửa trên, dãy nhà đối diện trong phản chiếu), `patchNearGlass(root)` (vá `M_glass` màu phẳng: đố mảnh, rèm/phòng tối, phản chiếu; gọi từ `useAtlasOnNear`, chỉ near root).
+- `nearVertex` lấy toạ độ thế giới từ `mvPosition` (đúng cả batching/instancing). Khi cả hai param tắt, shader giống hệt bản trước.
+- Chưa phủ: kính vẽ kiểu French kit (`?fkit`). (`M_IcoGlass`: xem 2026-12-30 t1230 bên dưới.)
+- 2026-12-30 (main): GLASS2 now ON by default (?glass2=0 = old); WINSOFT stays opt-in (?winsoft=1) until a close-up check.
+- 2026-12-30 (t1230 lmtex): `patchNearGlass(root, isGlass)` nhận hàm chọn tên vật liệu (mặc định `M_glass`); MỚI `patchLandmarkGlass(root)` = cùng shader GLASS2 (đố 0,66×1,1 m, phòng tối/rèm, phản chiếu trời + dãy nhà) cho `M_IcoGlass*` của landmarks.glb; `?lmglass=0` = cũ. CẦN main.js gọi `patchLandmarkGlass(landmarks)` sau `prepareStatic(landmarks…)` (chưa móc — agent không sở hữu main.js). glb mới cũng có COLOR_0 màu từng ô kính (bl_common.weather).

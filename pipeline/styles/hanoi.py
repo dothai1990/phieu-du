@@ -41,6 +41,16 @@ if BH5:
     WALL_PAL[T_MOD] = WALL_PAL[T_MOD] + MOD_EXTRA
     WALL_PAL = {t: [(desat(c, SAT[t]), w) for c, w in lst] for t, lst in WALL_PAL.items()}
 
+# 2026-12-30 Old Quarter (Blender x east / y north box, north of the lake): older, darker, more varied house paint (street review 1229 item 7:
+# "pale and clean"); tube / old houses only, the French quarter keeps WALL_PAL. Already muted values: no SAT pass. wires.py reads the box too.
+OLD_QUARTER = (-650.0, 265.0, 450.0, 1000.0)
+OQ_PAL = {
+    T_TUBE: [((190, 148, 82), 16), ((206, 180, 112), 16), ((168, 128, 68), 8), ((134, 142, 118), 12), ((196, 182, 148), 13), ((182, 178, 166), 9),
+             ((138, 134, 124), 9), ((162, 108, 82), 6), ((176, 140, 126), 4), ((114, 138, 134), 5), ((130, 104, 80), 4)],
+    T_OLD: [((184, 142, 80), 22), ((152, 112, 82), 16), ((162, 158, 140), 14), ((196, 170, 112), 16), ((122, 116, 104), 14), ((176, 160, 130), 10),
+            ((150, 86, 64), 8)],
+}
+
 # 2026-12-18 realism: weathered corrugated iron (rusty red, faded green, grey zinc), greyer concrete, duller tile (docs/research/buildings.md, refs oq_aerial)
 TON_COLS = [((158, 72, 50), 26), ((132, 64, 46), 14), ((176, 90, 60), 8), ((66, 116, 84), 20), ((88, 130, 98), 6), ((120, 126, 124), 10),
             ((150, 154, 152), 6), ((62, 96, 140), 5), ((110, 78, 60), 5)]

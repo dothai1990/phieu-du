@@ -10,3 +10,6 @@ Cập nhật: 2026-12-23
 
 ## Liên quan
 `steps.run_publish`, `docs/D18_PLAN.md` (P4), `pipeline/check_tiles.py`.
+
+## 2026-12-31: chặn ship mái quan sát
+Trước khi chép, `roofobs.blocked` trên mọi `stage/regions/<vùng>/tiles/*`: có ô dựng từ sidecar không ship được (Esri) hoặc cờ đang bật file đó → `StepError`, không chép gì.

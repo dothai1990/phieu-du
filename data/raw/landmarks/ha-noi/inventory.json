@@ -4,6 +4,7 @@
  "coords": "x east, z south (scene metres)",
  "sources": [
   "data\\raw\\osm\\ha-noi\\base_20261217\\buildings.json",
+  "data\\raw\\osm\\ha-noi\\base_20261217\\green.json",
   "data\\raw\\osm\\ha-noi\\base_20261217\\landmarks.json",
   "data\\raw\\osm\\ha-noi\\tiles\\4_0.json.gz"
  ],
@@ -17,6 +18,12 @@
    "node": "NhaHatLon",
    "name": "Nhà hát Lớn",
    "osm": [
+    "w1338749099",
+    "w1338749100",
+    "w1338749101",
+    "w1338749483",
+    "w1338749484",
+    "w1338749485",
     "w37933050"
    ],
    "wikidata": "Q1186043",
@@ -125,7 +132,8 @@
    "node": "BuuDienHN",
    "name": "Tòa nhà trung tâm Bưu điện Hà Nội",
    "osm": [
-    "w704153620"
+    "w704153620",
+    "w910882952"
    ],
    "wikidata": "Q113457479",
    "lat": 21.026349,
@@ -215,7 +223,11 @@
    "node": "Metropole",
    "name": "Sofitel Legend Metropole Hà Nội",
    "osm": [
-    "w1582903175"
+    "w1233792151",
+    "w1234286139",
+    "w1234286140",
+    "w1582903175",
+    "w37933426"
    ],
    "wikidata": null,
    "lat": 21.025341,
@@ -630,7 +642,8 @@
    "node": "BaoTangPhuNu",
    "name": "Bảo tàng Phụ nữ Việt Nam",
    "osm": [
-    "w704147278"
+    "w704147278",
+    "w704147279"
    ],
    "wikidata": "Q10743287",
    "lat": 21.02347,
@@ -919,7 +932,10 @@
    "node": "ChuaBaDa",
    "name": "Chùa Bà Đá",
    "osm": [
-    "w701605967"
+    "w701605967",
+    "w701605968",
+    "w701605969",
+    "w701605970"
    ],
    "wikidata": null,
    "lat": 21.028622,

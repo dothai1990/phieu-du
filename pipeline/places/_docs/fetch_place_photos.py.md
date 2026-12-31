@@ -24,3 +24,5 @@ python pipeline/places/fetch_place_photos.py --region ha-noi [--list <places_lis
 
 ## Được dùng bởi
 Skill `dung-dia-danh` (bước ảnh). Đầu ra đọc bởi `web/src/places.js`. Không nằm trong `GEN_FILES`.
+
+2026-12-30: (1) khóa `"manual": [mục ảnh]` trong places_list cho ảnh thêm tay (giấy phép script không nhận, vd. phạm vi công cộng: Hilton Opera, script `data/work/lm_1230/add_hilton.py`); nơi có `manual` không bao giờ bị chọn lại hay xóa. (2) `--refresh` giữ ảnh cũ ở `<id>.old` tới khi bản ghi mới xong, lỗi thì trả lại (`data/work/lm_1230/test_refresh.py`).

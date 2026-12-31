@@ -17,6 +17,7 @@ import poi_facade as PF
 import massing as M
 import massing2 as M2
 import facadestyle as FS   # [facades] reference styles per building (data/raw/facades/<region>.json)
+import roofobs as RO       # observed roof class/colour (env ROOFCOL, default off)
 
 T_TUBE, T_OLD, T_FR, T_MOD, T_TT = 0, 1, 2, 3, 4
 STYLE_UTIL = 5  # rooftop rooms, plain walls
@@ -220,11 +221,18 @@ def typology(b, a_m2, rg, rng):
 
 
 # ------------------------------------------------------------------ subdivision
-def lot_cuts(typ, ext, rng):
+def old_quarter(x, y):
+    box = getattr(ST, "OLD_QUARTER", None)
+    return bool(box) and box[0] <= x < box[2] and box[1] <= y < box[3]
+
+
+def lot_cuts(typ, ext, rng, oq=False):
     """Relative cut positions (metres from the start) splitting `ext` of frontage into lots."""
     if typ in (T_TUBE, T_OLD):
         wavg = 4.6 if typ == T_TUBE else 5.2
-        n = max(1, round(ext / wavg)) if ext > 7.5 else 1
+        if oq:
+            wavg -= 0.6                               # 2026-12-30: Old Quarter frontages are 3-5 m
+        n = max(1, round(ext / wavg)) if ext > (6.4 if oq else 7.5) else 1
     elif typ == T_FR:
         n = max(1, round(ext / 11.0)) if ext > 17 else 1
     elif typ == T_MOD:
@@ -245,13 +253,14 @@ def subdivide(b, typ, rng, rg):
     ring = b["ring"]
     n = len(ring)
     pieces = [(list(ring), [False] * n)]
-    if obb(ring)[4] < 7.4:      # too small to split by any rule: skip the street search
+    oq = old_quarter(*b["c"])
+    if obb(ring)[4] < (6.4 if oq else 7.4):      # too small to split by any rule: skip the street search
         return pieces
     tx, ty = front_dir(ring, rg)
     nx, ny = -ty, tx
     ss = [p[0] * tx + p[1] * ty for p in ring]; dd = [p[0] * nx + p[1] * ny for p in ring]
     smin, smax, dmin, dmax = min(ss), max(ss), min(dd), max(dd)
-    for c in lot_cuts(typ, smax - smin, rng):
+    for c in lot_cuts(typ, smax - smin, rng, oq):
         pieces = cut_line(pieces, tx, ty, smin + c)
     depth_max = 34.0 if typ in (T_TUBE, T_OLD) else 46.0
     if dmax - dmin > depth_max * 1.15:
@@ -338,6 +347,7 @@ def make_lots(buildings, rg):
     """All lots of all buildings. Lot = dict(ring, cut, H, ... ). Detail-zone buildings stay whole (`whole`=True, drawn by citygen.gen_building)."""
     lots = []
     ptab = PF.table(POI_REGION)
+    roofs = RO.load(POI_REGION)
     for b in buildings:
         b["_poi"] = ptab.get(b["id"])                 # citygen.gen_building (detail kit) reads it per bay
         FS.honour_levels(b)                           # [shopfront] photo / survey levels replace a guessed height (all styles, whole too)
@@ -347,6 +357,10 @@ def make_lots(buildings, rg):
         typ = T_TUBE if whole else FS.style_typ(b, typology(b, a_m2, rg, rng))     # [facades] typology rng draws unchanged
         pieces = [(list(b["ring"]), [False] * len(b["ring"]))] if whole else subdivide(b, typ, rng, rg)
         cmap = FS.lot_colour(b) or hex_col(b["tags"].get("building:colour"))   # [facades] [shopfront] whole (v1 kit) lots honour the data colour too: citygen.gen_building reads lot["dcol"]
+        oq = typ in (T_TUBE, T_OLD) and old_quarter(*b["c"])
+        pal = ST.OQ_PAL[typ] if oq else WALL_PAL[typ]          # 2026-12-30 older Old Quarter paint; same rng draws
+        if oq and cmap:
+            cmap = FS.oq_age(cmap)
         for k, (ring, fl) in enumerate(pieces):
             if not whole and typ in (T_TUBE, T_OLD) and len(ring) >= 4:
                 ring = jitter_front(ring, fl, rg, random.Random(b["id"] * 131 + k * 7919 + 99))
@@ -361,9 +375,11 @@ def make_lots(buildings, rg):
             cx, cy, ux, uy, L, W = obb(ring)
             convex = O.is_convex(ring)
             lots.append({"b": b, "ring": ring, "cut": fl, "typ": typ, "area": ar, "whole": whole, "c": (cx, cy), "obb": (cx, cy, ux, uy, L, W),
-                         "seed": math.floor(r.random() * 16384.0) / 256.0, "rng": r, "col": jit(cmap or wch(r, WALL_PAL[typ]), r), "dcol": cmap, "rtype": roof_choice(typ, convex, W, r),
+                         "seed": math.floor(r.random() * 16384.0) / 256.0, "rng": r, "col": jit(cmap or wch(r, pal), r), "dcol": cmap, "oq": oq, "rtype": roof_choice(typ, convex, W, r),
                          "convex": convex, "poi": PF.code_at(b["_poi"], ring=ring) if b["_poi"] else 0, **at})
             FS.finish_lot(lots[-1])          # [facades] lot["fkit"]; arcade lots get a seed with fract(seed*0.731) < 0.4 (no rng)
+            if roofs:
+                RO.apply(lots[-1], roofs)     # after all draws: may change rtype, sets lot["_obs"]
     return lots
 
 
@@ -404,11 +420,22 @@ def wall_quad(S, a, b, v0, v1, u0, L, col, ex, extra_u=0.0):
 AO_SPLITS = (3.5, 9.0)
 
 
-def wall_rows(S, pa, pb, v0, v1, u0, L, col, ex):
+OQ_BASE, OQ_EAVE = 1.5, 1.2      # m: dirt at the base (vertices below BASE) / under the wall top (vertex colour, Old Quarter lots)
+
+
+def wall_rows(S, pa, pb, v0, v1, u0, L, col, ex, top=None):
     """Wall quad v0..v1 with extra vertex rows (AO_SPLITS) so baked per-vertex AO can fall off with height."""
     vs = [v0] + [h for h in AO_SPLITS if v0 + 0.8 < h < v1 - 0.8] + [v1]
+    if top is not None:                                   # 2026-12-30 Old Quarter: dirt at the base and under the eaves (top = wall top of the lot)
+        if v0 + 0.3 < top - OQ_EAVE < v1 - 0.3:           # one extra row only: the base dirt fades up to the first AO row
+            vs = sorted(set(vs) | {top - OQ_EAVE})
+
+        def c_at(z):
+            k = 1.0 - 0.3 * max(0.0, 1.0 - z / OQ_BASE) - 0.2 * max(0.0, 1.0 - (top - z) / OQ_EAVE)
+            return (int(col[0] * k), int(col[1] * k), int(col[2] * k), 255)
     for q in range(len(vs) - 1):
-        wall_quad(S, pa, pb, vs[q], vs[q + 1], u0, L, col, ex)
+        z0, z1 = vs[q], vs[q + 1]
+        wall_quad(S, pa, pb, z0, z1, u0, L, col if top is None else [c_at(z0), c_at(z0), c_at(z1), c_at(z1)], ex)
 
 
 def _at(P, nrm, a, t, u, w):
@@ -473,6 +500,7 @@ def lot_walls(S, lot, grid, rg):
     ring, H = lot["ring"], lot["H"]
     n = len(ring)
     col = (*lot["col"], 255)
+    top = H if lot.get("oq") else None
     expo = []
     lot["edges"] = []                     # exposed wall pieces for pipeline/neardetail.py
     feat = lot.get("_feat"); rr = random.Random(int(lot["seed"] * 1000) + 4243); lot["_mod"] = None
@@ -535,11 +563,11 @@ def lot_walls(S, lot, grid, rg):
                 vlo = rec["hr"]
             if mod and mod["k"] == "step" and vlo < mod["vs"]:
                 sb = mod["sb"]
-                wall_rows(S, pa, pb, vlo, mod["vs"], ua, L, col, ex)
+                wall_rows(S, pa, pb, vlo, mod["vs"], ua, L, col, ex, top)
                 pa2 = (pa[0] - nrm[0] * sb, pa[1] - nrm[1] * sb); pb2 = (pb[0] - nrm[0] * sb, pb[1] - nrm[1] * sb)
-                wall_rows(S, pa2, pb2, mod["vs"], H, ua, L, col, ex)
+                wall_rows(S, pa2, pb2, mod["vs"], H, ua, L, col, ex, top)
             else:
-                wall_rows(S, pa, pb, vlo, H, ua, L, col, ex)
+                wall_rows(S, pa, pb, vlo, H, ua, L, col, ex, top)
         lot["edges"].append({"i": i, "a": a, "b": b, "L": L, "t": t, "nrm": nrm, "kind": kind, "segs": segs})
         if rec and rec["i"] == i and segs:
             M2.recess_extras(S, lot, lot["edges"][-1], rec, col)
@@ -563,7 +591,7 @@ def lot_walls(S, lot, grid, rg):
             if nb["H"] >= H - 0.05:
                 continue
             v0 = nb["H"]
-        wall_rows(S, p0, p1, v0, H, e0["L"] - bd, e0["L"], col, e0["ex"])
+        wall_rows(S, p0, p1, v0, H, e0["L"] - bd, e0["L"], col, e0["ex"], top)
     coping(S, lot, col)
     floor_ledges(S, lot, col)
     tower_bands(S, lot, col, [e for e in lot["edges"] if e["segs"]], 0.0, H)
@@ -843,7 +871,7 @@ def lot_roof(S, lot, expo):
     typ, H, rt = lot["typ"], lot["H"], lot["rtype"]
     ring = lot["ring"]
     if rt == RT_TILE:
-        col = jit(wch(rng, TILE_COLS), rng, 0.05)
+        col = RO.col(lot, jit(wch(rng, TILE_COLS), rng, 0.05))
         slope = rng.uniform(28, 34) if typ in (T_FR, T_OLD) else rng.uniform(24, 30)
         lot["_rcol"], lot["_slope"] = col, slope
         hip = typ == T_FR or rng.random() < 0.4
@@ -853,7 +881,7 @@ def lot_roof(S, lot, expo):
             pitched(S, lot, RT_TILE, col, slope, hip, H)
         return
     if rt == RT_TON:
-        col = jit(wch(rng, TON_COLS), rng, 0.06)
+        col = RO.col(lot, jit(wch(rng, TON_COLS), rng, 0.06))
         slope = rng.uniform(10, 22)
         lot["_rcol"], lot["_slope"] = col, slope
         hip = rng.random() < 0.3
@@ -874,7 +902,7 @@ def lot_roof(S, lot, expo):
     if (rng.random() < 0.55 or (BH5.ON and typ == T_MOD and lot["floors"] >= 8)) and typ != T_OLD:
         ph = rng.uniform(0.4, 1.3) if typ != T_MOD else 1.1
         parapet(S, lot, expo, ph)
-    roof_poly(S, lot, H, rt, jit(wch(rng, FLAT_COLS), rng, 0.05))
+    roof_poly(S, lot, H, rt, RO.col(lot, jit(wch(rng, FLAT_COLS), rng, 0.05)))
     if lot["area"] < 40:
         return
     if typ == T_MOD:
@@ -906,7 +934,7 @@ def tube_flat_roof(S, lot, expo):
     H = lot["H"]
     if rd.random() < 0.8:
         parapet(S, lot, expo, rd.uniform(0.5, 1.2))
-    roof_poly(S, lot, H, lot["rtype"], jit(wch(rd, FLAT_COLS), rd, 0.05))
+    roof_poly(S, lot, H, lot["rtype"], RO.col(lot, jit(wch(rd, FLAT_COLS), rd, 0.05)))
     if lot["area"] < 40:
         return
     t = M.tum(S, lot, H, rd, BG_SELF) if rd.random() < 0.78 else None
@@ -1087,7 +1115,7 @@ def gen_lot(S, lot, grid, rg):
         expo = lot_walls(S, lot, grid, rg)
         rr = random.Random(int(lot["seed"] * 1000) + 5)
         parapet(S, lot, expo, 0.9)
-        roof_poly(S, lot, H1, RT_FLAT, jit(wch(rr, FLAT_COLS), rr, 0.05))
+        roof_poly(S, lot, H1, RT_FLAT, RO.col(lot, jit(wch(rr, FLAT_COLS), rr, 0.05)))
         lot["H"] = Htop
         crown(S, lot, ring2, H1, Htop, expo)
         return

@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { tameMaterial } from './assets.js';
 import { windU } from './treemat.js';
 import { CFG } from './config.js';
+import { DRAWS2, InstanceGroups, mergeInstParts, instMaterial, instDepthMaterial } from './batch.js';
 
 // D31 cloth flutter (vertex shader, local prop space: y up, see pipeline/rooftop.py p_laundry / p_tarp). Phase per instance from its position.
 // laundry: garments hang from the line at y = 1.9, their free bottom swings across the line (z) and a little along it;
@@ -37,6 +38,22 @@ const SHADOW = 110;                              // chunks nearer than this cast
 const LOD_D = { low: 45, high: 70, max: 80 };
 const LOD_HYST = 8;
 const LOD_MOVE2 = 4.5 * 4.5;                     // re-bucket only after the camera moved this far (squared, m) since the last pass
+
+// ?draws2: the material parts of one model -> one part (laundry / tarp cloth keeps its flutter, gated by aPm.w = 1)
+function mergeProps(parts) {
+  const made = new Map(), depth = instDepthMaterial();
+  for (const e of parts.values()) for (const b of ['near', 'far']) {
+    const ps = e[b];
+    if (!ps) continue;
+    const kind = ps.find((p) => p.flut)?.flut || '';
+    const geometry = mergeInstParts(ps, (p) => (p.flut ? 1 : 0));
+    let material = made.get(kind);
+    if (!material) made.set(kind, material = instMaterial(ps[0].base, 'prop-' + kind,
+      kind ? { uniforms: { uTime: windU.uTime, uWindDir: windU.uWindDir }, vertex: `#ifdef USE_INSTANCING\nif ( aPm.w > 0.5 ) {\n${FLUTTER[kind]}\n}\n#endif` } : {}));
+    for (const p of ps) p.geometry.dispose();
+    e[b] = [{ geometry, material, depth }];
+  }
+}
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _y = new THREE.Vector3(0, 1, 0);
 
@@ -72,7 +89,8 @@ export class RoofProps {
         // D31: cloth parts of laundry lines / tarps flutter (?look=0 or ?flutter=0: static as before); the far LOD model stays static
         const kind = /laundry/.test(t) ? 'laundry' : /tarp/.test(t) ? 'tarp' : null;
         const flut = !isLod && kind && /cloth/i.test(o.material.name || '') && CFG.lookOn !== false && !/[?&]flutter=0/.test(location.search);
-        ps.push({ geometry: g, material: flut ? clothMaterial(o.material, kind) : o.material });
+        ps.push(DRAWS2 ? { geometry: g, material: o.material, base: o.material, flut: flut ? kind : null }
+          : { geometry: g, material: flut ? clothMaterial(o.material, kind) : o.material });
       });
       if (ps.length) e[isLod ? 'far' : 'near'] = ps;
     });
@@ -80,8 +98,10 @@ export class RoofProps {
       if (!e.near) { e.near = e.far; e.far = null; }  // only a LOD node: use it at every distance
       if (!e.near) parts.delete(t);
     }
+    if (DRAWS2) mergeProps(parts);
     this.parts = parts;
-    this.tiles = new Map(); // tile key -> { chunks, count }
+    this.groups = DRAWS2 ? new InstanceGroups(this.root, new Map([...parts].map(([t, e]) => [t, { near: e.near[0], far: e.far?.[0] || null }]))) : null;
+    this.tiles = new Map(); // tile key -> { chunks, count } (draws2: { entries, cx, cz, on, sh, gen, count })
     if (list) this._add('', list);
   }
 
@@ -95,6 +115,7 @@ export class RoofProps {
   removeTile(key) {
     const t = this.tiles.get(key);
     if (!t) return;
+    if (t.entries) { this.groups.removeTile(key); this.count -= t.count; this.tiles.delete(key); return; }
     const dead = new Set(t.chunks);
     for (const c of t.chunks) for (const im of c.meshes) { im.removeFromParent(); im.dispose(); }
     this.chunks = this.chunks.filter((c) => !dead.has(c));
@@ -117,6 +138,7 @@ export class RoofProps {
       if (!g) groups.set(k, g = { t, cx: (ci + 0.5) * CHUNK, cz: (cj + 0.5) * CHUNK, items: [] });
       g.items.push(it);
     }
+    if (this.groups && tk) return this._addGrouped(key, [...groups.values()], (+tk[1] + 0.5) * CHUNK, (+tk[2] + 0.5) * CHUNK);
     const mine = [];
     let total = 0;
     for (const g of groups.values()) {
@@ -128,6 +150,47 @@ export class RoofProps {
     if (key) this.tiles.set(key, { chunks: mine, count: total });
     if (this._cam) for (const c of mine) if (c.lod) this._rebucket(c, this._cam.x, this._cam.y, this._cam.z);
     return total;
+  }
+
+  // ?draws2, streamed tile: its instances go into the shared per-type InstancedMeshes of its tile group (batch.js InstanceGroups)
+  _addGrouped(key, groups, cx, cz) {
+    let total = 0;
+    const entries = groups.map((g) => {
+      const n = g.items.length, lod = !!this.parts.get(g.t).far;
+      const mats = new Float32Array(n * 16), pos = new Float32Array(n * 3);
+      g.items.forEach((it, i) => {
+        _q.setFromAxisAngle(_y, it.ry || 0);
+        const s = it.s ?? 1;
+        if (Array.isArray(s)) _s.set(s[0], s[1], s[2]); else _s.setScalar(s);
+        _m.compose(_p.set(it.x, it.y, it.z), _q, _s).toArray(mats, i * 16);
+        pos[i * 3] = it.x; pos[i * 3 + 1] = it.y; pos[i * 3 + 2] = it.z;
+      });
+      total += n;
+      return { t: g.t, n, lod, mats, pos, cols: null, st: new Uint8Array(n).fill(2), on: true, sh: false };
+    });
+    const t = { entries, cx, cz, on: true, sh: false, gen: -1, count: total };
+    this.tiles.set(key, t);
+    this.count += total;
+    this.groups.addTile(key, entries);
+    if (this._cam) { this._tileUpdate(key, t, this._cam.x, this._cam.z); this.groups.flush(); }
+    return total;
+  }
+
+  // range / shadow flags of one grouped tile and, when the camera moved, its detail / LOD split (same hysteresis as _rebucket)
+  _tileUpdate(key, t, cx, cz) {
+    const d = Math.hypot(t.cx - cx, t.cz - cz) - CHUNK * 0.7, on = d < this.far, sh = d < SHADOW;
+    if (on !== t.on || sh !== t.sh) { t.on = on; t.sh = sh; for (const e of t.entries) { e.on = on; e.sh = sh; } this.groups.touch(key); }
+    if (!on || t.gen === this._gen) return;
+    t.gen = this._gen;
+    const { x, y, z } = this._cam, hi = this.lodD + LOD_HYST, lo = this.lodD - LOD_HYST;
+    const hi2 = hi * hi, lo2 = lo * lo, mid2 = this.lodD * this.lodD;
+    let changed = false;
+    for (const e of t.entries) for (let i = 0; i < e.n; i++) {
+      const dx = e.pos[i * 3] - x, dy = e.pos[i * 3 + 1] - y, dz = e.pos[i * 3 + 2] - z, d2 = dx * dx + dy * dy + dz * dz, s = e.st[i];
+      const f = !e.lod ? 0 : s === 2 ? (d2 > mid2 ? 1 : 0) : s === 1 ? (d2 >= lo2 ? 1 : 0) : (d2 > hi2 ? 1 : 0);
+      if (f !== s) { e.st[i] = f; changed = true; }
+    }
+    if (changed) this.groups.touch(key);
   }
 
   // One chunk of one type: all its instance matrices (mats, never changes), plus per-instance state. With a LOD model: two buffers (near / far) that are
@@ -173,6 +236,7 @@ export class RoofProps {
         im.matrixAutoUpdate = false;
         im.receiveShadow = true;
         im.boundingSphere = sphere;
+        if (part.depth) im.customDepthMaterial = part.depth;
         this.root.add(im);
         return im;
       });
@@ -247,10 +311,15 @@ export class RoofProps {
       if (sh !== c.sh) { c.sh = sh; for (const m of c.meshes) m.castShadow = sh; }
       if (on && c.lod && c.gen !== this._gen) this._rebucket(c, this._cam.x, this._cam.y, this._cam.z);
     }
+    if (this.groups) {
+      for (const [key, t] of this.tiles) if (t.entries) this._tileUpdate(key, t, cx, cz);
+      this.groups.flush();
+    }
   }
 
   warm(on) {
     this._warm = on;
+    this.groups?.warm(on);
     for (const c of this.chunks) { if (c.lod) this._vis(c); else for (const m of c.meshes) m.visible = on || c.on; }
   }
 
@@ -258,6 +327,7 @@ export class RoofProps {
   stats() {
     let near = 0, far = 0;
     for (const c of this.chunks) { near += c.nNear; far += c.nFar; }
+    for (const t of this.tiles.values()) for (const e of t.entries || []) for (let i = 0; i < e.n; i++) { if (e.st[i] === 0) near++; else if (e.st[i] === 1) far++; }
     return { total: this.count, near, far, lodD: this.lodD, hyst: LOD_HYST };
   }
 }

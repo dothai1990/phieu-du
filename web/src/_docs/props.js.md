@@ -39,3 +39,7 @@ Cập nhật: 2026-12-21
 
 ## D31 vải bay trong gió (2026-12-23)
 - Phần vật liệu tên chứa `cloth` của prop `laundry*` / `tarp*` được clone + `onBeforeCompile` (`clothMaterial`): quần áo phơi lắc quanh dây (đáy lắc mạnh nhất, đỉnh ở dây y = 1,9 đứng yên), bạt phồng xẹp ở sống (y = 0,55), góc buộc đứng yên. Pha theo vị trí instance, thời gian/gió dùng chung `windU` của treemat.js (trees.js cập nhật). Tắt: `?flutter=0` hoặc `?look=0`. Hình học prop chỉ có đỉnh ở góc nên cả mảnh vải lắc, không gợn giữa mảnh.
+
+## Cập nhật: 2026-12-30 (draws, `?draws2=0` = cũ)
+- `mergeProps`: các phần paint / iron / cloth của một loại -> một phần (batch.js `mergeInstParts`); vải laundry / tarp vẫn bay, cổng bằng `aPm.w`. 3 vật liệu dùng chung (thường, laundry, tarp) + một depth material.
+- Ô stream (`addTile`): `_addGrouped` -> InstancedMesh chung theo nhóm 2x2 ô (`InstanceGroups`); `tiles.get(key)` = {entries, cx, cz, on, sh, gen, count}. `_tileUpdate` giữ nguyên quy tắc cũ từng ô: tầm `far`, bóng < 110 m, LOD có trễ. Đường v1 (`list`, `?stream=0`) vẫn theo chunk.

@@ -20,18 +20,25 @@ Tải dữ liệu trước (cache, chỉ 1 lần): `python pipeline/fetch_osm.py
 | `preview_poi.py` | ảnh xem trước 7 lớp mặt tiền (Eevee, không xuất glb) |
 | `preview_massing.py` | ảnh trước/sau D31 phá khối hộp: ô Bldg/Ground của 2 thư mục work, 3 độ cao (Eevee) |
 | `heights_sidecar.py` | D30: chiều cao nhà theo vệ tinh (Google 2.5D → GBA) → `data/raw/heights/<vùng>.json`; `--check` = dry-run |
+| `roof_colours.py` | loại + màu mái từng nhà từ ảnh trên không → sidecar (OAM CC BY; Esri chỉ cục bộ) |
+| `roofobs.py` | áp sidecar mái vào lô nhà; env `ROOFCOL` (mặc định tắt, tắt = giống hệt cũ) |
 | `bldg.py` | nhà vùng xa: kiểu nhà theo vùng, chia lô theo mặt tiền, tầng/màu/mái từng lô, tường/mái/phòng sân thượng/bồn nước (D23, `docs/research/buildings.md`) |
 | `buildings_refs.py` | tải ảnh tham chiếu Commons về `data/raw/buildings/refs/` |
 | `citygen.py` | triangle-soup + sinh nhà (tường xa = 1 quad dán ô cửa sổ; nhà chi tiết gọi kit) |
 | `kit.py` | bộ mặt tiền nhà ống: hốc cửa hàng, cửa cuốn/sắt xếp, biển, máy lạnh, ban công, chuồng cọp, mái (S = va chạm, D = `_NoCol`) |
+| `lamps.py` | 2026-12-30 đèn đường (cần cong / đèn gang ven hồ), gọi từ `wires.py` ([_docs/lamps.py.md](_docs/lamps.py.md)) |
 | `wires.py`, `check_poles.py` | cột điện, dây võng, dây thả, xe máy, vỉa hè (NoCol / Ground); 2026-12-28: cột chỉ đứng trên vỉa (ngoài mặt đường + lề, tránh vạch qua đường), `check_poles.py` đếm cột trên mặt đường (phải 0) |
 | `clutter.py` | D31 đồ lỉnh kỉnh mặt nhà (ống nước, công tơ, dây dọc gờ tầng, giá gỉ, vệt ố) → `Near_<ô>_Clut` gộp vào near tile |
 | `exp_near_size.py` | thí nghiệm dung lượng Draco của near_detail (biến thể bỏ NORMAL / lượng tử / làm tròn màu-uv); không thuộc dây chuyền dựng |
 | `texgen.py` | texture sinh bằng thuật toán: ô tường có cửa sổ + vết bẩn, mái có đồ vật, atlas sprite (D25: biển không chữ, nội thất tối chung) |
+| `road_clear.py`, `landmarks/solid_cells.mjs` | 1231 đường né nhà + công trình: ra `data/raw/landmarks/<vùng>/{solid_cells,road_clear}.json`, chạy trước khi dựng tile nếu đổi OSM / mô hình / inventory; kiểm `check_onroad.py --solid-only --fitted` ([_docs](_docs/road_clear.py.md)) |
 | `groundgen.py` | đường, cỏ, nền, nước, kè |
 | `trees.py` | đặt cây theo loài (OSM + dãy ven hồ + công viên; loài theo vùng/phố) |
+| `treelow.py`, `tree_lowfoliage.json` | lá thấp của thư viện cây (từ trees_models.glb) để `trees.py` giữ tán ngoài lòng đường |
+| `check_lm_overlap.py` | nhà tile còn giao với footprint / khu đất công trình (exit 1 nếu có) |
 | `treegen.py`, `treegen_tex.py` | thư viện cây (9 loài, 20 biến thể) -> `trees_models.glb` + `web/assets/trees/` |
 | `treegen_fetch.py`, `treegen_refs.py` | tải vỏ cây ambientCG (CC0) và ảnh tham chiếu Commons |
+| `check_wires.py` | 1231 dây qua đường: mọi dây cắt tim đường (góc, dài/rộng, neo); luật trong `wires.py` (`Streets`): lệch pháp tuyến ≤ 20°, ≤ lòng đường + 7 m, không kéo chéo: `python pipeline/check_wires.py [--tiles a,b] [--gen wires.py khác]` ([docs](_docs/check_wires.py.md)) |
 | `roadmask.py`, `check_onroad.py` | 1228 vật giữa đường: mặt nạ lòng đường/vạch qua đường/thân nghiêng dùng chung (`RoadMask`, wires.py có thể import) + kiểm đếm cây/xe/vật mái/near/cột trên nhựa: `python pipeline/check_onroad.py [--near] [--poles]` ([docs](_docs/roadmask.py.md), [docs](_docs/check_onroad.py.md)) |
 | `build_trees.py` | chạy riêng bước cây, không Blender, không đụng city.glb: `python pipeline/build_trees.py [--lib]` |
 | `ao.py` | AO tính sẵn theo nhà lân cận -> thuộc tính đỉnh `_AO` (raster độ cao + 16 tia/đỉnh) |
@@ -56,6 +63,7 @@ Tải dữ liệu trước (cache, chỉ 1 lần): `python pipeline/fetch_osm.py
 | `regionsetup/` | D29: tên địa điểm gõ sai → ứng viên + đề xuất vùng D18 + gợi ý phủ dữ liệu (`python -m pipeline.regionsetup "<tên>"`, [regionsetup/README.md](regionsetup/README.md)) |
 | `styles/` (`hanoi.py`), `check_trees.py` | D18 P3b: style theo vùng (bảng nhà + cây, `style` trong JSON vùng), kiểm cây theo tile ([mục "D18 P3b"](#d18-p3b-cây-theo-tile-dây-theo-chủ-style-theo-vùng-2026-12-21)) |
 | `gi.py` | D31: nảy 1 lần của nắng nướng sẵn → thuộc tính đỉnh `_GI` (+ `_AO` cho Near_/Detail_) ([_docs/gi.py.md](_docs/gi.py.md), mục "Ánh sáng nướng sẵn") |
+| `bakefine.py` | t1231: chia mịn tường/mái Bldg_ theo sai số ánh sáng nướng (`BAKE_GI2=1 BAKE_FINE=1`, mặc định tắt) ([_docs/bakefine.py.md](_docs/bakefine.py.md)) |
 | `tiles.py`, `check_tiles.py` | D18 S1: cắt ô 100 m thành tile 200 m (`web/assets/regions/<id>/`), `region.json`; kiểm tile (so v1 theo từng họ node, có cận + lý do: `_docs/check_tiles.py.md`; [_docs/tiles.py.md](_docs/tiles.py.md), mục "Hợp đồng D18 tile") |
 | `_docs/<file>.md` | tài liệu từng file |
 
@@ -322,3 +330,4 @@ Mục tiêu: trong ~20 m quanh chim, phố Hà Nội có đủ đồ lỉnh kỉ
 - Vòng 2 (2026-12-24) <!-- facades-r2 -->: facade_ref.py + facadestyle.py chung mọi vùng (`--region <id>`); hook bldg: data/work/facades/apply_hooks.py (--check/--out/--apply), smoke data/work/facades/smoke_hooks.py.
 
 | `frenchdepth.py` | Nhà Pháp có chiều sâu: trụ, gờ sàn, gờ mái, trụ trệt / vòm (city), mái mansard + cửa mái (city), đá khoá / mái hắt / trán cửa (near). `FDEPTH=0` tắt. Doc `_docs/frenchdepth.py.md` |
+| `neardepth.py` | Chiều sâu ngang tầm phố (near): trụ / dầm / bậc cho tiệm, cửa đi lõm, ô văng trên cửa sổ. `NDEPTH=1` bật (mặc định tắt). Doc `_docs/neardepth.py.md` |

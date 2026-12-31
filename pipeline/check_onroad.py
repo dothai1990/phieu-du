@@ -1,6 +1,6 @@
 """check_onroad.py: how many automatically placed objects stand on the carriageway / a zebra / against a facade (1228 'vật giữa đường'). Pure Python, read-only.
 
-usage: python pipeline/check_onroad.py [--tiles DIR] [--work DIR] [--roads-work DIR] [--poles] [--near] [--json OUT] [--top N]
+usage: python pipeline/check_onroad.py [--solid-only [--fitted]] [--tiles DIR] [--work DIR] [--roads-work DIR] [--poles] [--near] [--json OUT] [--top N]
   --tiles  published tiles root  (default web/assets/regions/ha-noi/tiles)    trees.json, bikes.json, props.json per tile
   --work   tile work dir         (default data/work/ha-noi/tiles)             trees_debug.json (src), prep.pkl (buildings), cells/Near_*.npz
   --roads-work  where the roads come from (default = --work of the live region; roads are region data, the same in every stage)
@@ -8,7 +8,8 @@ usage: python pipeline/check_onroad.py [--tiles DIR] [--work DIR] [--roads-work 
   --near   count near-layer geometry (facade clutter, awnings, signs ... from Near_*.npz) hanging over the carriageway
 Carriageway / zebra / lean model: pipeline/roadmask.py. Median / island trees are not on any asphalt band, so they are never counted.
 Classes: tree[osm|row|park|infill|shore] (base on road, trunk+low limbs (< 4.5 m) leaning over the road, on zebra, within 1.5 m of a facade),
-bike (centre or an end on road, centre on zebra), roofprop (roof prop above the road), near (geometry < 4.5 m over the road), pole, landmark (footprint on road).
+bike (centre or an end on road, centre on zebra), roofprop (roof prop above the road), near (geometry < 4.5 m over the road), pole,
+solid_landmark / solid_building (carriageway inside a landmark model or a building; exit 1 over --max-lm / --max-bld).
 """
 import argparse
 import glob
@@ -108,29 +109,23 @@ def poles(rm, prep, t, R, tile):
             R.bad(-e if e < 0 else 0.1, x, -y, tile, "pole", "%s/%s" % (rid, k), "on road" if e < 0 else "zebra")
 
 
-def landmarks(rm, R):
-    j = T.glb_json(os.path.join(T.ASSETS, "landmarks.glb"))
-    for nd in j["nodes"]:
-        if "mesh" not in nd:
-            continue
-        lo, hi = [1e9] * 3, [-1e9] * 3
-        for pr in j["meshes"][nd["mesh"]]["primitives"]:
-            a = j["accessors"][pr["attributes"]["POSITION"]]
-            lo = [min(p, q) for p, q in zip(lo, a["min"])]; hi = [max(p, q) for p, q in zip(hi, a["max"])]
-        tr = nd.get("translation", [0, 0, 0]); sc = nd.get("scale", [1, 1, 1])
-        x0, x1 = sorted((lo[0] * sc[0] + tr[0], hi[0] * sc[0] + tr[0])); z0, z1 = sorted((lo[2] * sc[2] + tr[2], hi[2] * sc[2] + tr[2]))
-        n = bad = 0
-        x = x0
-        while x <= x1:
-            z = z0
-            while z <= z1:
-                n += 1; bad += 1 if rm.edge(x, -z)[0] < -0.5 else 0
-                z += 1.0
-            x += 1.0
-        frac = bad / max(1, n)
-        R.add("landmark", road=frac > 0.1)
-        if frac > 0.1:
-            R.bad(frac * 10, (x0 + x1) / 2, (z0 + z1) / 2, "-", "landmark", nd.get("name"), "%d%% of the bbox footprint on asphalt (bbox, not outline)" % (frac * 100))
+def solid(roads, a, R):
+    """Carriageway under / inside buildings and landmark models (1231): m2 of asphalt each solid stands on (pipeline/road_clear.py occupancy = real low geometry
+    of the landmark models + building rings). -> number of failures."""
+    import road_clear as RC
+    import region as REG
+    occ = RC.Occupancy(REG.load(a.region))
+    ov = RC.overlap(occ, roads)
+    lm = {n: v for n, v in ov.items() if not (n[0] == "w" and n[1:].isdigit())}
+    bl = {n: v for n, v in ov.items() if n not in lm}
+    for name, o in (("landmark", lm), ("building", bl)):
+        R.tot["solid_" + name], R.road["solid_" + name] = len(o), sum(v >= 1.0 for v in o.values())
+    print("solid on carriageway: landmarks %d objects %.0f m2, buildings %d objects %.0f m2" % (len(lm), sum(lm.values()), len(bl), sum(bl.values())))
+    for n, v in sorted(ov.items(), key=lambda kv: -kv[1])[:8]:
+        print("   %-24s %.1f m2" % (n, v))
+    bad = sum(v > a.max_lm for v in lm.values()) + (sum(bl.values()) > a.max_bld)
+    print("%s: %d landmark(s) over %.1f m2, buildings %.0f m2 (limit %.0f)" % ("FAIL" if bad else "OK", sum(v > a.max_lm for v in lm.values()), a.max_lm, sum(bl.values()), a.max_bld))
+    return 1 if bad else 0
 
 
 def main():
@@ -138,9 +133,22 @@ def main():
     ap.add_argument("--tiles", default=LIVE_TILES); ap.add_argument("--work", default=LIVE_WORK); ap.add_argument("--roads-work", default=LIVE_WORK)
     ap.add_argument("--poles", action="store_true"); ap.add_argument("--near", action="store_true"); ap.add_argument("--json"); ap.add_argument("--top", type=int, default=20)
     ap.add_argument("--only", help="comma list of tiles")
+    ap.add_argument("--region", default="ha-noi")
+    ap.add_argument("--solid-only", action="store_true", help="only the building / landmark vs carriageway check")
+    ap.add_argument("--fitted", action="store_true", help="solid check on the raw OSM + road_clear.json (what the next rebuild gets) instead of the built prep.pkl roads")
+    ap.add_argument("--max-lm", type=float, default=2.5, help="m2 of carriageway one landmark may stand on"); ap.add_argument("--max-bld", type=float, default=400.0, help="m2, all buildings together")
     a = ap.parse_args()
-    rm = RM.RoadMask(RM.load_all_roads(work=a.roads_work))
     R = Rows()
+    if a.fitted:
+        import road_clear as RC
+        import region as REG
+        els = RC.raw_elements(REG.load(a.region), "highways")
+        roads = O.apply_road_clear(O.parse_roads([e for (k, _), e in sorted(els.items()) if k == "way"]), O.road_clear_ways())
+    else:
+        roads = RM.load_all_roads(work=a.roads_work)
+    if a.solid_only:
+        return solid(roads, a, R)
+    rm = RM.RoadMask(roads)
     only = set(a.only.split(",")) if a.only else None
     for tile in tiles_in(a.tiles):
         if only and tile not in only:
@@ -191,7 +199,7 @@ def main():
             near_clusters(rm, a.work, tile, R)
         if a.poles and prep:
             poles(rm, prep, tuple(int(v) for v in tile.split("_")), R, tile)
-    landmarks(rm, R)
+    fail = solid(roads, a, R)
     # report
     print("%-18s %6s %8s %8s %8s %8s" % ("class", "total", "on-road", "zebra", "lean>.3", "<1.5m facade"))
     for c in sorted(R.tot):
@@ -204,7 +212,8 @@ def main():
     if a.json:
         with open(a.json, "w", encoding="utf8") as f:
             json.dump({"total": R.tot, "road": R.road, "zebra": R.zebra, "lean": R.lean, "door": R.door, "worst": sorted(R.worst, key=lambda w: -w[0])[:200]}, f, ensure_ascii=False, indent=1)
+    return fail
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

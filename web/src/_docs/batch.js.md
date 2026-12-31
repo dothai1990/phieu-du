@@ -22,3 +22,10 @@ Cập nhật: 2026-12-23
 - `attachSteps`: mesh `Ground_*` (không phải collisionOnly) thiếu `_ao`/`_gi` được gán `_ao` = 1, `_gi` = 0 TRƯỚC khi tính khoá nhóm, nên layout trong cùng nhóm giống nhau.
 - Nhóm không phải Ground dùng vật liệu đã bọc (`userData.aoWrapped`) cũng được bù 2 thuộc tính này cho từng mesh.
 - Lý do: vật liệu đã bọc mà lưới thiếu thuộc tính thì đọc ra 0 và bị tối.
+
+## Cập nhật: 2026-12-30 (draws): giảm lượt vẽ (`?draws2=0` = đường cũ)
+- `attachSteps`: `Ground_Base_<tx>_<tz>` (mỗi ô một lượt vẽ) gộp vào nhóm 2x2 như ô Ground, KHÔNG polygon offset (khoá nhóm riêng `base|`, tên mesh `GroundTile_..._base_...` nên gương hồ vẫn ẩn); bản va chạm giữ như ô.
+- `_mergeDetailSteps`: các `Detail_*_NoCol` của MỘT ô (3-4 mesh, cùng M_atlas) -> một mesh `Detail_<tile>_m<n>_NoCol`, vẫn là con của `tl.root` nên `_cullDetail` (stream.js), luật gương (main.js) và dispose không đổi. Gộp theo ô chứ không theo nhóm vì `_cullDetail` ẩn theo từng ô.
+- `mergeInstParts(parts, tag)` + `instMaterial` / `instDepthMaterial`: gộp các phần vật liệu của một mẫu thành một hình học, `aPm` = (roughness, metalness, mặt đơn, tag). Mặt đơn: bỏ mặt sau ở lượt chính, bỏ mặt trước ở lượt bóng (giống FrontSide cũ).
+- `InstanceGroups(root, kinds, {farShadow, pad})`: mỗi (loại, near/far) một InstancedMesh cho nhóm `?pspan=` (2) x 2 ô. Ô vẫn tự quyết instance nào vẽ (`on`, `st`) và đổ bóng (`sh`): instance của ô đổ bóng được ghi trước, `onBeforeShadow` hạ `count` về `userData.nsh`. Chỉ frustum culling là theo nhóm. Đổi tập ô thì dựng lại mesh của nhóm (`_build`); chủ gọi `touch(key)` rồi `flush()`.
+- Dùng bởi: props.js, bikes.js (`DRAWS2`, `InstanceGroups`, `mergeInstParts`, `instMaterial`).

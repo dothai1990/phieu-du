@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { atlasUniforms as U } from './buildingmat.js';
 import { wantedQuality } from './config.js';
 import { intU, INT_ON, INT_DECL, INT_NEAR, setInteriorQuality, setInteriorSwatches } from './interior.js';   // [interior] rooms behind the glass of near window units
+import { WINSOFT_ON, GLASS2_ON, nearVertex, NEAR_HEAD, WS_NEAR_MAP, WS_NEAR_NRM, G2_NEAR_REFL, patchNearGlass } from './glass.js';   // [winsoft] [glass2]
 
 const TYPES = ['window_tube', 'window_french', 'door', 'shopfront', 'balcony', 'window_modern']; // row order in the shader (uATM)
 const WIDTH = 64;
@@ -102,6 +103,7 @@ const NEAR_GLASS = /* glsl */`
 
 // Call for every loaded scene that may hold M_facadeAtlas (near_detail.glb). Safe before or after the atlas has loaded.
 export function useAtlasOnNear(root) {
+  patchNearGlass(root);   // [glass2] flat vertex-colour M_glass of the same near roots
   let n = 0;
   root.traverse((o) => {
     if (!o.isMesh) return;
@@ -117,9 +119,15 @@ export function useAtlasOnNear(root) {
           .replace('#include <common>', '#include <common>\n' + INT_DECL)
           .replace('#include <map_fragment>', '#include <map_fragment>' + delight + INT_NEAR)
           .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>' + (INT_ON ? '\n totalEmissiveRadiance += gIntEm;' : ''))
-          .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + NEAR_GLASS);
+          .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + (GLASS2_ON ? G2_NEAR_REFL(INT_ON) : NEAR_GLASS));
+        if (WINSOFT_ON || GLASS2_ON) {   // [winsoft] [glass2] world position + noise for the near window units
+          sh.vertexShader = nearVertex(sh.vertexShader);
+          sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + NEAR_HEAD)
+            .replace('#include <map_fragment>', '#include <map_fragment>' + WS_NEAR_MAP)
+            .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + WS_NEAR_NRM);
+        }
       };
-      m.customProgramCacheKey = () => 'facadeAtlasNear-v4' + (RAW ? 'r' : 'd') + (INT_ON ? 'i1' : '');
+      m.customProgramCacheKey = () => 'facadeAtlasNear-v4' + (RAW ? 'r' : 'd') + (INT_ON ? 'i1' : '') + (WINSOFT_ON ? 'w' : '') + (GLASS2_ON ? 'g' : '');
       if (state.tex.a2k || state.tex.a4k) { m.map = state.tex.a4k && state.q !== 'low' ? state.tex.a4k : state.tex.a2k; }
       m.needsUpdate = true;
     }

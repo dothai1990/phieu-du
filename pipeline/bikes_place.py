@@ -120,7 +120,7 @@ def place(prep, rect, poi=None, trees=(), poles=(), edge=0.0):
     for ri, r in enumerate(roads):
         if r["hw"] not in G.ROADS:
             continue
-        hw = G.ROADS[r["hw"]][0] / 2
+        hw = G.road_w(r) / 2
         g = xg if G.is_crossing(r) else rg
         for a, c in zip(r["pts"], r["pts"][1:]):
             g.add_seg(a, c, (a, c, ri, hw))
@@ -164,7 +164,7 @@ def place(prep, rect, poi=None, trees=(), poles=(), edge=0.0):
         pts = r["pts"]
         if not any(inwin(p) for p in pts) and not any(inwin(((a[0] + c[0]) / 2, (a[1] + c[1]) / 2)) for a, c in zip(pts, pts[1:])):
             continue
-        hw = G.ROADS[r["hw"]][0] / 2
+        hw = G.road_w(r) / 2
         kerb = hw + G.KERB_W
         cum = [0.0]
         for a, c in zip(pts, pts[1:]):
@@ -315,6 +315,10 @@ def obstacles(tile_dirs):
         if os.path.exists(f):
             for sp in json.load(open(f, encoding="utf8")):
                 poles += [(sp[2], sp[3]), (sp[4], sp[5])]
+    for d in tile_dirs:                                     # 2026-12-30 street lamp posts are obstacles like poles
+        f = os.path.join(d, "lamps_debug.json")
+        if os.path.exists(f):
+            poles += [(p[0], p[1]) for p in json.load(open(f, encoding="utf8"))]
     return trees, sorted(set(poles))
 
 

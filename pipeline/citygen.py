@@ -5,6 +5,7 @@ turned into Blender meshes by build_city.py. Coordinates are Blender space (x ea
 """
 import math, random
 import numpy as np
+import roofobs as RO          # observed roof colour of whole buildings (env ROOFCOL, default off)
 
 MATS = ["wall_a", "wall_b", "wall_c", "wall_d", "roof_flat", "roof_tile", "roof_tin", "asphalt", "pavement", "grass",
         "stone", "shutter", "paint", "glass", "water", "leaf", "bark", "wallwin_a", "wallwin_b", "wallbay", "roofcl", "atlas", "bfacade", "broof", "iron", "cloth", "facadeAtlas"]
@@ -184,6 +185,8 @@ def gen_building(S, b, D=None, lot=None):
         spec = FS.shop_spec(lot, None, 1.0 if lot["c"][1] > 250 else 0.55)
         if dcol:
             tint = tuple(min(255, int(v * 1.1)) for v in dcol)
+    age = FS.oq_age if lot is not None and lot.get("oq") and not dcol else (lambda c: c)    # 2026-12-30 Old Quarter: older paint
+    tint = age(tint)
     trng = random.Random(b["id"] * 13 + 7)
     far_mat = rng.choice(FAR_WALLS)
     voff = rng.choice([0.0, 0.5]); uoff = rng.random() * 6.0
@@ -200,7 +203,7 @@ def gen_building(S, b, D=None, lot=None):
             nm = max(1, int(round(L / 4.0)))
             mwid = L / nm
             for m in range(nm):
-                tt = pick_tint(rng) if (m > 0 and rng.random() < 0.7) else tint
+                tt = age(pick_tint(rng)) if (m > 0 and rng.random() < 0.7) else tint
                 if dcol:                                      # one painted house: the data colour with a little per-bay fade
                     tt = tuple(min(255, int(v * trng.uniform(0.93, 1.05))) for v in tint)
                 kit.bay(S, D, f, m * mwid, (m + 1) * mwid, H, max(1, lv), tt, rng, ctx=_poi_ctx(b, f, (m + 0.5) * mwid), spec=spec)
@@ -214,18 +217,19 @@ def gen_building(S, b, D=None, lot=None):
     ofs = (rng.random(), rng.random())
     if detail:
         parapet(S, ring, H, 0.6, shade(tint, 1.0))
-        S.polygon("roofcl", ring, H, True, 16.0, (215, 212, 205, 255), uvoff=ofs)
+        S.polygon("roofcl", ring, H, True, 16.0, RO.tint(lot, (215, 212, 205, 255)), uvoff=ofs)
         kit.roof_kit(S, D, ring, c, H, rng, a_m2, tint, main)
     else:
         r = rng.random()
-        if a_m2 < 140 and n <= 8 and H < 14 and r < 0.3 and is_convex(ring):
+        obs = RO.cls(lot)                                       # None when off / unobserved
+        if a_m2 < 140 and n <= 8 and H < 14 and r < 0.3 and is_convex(ring) and obs in (None, "tile_red", "ton_red"):   # red keeps the tile texture
             peak = 1.6 + rng.random() * 0.8
             col = shade(rng.choice([(255, 235, 220), (235, 215, 200), (215, 200, 190)]), 1)
             for i in range(n):
                 p0, p1 = ring[i], ring[(i + 1) % n]
                 S.tri("roof_tile", [(p0[0], p0[1], H), (p1[0], p1[1], H), (c[0], c[1], H + peak)],
                       [(p0[0] / 3, p0[1] / 3), (p1[0] / 3, p1[1] / 3), (c[0] / 3, c[1] / 3)], col)
-        elif r < 0.45 and a_m2 < 300:
-            S.polygon("roof_tin", ring, H, True, 3.0, rng.choice([(235, 160, 130, 255), (190, 195, 200, 255), (150, 165, 180, 255)]), uvoff=ofs)
+        elif r < 0.45 and a_m2 < 300 and obs not in ("concrete", "white"):
+            S.polygon("roof_tin", ring, H, True, 3.0, RO.tint(lot, rng.choice([(235, 160, 130, 255), (190, 195, 200, 255), (150, 165, 180, 255)])), uvoff=ofs)
         else:
-            S.polygon("roofcl", ring, H, True, 16.0, rng.choice([(215, 212, 205, 255), (190, 190, 188, 255), (205, 195, 180, 255)]), uvoff=ofs)
+            S.polygon("roofcl", ring, H, True, 16.0, RO.tint(lot, rng.choice([(215, 212, 205, 255), (190, 190, 188, 255), (205, 195, 180, 255)])), uvoff=ofs)

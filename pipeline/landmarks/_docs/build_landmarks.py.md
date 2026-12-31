@@ -1,6 +1,6 @@
 # build_landmarks.py
 
-Cập nhật: 2026-12-25 (vòng 3 công trình: LOD, texture nhỏ, 4 mô hình điểm)
+Cập nhật: 2026-12-30 (lm_1229c)
 
 Dựng 4 công trình từ đường viền OSM + số đo trong `docs/research/landmarks.md`, xuất `web/assets/landmarks.glb` (Draco, ~6,4 MB, ~50k tam giác; Tháp Rùa ~25k).
 
@@ -30,3 +30,9 @@ Dựng 4 công trình từ đường viền OSM + số đo trong `docs/research/
 - `tex_cap(name)`: ảnh > giới hạn bị thu nhỏ khi xuất (`bl_common.shrink_images`, cache `data/work/landmarks/tex_small/`): ảnh thường 512, mặt Tháp Rùa (`face*`, `inner*`, `plain*`) 768, normal 256; thẻ lá/sậy (alpha) và biển chữ (< 1024) giữ nguyên.
 - Env: `LANDMARKS_LOD=0` tắt LOD, `LANDMARKS_LOD_RATIO` (mặc định 0.25). `<OUT>_stats.json` khi có LOD = `{budget, lod: {node: [tam giác LOD0, LOD1]}, shrunk: {ảnh: [px cũ, px mới]}}`.
 - Web: `web/src/main.js` `landmarkLods()` bọc mỗi cặp trong `THREE.LOD` (LOD1 từ 180 m, mesh LOD1 `userData.renderOnly`).
+
+- 2026-12-29: `BUDGET_HAND['Metropole']` 40000 -> 48000 (balconies + sash bars on ~700 windows; avoids the decimate pass).
+- 2026-12-29 (lm_1229c): `build_ngoc_son`: mái đền dùng vật liệu riêng `M_TempleRoof` (ngói âm dương nâu xám, mono) qua `S = dict(S, roof=...)`; `M_RoofTile` giữ nguyên cho mái đỏ kiểu Pháp.
+
+2026-12-30: thêm vá `M_LeafCardLit` = MASK, một mặt (pháp tuyến tùy chỉnh, chỉ bản thẻ quay về người xem được vẽ).
+- 2026-12-30 (t1230 lmtex): `main()` gọi `C.weather(roots)` sau budget (in `WEATHER_TRIS`), xuất `vcol=C.LM_TEX`; `tex_cap`: `Stucco_lm_*` 512 (nhám 256). `LM_TEX=0` = bản 2026-12-29. Chi tiết data/work/t1230_lmtex/README.md.

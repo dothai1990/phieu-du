@@ -8,3 +8,5 @@ Cập nhật: 2026-12-24
 
 ## Được dùng bởi
 build_city.tile_export (hook gửi main, chưa áp)
+- 2026-12-29: nửa rộng đường lấy `G.road_w(r)/2` (2 chỗ: lưới đường và xếp xe) thay `G.ROADS[hw]`.
+- 2026-12-30: `obstacles` đọc thêm `lamps_debug.json` (xe máy né cột đèn).

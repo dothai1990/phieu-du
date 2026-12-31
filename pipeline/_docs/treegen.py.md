@@ -38,3 +38,9 @@ LOD1 không có file: impostor bake trong trình duyệt (web/src/treeimp.js). C
 ## 2026-12-25
 - Atlas > 2048 (TREEGEN_T=1024): ghi `leaf_atlas_hi.webp` (4096, 3,4 MB) + `leaf_atlas.webp` thu về 2048 cho Thấp; normal atlas giữ cỡ đầy đủ (chỉ Cao/Tối đa nạp); lib.json thêm `atlasHi`.
 - Dựng staging: `TREEGEN_ASSETS=data/work/trees_close TREEGEN_T=1024 python pipeline/treegen.py` (~10 phút, không Blender). Hình học giống hệt bản hiện tại (glb 12 788 564 byte).
+
+## 2026-12-29
+- `surface_roots`: rễ ngắn hơn 25 % và đầu tù hơn (trước như móng vuốt). CHƯA chạy lại treegen nên `trees_models.glb` chưa đổi; chạy lại thì chạy thêm `python pipeline/treelow.py`.
+
+## 2026-12-30 dựng lại thư viện (rễ nổi ngắn, tù)
+- Đã chạy với `TREEGEN_T=1024` (không đặt thì mất `lib.atlasHi`) vào thư mục tạm (`TREEGEN_ASSETS`), so với bản đang dùng rồi mới chép `trees_models.glb` + `trees/lib.json` vào web/assets: 20 biến thể giữ nguyên số tam giác / thẻ / H / R, chỉ rễ nổi đổi (tối đa 1,5 m ở si), atlas giống từng byte, `tree_lowfoliage.json` không đổi. Chạy ~11 phút (vẽ atlas 4096). Không cần Blender. Script: data/work/r1230_trees/{gen.sh,cmp_lib.py}.

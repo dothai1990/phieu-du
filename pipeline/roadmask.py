@@ -1,6 +1,6 @@
 """Road masks shared by tree / bike placement and check_onroad.py (1228 'vật giữa đường'). Pure Python, no Blender.
 
-RoadMask(roads): carriageway = the kerbed asphalt roads, half width groundgen.ROADS[hw][0]/2 around the centreline (+ KERB_W outer kerb edge);
+RoadMask(roads): carriageway = the kerbed asphalt roads, half width groundgen.road_w(r)/2 (D32: OSM width / lanes / class) around the centreline (+ KERB_W outer kerb edge);
 zebra = footway=crossing ways (groundgen.is_crossing). Pedestrian / footway / path are NOT carriageway. A median or island between two one-way
 ways is not covered by any carriageway band, so a tree there is legitimate and never counts as on-road.
 Coordinates are Blender metres (x east, y north); scene z = -y.
@@ -32,7 +32,7 @@ class RoadMask:
             if G.is_crossing(r):
                 self.xg.add_line(r["pts"], r["id"])
             elif r["hw"] in G.KERBED:
-                hw = G.ROADS[r["hw"]][0] / 2
+                hw = G.road_w(r) / 2
                 self.maxhw = max(self.maxhw, hw)
                 for a, b in zip(r["pts"], r["pts"][1:]):
                     L = math.hypot(b[0] - a[0], b[1] - a[1])

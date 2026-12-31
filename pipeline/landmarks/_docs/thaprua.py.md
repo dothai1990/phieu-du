@@ -1,6 +1,6 @@
 # thaprua.py
 
-Cập nhật: 2026-12-19
+Cập nhật: 2026-12-29 (lm_1229c)
 
 Dựng Tháp Rùa + gò theo ảnh Commons (`docs/research/thaprua.md`). Gọi từ `build_landmarks.build_thap_rua`; hệ tọa độ cục bộ +x Đông, +y Bắc, z lên, gốc = tâm hình chữ nhật OSM. Mặt dài (3 cửa) hướng Đông/Tây, mặt ngắn (2 cửa) Bắc/Nam; cửa tròn tầng 3 ở mặt Đông.
 
@@ -16,3 +16,4 @@ Dựng Tháp Rùa + gò theo ảnh Commons (`docs/research/thaprua.md`). Gọi t
 
 ## Được dùng bởi
 - `build_landmarks.build_thap_rua`; `web/assets/landmarks.glb` (node `ThapRua`); `web/src/selftest.js` (đáp trên gò theo tên node).
+- 2026-12-29 (lm_1229c): `M_TRTile` → `mono=True` xám (0,46/0,45/0,42) thay vì nhân màu tối (ra đen); `M_TRDragon` 0,11 → 0,24.

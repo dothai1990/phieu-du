@@ -41,7 +41,7 @@ export function installNearFx(stage) {
 
     const ta = knobs(q, cfg, 'taa', 'taa', P);
     if (P.has('taasharp')) ta.sharpen = parseFloat(P.get('taasharp')) || 0;
-    if (ta.on && !fx.taa) { fx.taa = new TAAPass(depth, stage.camera, ta); insertBefore(fx.taa, stage.bloom); }
+    if (ta.on && !fx.taa) { fx.taa = new TAAPass(depth, stage.camera, ta); fx.taa.keepOnResize = P.get('taakeep') !== '0'; insertBefore(fx.taa, stage.bloom); }
     if (fx.taa) {
       if (ta.on && !fx.taa.enabled) fx.taa.reset = true;
       fx.taa.enabled = !!ta.on;

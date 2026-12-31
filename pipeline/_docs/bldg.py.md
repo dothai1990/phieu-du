@@ -1,6 +1,6 @@
 # bldg.py
 
-Cập nhật: 2026-12-23
+Cập nhật: 2026-12-31
 
 **Mục đích**: nhà vùng xa (không phải 175 nhà mặt hồ): chọn kiểu nhà theo vùng/thẻ OSM, chia lô theo mặt tiền, chọn tầng/màu/mái từng lô, sinh hình (tường, mái, gờ, phòng sân thượng, bồn nước). Mô tả kiểu nhà + số liệu: `docs/research/buildings.md`.
 
@@ -56,3 +56,7 @@ Bảng nhìn (GHT, FRENCH_STREETS, WALL_PAL, TON/TILE/FLAT_COLS, FLOORS, MOD_BIG
 - `make_lots`: `FS.honour_levels(b)` ở đầu vòng (levels ảnh / khảo sát thay chiều cao đoán); `cmap` nay tính cả cho lô `whole` và ghi `lot["dcol"]` (sửa lỗi nhà ven hồ mất màu dữ liệu); `build_city` truyền lô vào `C.gen_building`.
 
 - 2026-12-28 `[frenchdepth]`: `gen_lot` gọi `frenchdepth.build(S, lot, expo, BG_SELF)` trước `lot_roof` (import tại chỗ); True = mái mansard đã vẽ. Lô không Pháp: không đổi. Doc: `pipeline/_docs/frenchdepth.py.md`.
+- 2026-12-30 (phố cổ nhạt, sạch, nhà ống trông rộng): nhà ống/nhà cổ trong `ST.OLD_QUARTER` dùng `ST.OQ_PAL` (cũ, tối, đa dạng hơn; cùng số lần rút rng), màu dữ liệu qua `facadestyle.oq_age`, `lot["oq"]`; `wall_rows(top=)` tô bẩn chân tường 1,5 m và dưới mái 1,2 m bằng màu đỉnh. Chia lô phố cổ `wavg` 4,6→4,0 (nhà cổ 5,2→4,6), chia khi mặt tiền > 6,4 m (cũ 7,5). Bẩn chỉ thêm MỘT hàng đỉnh (dưới mái 1,2 m); chân tường tối nhạt dần lên hàng AO đầu (3,5 m) để đỡ tam giác.
+
+## Mái thật (2026-12-31)
+`import roofobs as RO`: `make_lots` gọi `RO.apply` sau mọi lần rút rng; màu mái qua `RO.col` (env `ROOFCOL`, mặc định tắt).

@@ -42,3 +42,16 @@ Hook D29 số 6: `read_owners(rid)` tra chủ nhà qua sổ của mọi vùng c�
 ## Vỉa hè cắt đúng rect (2026-12-25)
 - Lỗi: `wires.sidewalk` sinh dải vỉa hè (Side_, gộp vào node Ground_ khi xuất) dài nguyên mặt nhà, giữ theo ô của TRUNG ĐIỂM mặt nhà → mặt nhà vắt qua ranh tile làm Ground_ lòi ra ngoài rect (tile -2_-1: Ground_-3_-2 tới x -183.3, 16.7 m; check_tiles --stage báo lỗi > 12 m). 6/72 tile có Side_ lòi ra (> 0.5 m).
 - Sửa: `clip_soups(d, rect, t)` cắt từng tam giác bằng 4 nửa không gian x/y (mặt đứng cũng cắt được; nội suy uv/màu/ex; bỏ mảnh suy biến), xếp lại theo tâm tam giác (`clamp_cell`). `step_wires` gọi nó cho `sd` trước vòng lưu → mỗi tile giữ đúng phần vỉa hè trong rect của mình, kể cả phần của mặt nhà có trung điểm ở tile bên (seed theo từng mặt nhà nên hai tile sinh cùng dải → không hở, không chồng). wires.py không đổi.
+
+## Nhà "whole" truyền lot vào gen_building (2026-12-29)
+- Lỗi: `step_cells` của tile gọi `C.gen_building(S, l["b"], D)` không có `lot`, còn v1 (`build_city.step_cells`) từ bản sửa 2026-12-28 gọi `(S, b, D, l)` để lấy màu dữ liệu + `facadestyle.shop_spec`. Kết quả: node `Detail_*` của tile khác v1 (check_tiles: Detail 67776 vs 68520), cả hai chiều theo ô.
+- Sửa: tile cũng truyền `l`. Cần dựng lại tile (tilebuild.py nằm trong `gen_files` nên makeregion tự thấy tile cũ); chưa chạy lại.
+
+- 2026-12-29 (main): trees_gen() also hashes treelow.py + tree_lowfoliage.json (neighbour trees trusted only with the same recipe).
+- 2026-12-30: `step_wires` gọi `use_style`, ghi `lamps_debug.json`; `use_style` thêm `W.use_style`; `trees_gen` thêm `wires.py`, `lamps.py` (cây né cột đèn).
+
+- 2026-12-30 (main): step_wires passes clip = v1 BOUNDS (geo.BBOX) for region ha-noi; trees_gen also hashes zone.py (lamp_points reads Z.STREETS).
+
+## 1231
+`trees_gen()` băm thêm `data/raw/landmarks/ha-noi/road_clear.json` (đường đổi thì cây hàng xóm không còn tin được).
+- 2026-12-31 (review3): `trees_gen()` bỏ qua file không có (xoá `road_clear.json` để lùi lại không còn làm build crash); có file thì mã băm như cũ.

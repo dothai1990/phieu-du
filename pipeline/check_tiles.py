@@ -89,7 +89,7 @@ V1_ONLY = ("Ground_Base",)                    # v1 single base quad; tiles carry
 BAKED = {"_AO", "_GI"}                        # D31 baked light: tile near nodes carry it (build_city passes the height map), v1 step_near does not
 SUM_TOL, MOVE_TOL, NODE_FRAC = 0.001, 0.03, 0.03   # shift kinds: total within 0.1 % (measured 3 of 1.04M tris); tris that changed cell <= 3 % (measured 1.7 %); one-sided nodes <= 3 % of nodes (measured 1.3 %)
 RIM, GROUND_MAX, GROUND_LOW = 2, 3.0, 8                        # tile grid = bbox rounded up to whole tiles: Ground nodes only in tiles lie <= 2 cells from the grid edge; D31 street ground (kerbs, 1.4 m pavement, paint) is 2.4x v1 (limit 3x); a tile Ground node may lose <= 8 tris (tile clip of a sliver cell: Ground_-2_7 20 -> 14)
-CLUT_SLACK = 0.05                             # tile wires (poles + ClutW tangles) near the region edge are not clipped at v1 BOUNDS: ClutW +1.9 % measured (limit 5 %)
+CLUT_SLACK = 0.05                             # ClutW tangles near the region edge are not clipped at v1 BOUNDS: +1.9 % measured (limit 5 %); Old Quarter poles + street lamps ARE clipped (tilebuild clip=, 2026-12-30)
 TREE_V1_MIN = 0.75                            # share of v1 trees.json found in the tile trees (measured 79 %: the OSM trees)
 TREE_MOVE = 5.1                               # trees.off_road() moves an OSM tree off the carriageway by <= 5 m: a v1 tree counts as present when a tile tree is this close
 

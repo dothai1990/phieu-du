@@ -49,3 +49,16 @@ Tất cả CC0 từ ambientCG (tải bằng `pipeline/fetch_textures.py`, 1K JPG
 | `dirt.jpg` | Ground037 | đất rêu / mảng đất trần, đất ẩm sát nước |
 
 Đã xem thử và không dùng: Grass002, 005, 006, 007, 008 (quá xanh đều, giống sân golf), Ground048 (đất tối), Ground054 (cát), Ground068. Texture lá cỏ **không** dùng ảnh: lá cỏ là hình học thủ tục (`web/src/grass.js`). Ghi công trong game đã có "ambientCG (CC0)".
+
+## Ảnh nhìn gần `neartex` (2026-12-31, chưa dùng trong game)
+
+Tất cả ambientCG, CC0 1.0, bản 1K-JPG, tải bằng `web/tools/neartex_pack.py` (`https://ambientcg.com/view?id=<ID>`).
+
+| ambientCG ID | Vai trò | Giấy phép |
+|---|---|---|
+| PavingStones112, PavingStones136 | gạch vỉa hè bê tông | CC0 |
+| PavingStones111, PavingStones092 | đá / gạch đỏ ven hồ | CC0 |
+| Granite005A | đá kê vỉa | CC0 |
+| Planks023A | vân gỗ cửa, cửa chớp | CC0 |
+| Road015C | nhựa đường nứt, vá | CC0 |
+| Leaking012C, Leaking013C, PaintedPlaster013 | mặt nạ vệt mưa, đốm, tróc sơn | CC0 |

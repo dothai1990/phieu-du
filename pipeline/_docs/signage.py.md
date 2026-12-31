@@ -41,3 +41,6 @@ Tương phản: biển lấy từ `BOARD` (12 màu xỉn); trên ảnh Eevee hơ
 - `edge_life` đọc `facadestyle.shop_spec`: tầng trệt `open-goods` -> `shopgoods.open_goods`, `closed-shutter` -> `shopgoods.closed_shutter`, `cafe` / `office` -> `class_front` 3 / 4 (lớp POI vẫn đi đường cũ). rng hàng hoá riêng `seed*1000+8101+17*i`.
 - `walk_of(e, rg)`: bề rộng vỉa hè trước mặt tường; bạt (tarp) và mái hiên không dài hơn vỉa hè - 0,3 m.
 - Tarp: thêm bạt màu (xanh, đỏ, vàng, xanh lá, cam) vào `CANVAS`; `awning_colour` ghi đè.
+- 2026-12-29: `set_roads` → `HALF[tên phố]` = `road_w(r)/2` lớn nhất (groundgen D32) thay vì theo hạng.
+
+- 2026-12-30 BIỂN CŨ + CHẬU LÁ THẬT (thay mô tả "màu đơn / nét dấu" và chậu vòm ở trên): `BOARD` bạc màu nhiều sắc, `fade()` làm cũ cả màu dữ liệu; mỗi biển = hộp màu khung (`TRIM`) + `dress` (mặt in lùi mép, đỉnh đỉnh bạc/chân bẩn, vệt chảy) + `marks`/`chips` (hàng mảng nhỏ vô nghĩa, logo thoi, dải chân; không phải chữ); khung có gờ che mưa; lightbox ngẫu nhiên 14 %; biển dọc có cột mảng dọc; giá đỡ `struts` (8 tam giác). Cây: `leaves` (tán lá thoi 2 tam giác + lõi tối), `blades` (lá dài), thùng xốp; bỏ `foliage`. Mỗi biển có rng riêng `dr` (một `getrandbits` từ luồng bố cục). Near 4 ô phố cổ -1,2 % tam giác.

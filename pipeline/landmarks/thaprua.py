@@ -302,9 +302,9 @@ def islet_grass(B, S, outline, top, rng, mgrass, bottom=-1.5):
 def build(B, S, outline, top, rng):
     mp = tile_mat("M_TRPlaster", T.plain_texture("plain", 11), 2.2)
     mi = tile_mat("M_TRInner", T.plain_texture("inner", 12, tint=0.7, streak=0.35), 2.0)
-    tile = C.mat("M_TRTile", "RoofingTiles006", tint=(0.30, 0.46, 0.52), rough=0.85, tile=0.9)
+    tile = C.mat("M_TRTile", "RoofingTiles006", tint=(0.46, 0.45, 0.42), rough=0.85, tile=0.9, mono=True)   # grey, not black
     red = C.mat("M_TRRedPanel", color=(0.30, 0.18, 0.14), rough=0.9)
-    ceramic = C.mat("M_TRDragon", color=(0.11, 0.14, 0.18), rough=0.9)
+    ceramic = C.mat("M_TRDragon", color=(0.24, 0.25, 0.24), rough=0.9)
     gourd = C.mat("M_TRGourd", color=(0.11, 0.10, 0.09), rough=0.8)
     lamp = C.mat("M_TRLamp", color=(0.02, 0.02, 0.022), rough=0.5, metal=0.3)
     grass = C.mat("M_TRGrass", "Grass004", tint=(1.0, 0.98, 0.6), rough=1.0, tile=2.0, size=512, nsize=256)

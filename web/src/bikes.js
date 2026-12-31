@@ -5,12 +5,27 @@
 // instanceColor; the other parts keep their vertex colours. No collision (not in `scenery`), hidden in the lake mirror (main.js).
 import * as THREE from 'three';
 import { tameMaterial } from './assets.js';
+import { DRAWS2, InstanceGroups, mergeInstParts, instMaterial } from './batch.js';
 
 const NEAR_D = { low: 22, high: 45, max: 60 };     // detailed model within this distance (m)
 const FAR = { low: 70, high: 150, max: 180 };      // nothing beyond
 const HYST = 5;
 const SHADOW = { low: 0, high: 30, max: 45 };      // detailed bikes nearer than this cast shadows (low: none)
 const MOVE2 = 3 * 3;                               // re-bucket after the camera moved this far (squared m)
+
+// ?draws2: paint + rest of one bike model -> one part; aPm.w = 1 on the painted vertices, the others ignore instanceColor
+const KEEP_COLOR = `#ifdef USE_INSTANCING_COLOR\nif ( aPm.w < 0.5 ) vColor.rgb = color.rgb;\n#endif`;
+function mergeBikes(parts) {
+  let material = null;
+  for (const e of parts.values()) for (const b of ['near', 'far']) {
+    const ps = e[b];
+    if (!ps) continue;
+    material ||= instMaterial(ps[0].material, 'bike', { color: KEEP_COLOR });
+    const geometry = mergeInstParts(ps, (p) => (p.paint ? 1 : 0));
+    for (const p of ps) p.geometry.dispose();
+    e[b] = [{ geometry, material, paint: true }];
+  }
+}
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _qp = new THREE.Quaternion(), _p = new THREE.Vector3(), _one = new THREE.Vector3(1, 1, 1);
 const _y = new THREE.Vector3(0, 1, 0), _z = new THREE.Vector3(0, 0, 1), _c = new THREE.Color();
@@ -43,7 +58,10 @@ export class Bikes {
       if (ps.length) e[lod ? 'far' : 'near'] = ps;
     });
     for (const [t, e] of [...parts]) { if (!e.near) { e.near = e.far; e.far = null; } if (!e.near) parts.delete(t); }
+    if (DRAWS2) mergeBikes(parts);
     this.parts = parts;
+    // bikes: only the detailed models cast shadows
+    this.groups = DRAWS2 ? new InstanceGroups(this.root, new Map([...parts].map(([t, e]) => [t, { near: e.near[0], far: e.far?.[0] || null }])), { farShadow: false, pad: 1.5 }) : null;
   }
 
   // bikes.json of one streamed tile. Returns the instance count (all buckets).
@@ -61,13 +79,16 @@ export class Bikes {
     for (const [t, items] of groups) { chunks.push(this._chunk(t, items)); total += items.length; }
     this.tiles.set(key, { chunks, count: total });
     this.count += total;
-    if (this._cam) for (const c of chunks) this._rebucket(c);
+    if (this.groups) this.groups.addTile(key, chunks);
+    if (this._cam) for (const c of chunks) this._rebucket(c, key);
+    this.groups?.flush();
     return total;
   }
 
   removeTile(key) {
     const t = this.tiles.get(key);
     if (!t) return;
+    this.groups?.removeTile(key);
     for (const c of t.chunks) for (const im of c.meshes) { im.removeFromParent(); im.dispose(); }
     this.count -= t.count;
     this.tiles.delete(key);
@@ -89,6 +110,8 @@ export class Bikes {
     let rad = 0;
     for (let i = 0; i < n; i++) rad = Math.max(rad, Math.hypot(pos[i * 3] - cen.x, pos[i * 3 + 1] - cen.y, pos[i * 3 + 2] - cen.z));
     const sphere = new THREE.Sphere(cen, rad + 1.5);
+    const st = new Uint8Array(n).fill(9);
+    if (this.groups) return { t, n, mats, cols, pos, cx: cen.x, cz: cen.z, r: rad, st, lod: !!e.far, on: true, sh: false, init: false, gen: -1, nNear: 0, nFar: 0, meshes: [] };
     const mk = (ps) => {
       const attr = new THREE.InstancedBufferAttribute(new Float32Array(n * 16), 16).setUsage(THREE.DynamicDrawUsage);
       const cattr = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage);
@@ -105,13 +128,17 @@ export class Bikes {
       return { attr, cattr, ims };
     };
     const nb = mk(e.near), fb = e.far ? mk(e.far) : null;
-    return { n, mats, cols, pos, cx: cen.x, cz: cen.z, r: rad, st: new Uint8Array(n).fill(9), init: false, gen: -1, nNear: 0, nFar: 0, nb, fb, meshes: fb ? [...nb.ims, ...fb.ims] : nb.ims };
+    return { n, mats, cols, pos, cx: cen.x, cz: cen.z, r: rad, st, init: false, gen: -1, nNear: 0, nFar: 0, nb, fb, meshes: fb ? [...nb.ims, ...fb.ims] : nb.ims };
   }
 
   // bucket per instance: 0 detailed, 1 LOD, 2 hidden (9 = not classified yet); hysteresis HYST on both thresholds
-  _rebucket(c) {
+  _rebucket(c, key) {
     c.gen = this._gen;
     const { x, y, z } = this._cam;
+    if (this.groups) { // shadow flag of the tile's chunk, as _vis() sets it for the separate meshes
+      const sh = this.shadow > 0 && Math.hypot(c.cx - x, c.cz - z) - c.r < this.shadow;
+      if (sh !== c.sh) { c.sh = sh; this.groups.touch(key); }
+    }
     if (c.init && c.nNear === 0 && c.nFar === 0 && Math.hypot(c.cx - x, c.cz - z) - c.r > this.far + HYST) return;   // all hidden and still far
     const nd = this.nearD, fd = this.far;
     let changed = !c.init;
@@ -122,11 +149,17 @@ export class Bikes {
       else if (s === 0) b = d > nd + HYST ? (d < fd ? 1 : 2) : 0;
       else if (s === 1) b = d < nd - HYST ? 0 : d > fd + HYST ? 2 : 1;
       else b = d < fd - HYST ? (d < nd ? 0 : 1) : 2;
-      if (!c.fb && b === 1) b = 0;            // no LOD model: detailed up to `far`
+      if (!(c.fb || c.lod) && b === 1) b = 0;            // no LOD model: detailed up to `far`
       if (b !== s) { c.st[i] = b; changed = true; }
     }
     c.init = true;
     if (!changed) return;
+    if (this.groups) {
+      c.nNear = 0; c.nFar = 0;
+      for (let i = 0; i < c.n; i++) { if (c.st[i] === 0) c.nNear++; else if (c.st[i] === 1) c.nFar++; }
+      this.groups.touch(key);
+      return;
+    }
     const A = c.nb.attr.array, AC = c.nb.cattr.array, B = c.fb?.attr.array, BC = c.fb?.cattr.array, M = c.mats, C = c.cols;
     let ia = 0, ib = 0;
     for (let i = 0; i < c.n; i++) {
@@ -156,14 +189,16 @@ export class Bikes {
   update(camera) {
     const p = camera.position, cam = this._cam;
     if (!cam || (cam.x - p.x) ** 2 + (cam.y - p.y) ** 2 + (cam.z - p.z) ** 2 > MOVE2) { this._cam = { x: p.x, y: p.y, z: p.z }; this._gen++; }
-    for (const t of this.tiles.values()) for (const c of t.chunks) if (c.gen !== this._gen) this._rebucket(c);
+    for (const [key, t] of this.tiles) for (const c of t.chunks) if (c.gen !== this._gen) this._rebucket(c, key);
+    this.groups?.flush();
   }
 
-  // shader warm-up: draw every mesh once (counts stay; a mesh with count 0 still compiles its program)
+  // shader warm-up: draw every mesh once (counts stay; a mesh with count 0 still compiles its program). It runs before the first update()
+  // (no camera yet) and no bike may be in view at the spawn: show and un-cull everything, or bike_paint compiles when first seen (a hitch).
   warm(on) {
     this._warm = on;
-    if (!this._cam) return;
-    for (const t of this.tiles.values()) for (const c of t.chunks) this._vis(c);
+    if (this.groups) { this.groups.warm(on); return; }
+    for (const t of this.tiles.values()) for (const c of t.chunks) { for (const im of c.meshes) im.frustumCulled = !on; this._vis(c); }
   }
 
   stats() {

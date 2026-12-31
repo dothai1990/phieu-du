@@ -44,3 +44,8 @@ trees.js, treeimp.js (atlas), pipeline/treegen.py (định dạng thuộc tính)
 - Thêm `windU.uLeafCol` (`?tcol=0` = màu b1, mặc định 1) cạnh `uLeafFx`; chỉ đổi số trong `LEAF_COLOR` (lá gần) và dòng màu của impostor, không thêm lấy mẫu texture. b1 -> b2: bão hòa 0,86 -> 0,92; dải màu theo chùm (olive-vàng .. xanh-lục) từ (1,10/1,03/0,76 .. 0,90/1,0/1,05) thành (1,26/1,04/0,60 .. 1,12/1,0/0,72); impostor nhân (1,0/1,015/0,905) -> (1,19/1,02/0,66). Lý do: ảnh thật tán cây hue ~80-90 (vàng-lục), b1 ra hue 125-146 (xanh lơ, nhạt).
 - Ảnh A/B: web/_shots/trees_close/cmp/b2_*.jpg (trái b1/p0, phải b2). Phượng nay vàng-lục gần ảnh thật; bàng/liễu trong bóng vẫn hơi xanh lơ (ánh trời xanh), chưa xử lý riêng.
 - Bản b1 cũ: data/work/trees_close2/shipped_backup/src/treemat.js. Thư viện cây b2 (phượng lá kép 2 lần, atlasHi 4096, atlas normal 0,68 MB) đã chép vào web/assets/trees (bản cũ: cùng thư mục shipped_backup/trees).
+
+## 2026-12-30 lá ở tầm giữa (mặc định tắt, chờ đo fps + selftest; `?tfol=1` bật, `?tfol=<0..1,5>` = độ mạnh)
+- `FOL`: chỉ đổi shader impostor: nhiễu cụm lá ~0,6 m + 0,27 m theo mét trên thẻ: viền răng cưa + khe hở, cụm sáng / tối, pháp tuyến bẻ theo cụm, đáy tán tối hơn; tắt dần khi 1 cụm < ~3 px nên không nhấp nháy. Bóng không đổi.
+- Bản thử đầu có đổi cả mid-LOD (nhiều thẻ lá hơn, bù alpha 0,16, dải LOD 1,5 m): nhìn gần như không khác mà thêm tam giác, đã bỏ.
+- A/B: `data/work/t1230_tfol/ab_r1.png` (khi đó ON còn kèm phần mid-LOD).

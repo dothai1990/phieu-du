@@ -11,8 +11,10 @@ Why it can be built tile by tile (docs/D18_PLAN.md 2.5): no shared random stream
 Species / height / yaw draws are seeded by the trunk position."""
 import hashlib, math, random
 import osmdata as O
+import numpy as np
 import roadmask as RM
-from groundgen import ROADS, on_water, KERB_W
+import treelow as TLW
+from groundgen import ROADS, on_water, KERB_W, road_w
 import styles
 
 TREE_PAD = 48.0        # m beyond the tile rect where candidates are still generated (needs OSM context >= TREE_PAD + 6 m: tilebuild.CTX = 64)
@@ -85,6 +87,42 @@ def clearance(Z, x, y):
     return False, None, False
 
 
+# 2026-12-30 sightlines: the city's own trees must not hide these landmarks (Hà Nội only). Size is pruned, mapped OSM trees are never dropped;
+# planted trees may also get a wider spacing. `at` = one (lat, lon) point or two (a facade line); rings = (distance m, max height m), nearest first.
+SIGHTS = (
+    # Tháp Hòa Phong (about 10 m tall): the willows / lộc vừng of the promenade stay young around it
+    dict(at=((21.026336, 105.853313),), rings=((10.0, 5.5), (18.0, 7.0)), small=True),
+    # Metropole 1901 wing, Ngô Quyền facade line: smaller sấu in the kerb row, every second planted one left out by the spacing
+    dict(at=((21.025223, 105.855405), (21.026027, 105.855655)), rings=((14.0, 11.0), (22.0, 13.0)), small=False, spacing=18.0),
+)
+
+
+def sight_zones():
+    """SIGHTS in the build frame: [(a, b, spec)]; empty outside Hà Nội (the lat/lon would land on another region's local frame)."""
+    if not ST.__name__.endswith("hanoi"):
+        return []
+    import geo
+    out = []
+    for sp in SIGHTS:
+        pts = [geo.to_blender(*p)[:2] for p in sp["at"]]
+        out.append((pts[0], pts[-1], sp))
+    return out
+
+
+def sight_cap(S, x, y):
+    """(hmax or None, small_only, min spacing or 0) of the landmark sightlines at (x, y)."""
+    hmax, small, spc = None, False, 0.0
+    for a, b, sp in S:
+        d = math.hypot(x - a[0], y - a[1]) if a == b else O.seg_dist((x, y), a, b)[0]
+        for r, h in sp["rings"]:
+            if d < r:
+                hmax = h if hmax is None else min(hmax, h)
+                small = small or sp["small"]
+                spc = max(spc, sp.get("spacing", 0.0))
+                break
+    return hmax, small, spc
+
+
 def _pick(rng, weights):
     ks = [k for k, w in weights.items() if w > 0 and k in HRANGE]
     return rng.choices(ks, [weights[k] for k in ks])[0]
@@ -107,6 +145,12 @@ LEAN_OK = 0.2                # 1228: m of bark below RM.CAP (4.5 m) that may rea
 LEAN_YAWS = tuple(sorted(range(1, 16), key=lambda n: (min(n, 16 - n), n)))     # yaw steps of pi/8 tried around the drawn yaw, nearest first
 LEAN_FALLBACK = ("sau", "banglang", "lieu")    # low-reaching species tried when no yaw / variant of the drawn species clears the road
 ROW_SPACING = 7.0
+LAMP_CLEAR = 1.0             # m from a street lamp post to a planted trunk (2026-12-30)
+CROWN_CAP = 4.5              # 1229: no foliage lower than this (m) over the carriageway (street trees are limbed up to 4.5-5 m in Hà Nội)
+CROWN_OK = 0.5               # m of low foliage (< CROWN_CAP) allowed past the kerb line
+CROWN_N, CROWN_G = 25, 0.8   # local carriageway-depth grid: (2N+1)^2 cells of G m around the trunk (2026-12-30: 12 -> 20 m, si / xà cừ crowns reach past 12 m)
+CROWN_RMAX = 40.0            # fixed road search radius of the "any carriageway near?" test: the default follows the widest road LOADED, which differs between v1 and tile builds
+CROWN_SWAP = 0.35            # score penalty for changing the species to get the crown off the road
 
 
 def place_trees(lake, roads, buildings, green, bounds, occupied=(), pad=0.0):
@@ -116,6 +160,7 @@ def place_trees(lake, roads, buildings, green, bounds, occupied=(), pad=0.0):
     wx0, wy0, wx1, wy1 = xmin - pad, ymin - pad, xmax + pad, ymax + pad
     outer, isl = lake
     ZONES = landmark_zones()
+    SIGHT = sight_zones()
     rank, spacing = dict(ST.RANK), dict(ST.SPACING)
     rank.setdefault("row", 2.5); spacing.setdefault("row", ROW_SPACING)    # D31 street rows: after parks, before the small infill
 
@@ -131,7 +176,7 @@ def place_trees(lake, roads, buildings, green, bounds, occupied=(), pad=0.0):
     ng = O.SegGrid(40.0)          # named streets
     for r in roads:
         if r["hw"] in ROADS:
-            rg.add_line(r["pts"], ROADS[r["hw"]][0] / 2)
+            rg.add_line(r["pts"], road_w(r) / 2)
         if r["name"] and r["hw"] in ("primary", "secondary", "tertiary", "residential", "living_street", "unclassified", "primary_link"):
             ng.add_line(r["pts"], r["name"])
     bg = {}
@@ -188,23 +233,60 @@ def place_trees(lake, roads, buildings, green, bounds, occupied=(), pad=0.0):
         """m of the bark below 4.5 m (trunk + low limbs) over the asphalt for a tree of species sp, variant v, height h, yaw."""
         return max((-rm.edge(x + dx, y - dz)[0] for dx, dz in RM.lean_points(sp, v, h, yaw)), default=0.0)
 
-    def fit_lean(x, y, sp, v, h, yaw):
-        """1228: keep trunk + low limbs off the carriageway: first other yaws (nearest to the drawn one), then the other variants, then the low-reaching species. -> (sp, v, h, yaw) or None."""
-        if lean_depth(x, y, sp, v, h, yaw) <= LEAN_OK:
-            return sp, v, h, yaw
-        tries = [(sp, vv) for vv in [v] + [i for i in range(NVAR[sp]) if i != v]] + [(s2, vv) for s2 in LEAN_FALLBACK if s2 != sp and s2 in HRANGE for vv in range(NVAR[s2])]
+    def crown_grid(x, y):
+        """1229: depth (m, >= 0) of the asphalt under each cell of a (2N+1)^2 grid (CROWN_G m) around the trunk, indexed [dx, dz scene]; None = no carriageway within reach."""
+        if rm.edge(x, y, CROWN_RMAX)[0] > CROWN_N * CROWN_G:
+            return None
+        g = np.zeros((2 * CROWN_N + 1, 2 * CROWN_N + 1))
+        for i in range(-CROWN_N, CROWN_N + 1):
+            for j in range(-CROWN_N, CROWN_N + 1):
+                e = rm.edge(x + i * CROWN_G, y - j * CROWN_G)[0]
+                if e < 0:
+                    g[i + CROWN_N, j + CROWN_N] = -e
+        return g
+
+    def crown_score(grid, sp, v, h, yaw):
+        """(deepest m, cells) of the foliage below CROWN_CAP over the asphalt (treelow.crown_cells = the real leaf cards of the library model)."""
+        if grid is None:
+            return 0.0, 0
+        c = TLW.crown_cells(sp, v, h, yaw, CROWN_CAP)
+        if not len(c):
+            return 0.0, 0
+        ix = np.rint(c / CROWN_G).astype(int) + CROWN_N
+        ok = (ix >= 0).all(axis=1) & (ix <= 2 * CROWN_N).all(axis=1)
+        d = grid[ix[ok, 0], ix[ok, 1]]
+        return (float(d.max()), int((d > 0).sum())) if len(d) else (0.0, 0)
+
+    def fit_lean(x, y, sp, v, h, yaw, hmax=None):
+        """1228: keep trunk + low limbs off the carriageway: first other yaws (nearest to the drawn one), then the other variants, then the low-reaching species.
+        1229: same search also keeps the CROWN (leaf cards < 4.5 m) off the carriageway: yaw / variant / taller within the species range, then another species. -> (sp, v, h, yaw) or None."""
+        grid = crown_grid(x, y)
+        own = [(sp, vv) for vv in [v] + [i for i in range(NVAR[sp]) if i != v]]
+        alt = [(s2, vv) for s2 in LEAN_FALLBACK if s2 != sp and s2 in HRANGE for vv in range(NVAR[s2])]
         best = None
-        for s2, vv in tries:
-            lo, hi = HRANGE[s2]
-            h2 = min(max(h, lo), hi) if s2 != sp else h
-            for n in (0,) + LEAN_YAWS:
-                y2 = (yaw + n * math.pi / 8) % (2 * math.pi)
-                d = lean_depth(x, y, s2, vv, h2, y2)
-                if d <= LEAN_OK:
-                    return s2, vv, h2, y2
-                if best is None or d < best[0]:
-                    best = (d, s2, vv, h2, y2)
-        return None
+        for group in (own, alt):
+            for s2, vv in group:
+                lo, hi = HRANGE[s2]
+                if hmax:                                          # landmark views / sightlines: the taller retry must not undo the cap
+                    hi = min(hi, hmax)
+                h2 = min(max(h, lo), hi) if s2 != sp else h
+                for hh in ((h2,) if grid is None or abs(hi - h2) < 0.3 else (h2, hi)):
+                    for n in (0,) + LEAN_YAWS:
+                        y2 = (yaw + n * math.pi / 8) % (2 * math.pi)
+                        if lean_depth(x, y, s2, vv, hh, y2) > LEAN_OK:
+                            continue
+                        d, cnt = crown_score(grid, s2, vv, hh, y2)
+                        sc = d + 0.01 * cnt + (CROWN_SWAP if s2 != sp else 0.0) + 0.002 * abs(hh - h)
+                        if best is None or sc < best[0]:
+                            best = (sc, d, s2, vv, hh, y2)
+                        if d <= CROWN_OK and n == 0 and (s2, vv, hh) == (sp, v, h):
+                            return sp, v, h, y2                    # the drawn tree already fits
+            if best is not None and best[1] <= CROWN_OK:
+                break                                              # an own-species variant / yaw fits: keep the species
+        if best is None:
+            return None
+        place_trees.LAST.setdefault("crown_depth", []).append(round(best[1], 2))
+        return best[2:]
 
     def building_dist(x, y):
         best = 99.0
@@ -258,11 +340,20 @@ def place_trees(lake, roads, buildings, green, bounds, occupied=(), pad=0.0):
     # ---------------------------------------------------------------- candidates (position + category; static filters only, no dependence on other trees)
     cands = []
 
+    import wires as W                                      # 2026-12-30: planted trunks keep off the street lamp posts (mapped OSM trees stay)
+    lg = O.SegGrid(20.0)
+    for n, l in enumerate(W.lamp_points(roads, buildings, (wx0, wy0, wx1, wy1), lake)):
+        lg.add_line([(l["x"], l["y"]), (l["x"] + 1e-3, l["y"])], n)
+
     def cand(x, y, src, **kw):
         blocked_z, hmax, small = clearance(ZONES, x, y)
-        if blocked_z:
+        if blocked_z or (src != "osm" and lg.within((x, y), LAMP_CLEAR)):
             return
-        cands.append(dict(x=x, y=y, src=src, d=spacing[src], hmax=hmax, small=small, h=hkey("tree", src, xyk(x, y)), **kw))
+        smax, ssmall, sspc = sight_cap(SIGHT, x, y)
+        if smax:
+            hmax, small = min(hmax or smax, smax), small or ssmall
+        d = spacing[src] if src == "osm" else max(spacing[src], sspc)
+        cands.append(dict(x=x, y=y, src=src, d=d, hmax=hmax, small=small, h=hkey("tree", src, xyk(x, y)), **kw))
 
     # 1) OSM tree nodes
     for x, y, t in O.load_trees():
@@ -322,7 +413,7 @@ def place_trees(lake, roads, buildings, green, bounds, occupied=(), pad=0.0):
     for r in roads:
         if not r["name"] or r["hw"] not in ("primary", "secondary", "tertiary", "residential", "living_street", "unclassified"):
             continue
-        hw = ROADS[r["hw"]][0] / 2
+        hw = road_w(r) / 2
         rr = random.Random(r["id"] * 17 + 4)
         pts = r["pts"]; acc = rr.uniform(0, 14.0); side = rr.choice((-1, 1)); k = 0
         for i in range(len(pts) - 1):
@@ -353,7 +444,7 @@ def place_trees(lake, roads, buildings, green, bounds, occupied=(), pad=0.0):
         if not cls:
             continue
         step, keep, fmin = cls
-        hw = ROADS[r["hw"]][0] / 2
+        hw = road_w(r) / 2
         pts = r["pts"]
         for side in (-1, 1):
             rr = random.Random(r["id"] * 31 + (7 if side > 0 else 3))
@@ -435,7 +526,7 @@ def place_trees(lake, roads, buildings, green, bounds, occupied=(), pad=0.0):
             v = 2; h = rs.uniform(17.0, 20.5)           # old giant si / da on the promenade
         if yaw is None:
             yaw = rs.uniform(0, 2 * math.pi)
-        fit = fit_lean(x, y, sp, v, h, yaw)
+        fit = fit_lean(x, y, sp, v, h, yaw, hmax)
         if fit is None:
             continue                                            # no direction keeps the low bark off the asphalt: no tree here
         sp, v, h, yaw = fit

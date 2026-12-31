@@ -6,7 +6,7 @@ If the second rename fails the old live dir is put back. The live dir is never d
 one previous version stays in publish/prev (rollback: rename it back). checked_fp must equal the sha16 of the staged
 region.json that the checks step passed on, so an unchecked stage can never go live.
 """
-import json, os, shutil, time
+import glob, json, os, shutil, time
 
 from .core import LIVE, WORK, StepError, fp_bytes, sha256_file
 
@@ -69,6 +69,10 @@ def publish(rid, stage_root, checked_fp, allow_protected=False, log=print):
     reg = json.load(open(rj, encoding="utf-8"))
     if not reg.get("tiles"):
         raise StepError("staged region has no tiles", "Vùng chưa có ô nào, chạy lại để dựng.")
+    import roofobs as RO                                 # licence guard: local-only observed roofs never go live
+    why = RO.blocked(rid, os.path.join(LIVE, rid), *glob.glob(os.path.join(glob.escape(src), "tiles", "*")))
+    if why:
+        raise StepError(why, "Vùng này dùng màu mái từ ảnh chỉ được xem trên máy, không đưa vào game.")
     bad = verify(reg, src)
     if bad:
         raise StepError("stage verify failed: %s" % bad[:5], "Dữ liệu dựng bị thiếu, chạy lại để dựng lại.")

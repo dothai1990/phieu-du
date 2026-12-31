@@ -49,3 +49,20 @@ main.js, grass.js
 - Tông mỗi viên lát: trước `0.58 + 0.8*r` (0.58..1.38), nay `0.98 ± PVJ` (PVJ mặc định 0.12); lệch màu mỗi viên giảm một nửa. `?pvj=0.4` = hình cũ (tông 0.58..1.38, lệch màu đủ).
 - Viên "mất" (đất đen) từ 1.5 % xuống 0.4 % (`step(0.996, r2)`): ô đen vuông là thứ còn lại làm vỉa hè giống bàn cờ.
 - Mã GLSL nhận `${PVJ_S}`, `${PVH_S}` từ hằng JS đầu khối PAVE_MAP. Số đo/ảnh: data/work/quick_1228/README.md.
+
+## 2026-12-29 vá/vết/vệt mờ theo khoảng cách (review_1229, bay + phố)
+- Lỗi: nền loang đen 45-120 m (`tar`, `stain`, `worn` của M_pavement không mờ), vệt đen 6-10 m + elip trắng ~3 m trên nhựa (vệt ướt `rWet` của rãnh: tối 38 % + bóng `roughness x0.35`, dài 8 m), dải bê tông sáng 3-4 m sát một lề (rãnh = mọi điểm `at > hw`, mà lưới nhựa rộng hơn `hw` trong dữ liệu).
+- Sửa (`?gmfade=0` = cũ cả hai shader): pavement: `gmFar = smoothstep(0.035, 0.1, fw)` (~30 -> 85 m), `tar` ngưỡng 0.80 -> 0.87 (ít hơn), màu 0.045 -> 0.11, mờ hết theo `gmFar`; `stain` x0.35, `worn` x0.3 ở xa. Nhựa: `gmR = smoothstep(0.03, 0.09, fw)` làm mờ vệt lốp, mảng vá (0.7/1.16 -> 0.82/1.08) và vệt ướt; vệt ướt: ngưỡng 0.5 -> 0.64, dài 8 -> 3,3 m, tối 0.38 -> 0.2, chỉ trong dải rãnh (hết ở `hw + 0.3`), roughness 0.35 -> 0.6.
+- Rãnh (`?gmgut=0` = cũ): `gut` chỉ trong [hw - 0.35, hw + 0.4]; xa hơn là nhựa thường. Nếu `hw` của pipeline sai (nhỏ hơn lưới thật) shader vẫn không tô dải rộng; lề thật ở xa hơn `hw` sẽ là nhựa tới tận vỉa.
+- Hằng GLSL `GMF_S`/`GMG_S` đọc từ URL lúc nạp (đổi tham số = nạp lại trang).
+- Bổ sung sau ảnh A/B: "vệt đen ngoằn ngoèo" còn lại ở tầm phố là vết nứt `cn` (đường đẳng trị nhiễu kéo dài theo đường): ngắn hơn 3 lần, mảnh hơn, tối 0.45 -> 0.2, ít hơn (`?gmfade=0` = cũ).
+
+- 2026-12-29 (main, after Opus review): decal fade earlier: pave gmFar and road gmR smoothstep(0.015,0.05,fw) (was 0.035-0.1 / 0.03-0.09); stains fade to 0.2 (was 0.35). At 45 m the old range was only ~40 % faded (seam40 still blotchy).
+
+- 2026-12-30: `?roadwear=1` (mặc định TẮT) trên `M_asphalt`: rãnh đào lấp dọc đường, vết trám chạy dọc/ngang, nứt da cá sấu từng mảng, ổ gà vá, dầu nhỏ giọt + quầng đậu xe máy sát lề, bụi ở mép, vạch sơn tróc. Tile cũ (không có toạ độ đường) chỉ có phần theo toạ độ thế giới. Dùng lại độ mờ `gmR` của `?gmfade` nên nhìn từ cao không loang. Cache key thêm `w`; chỉ ALU.
+- 2026-12-30 (main): roadwear now ON by default (?roadwear=0 = old).
+
+## 2026-12-30 nền thật hơn (`?gtex=1`, mặc định TẮT: chưa đo fps / selftest)
+- 2026-12-30: chống lặp (`gtStoch`, 2 mẫu, lệch theo nhiễu) cho cỏ/đất, hạt đất trên vỉa hè, ảnh nhựa; biến thiên màu cỡ 10-60 m trên cỏ, vỉa hè, nhựa (mảng rải lại).
+- 2026-12-30: vỉa hè: mạch cong nhẹ, mảng gạch lát lại màu khác, viên vỡ đôi/mất góc/lún, vết nước, dầu, bụi chân tường, kẹo cao su, lá rụng, nắp hố ga + tấm chắn rác; nhựa: mạch hắc ín, vũng nước sát lề; pháp tuyến hạt nhìn gần (mờ theo cỡ điểm ảnh). Không thêm texture.
+- 2026-12-30: bụi sát lề đọc từ màu đỉnh apron (xanh dương cao hơn đỏ, `groundgen.kerb_mark`); luôn khử ánh xanh kể cả khi tắt gtex. Tile dựng trước 2026-12-30 không có dấu (cần dựng lại vùng).

@@ -8,12 +8,14 @@ import * as THREE from 'three';
 import { giU, GI_VERT_DECL, GI_VERT, GI_FRAG_DECL, GI_FRAG } from './gi.js';
 import { WD, wdWatch, WD_WALL_DECL, WD_WALL, WD_NORMAL, WD_ROUGH } from './walldetail.js';   // walldetail: close-range wall materials
 import { intU, INT_ON, INT_DECL, INT_FAR_VIEW, INT_FAR_ATWIN, INT_FAR_STORE, INT_FAR_APPLY } from './interior.js';   // [interior] rooms behind window glass
-import { GLASS_DECL, GLASS_MODERN, GLASS_ROOM, GLASS_TINT, GLASS_FAR, GLASS_FARGL, GLASS_NRM, GLASS_STREET } from './glass.js';   // [glass] modern curtain walls
+import { GLASS_DECL, GLASS_MODERN, GLASS_ROOM, GLASS_TINT, GLASS_FAR, GLASS_FARGL, GLASS_NRM, GLASS_STREET, WS_DECL, WS_PRE, WS_PANEL, WS_OUTER, WS_WIN, G2_WIN, GLASS2_ON, G2_FAR_REFL } from './glass.js';   // [glass] modern curtain walls
 import { fkU, FK_ON, FR_DECL, FR_MAIN, FR_TONE, FR_KIT, FR_AFTER, SH_KIT } from './frenchfacade.js';   // [facades] French + shophouse kits
+import { uWear, wxNoise, WX_ON, WX_WALL, WX_ROOF, isWallTexMaterial, patchWallTex } from './wallwear.js';   // [wallx] grime, decals, anti-repeat (default off, ?wallx=1)
 
 const Q = new URLSearchParams(location.search);
 const qnum = (k, d) => (Q.has(k) && Number.isFinite(parseFloat(Q.get(k))) ? parseFloat(Q.get(k)) : d);
 const U = {
+  uWear,                                      // [wallx]
   uBQ: { value: 0 },                          // 0 low, 1 high, 2 max (stage quality; richer detail only when affordable)
   uSoft: { value: qnum('soft', 1) },
   uPoiDbg: { value: qnum('poidbg', 0) },       // ?poidbg=1: every tube / tập thể lot shows a hashed POI class (preview before the asset rebuild); 2..7 = force class 1..6            // far soft corners + parapet grime (soft=0 off, for A/B)
@@ -33,7 +35,7 @@ wdWatch(U.uBQ);   // walldetail: loads its textures when quality >= Cao
 
 const COMMON = /* glsl */`
 varying vec2 vBP; varying vec4 vBA; varying float vEL; varying vec2 vWXZ;
-uniform float uBQ, uWx, uSoft, uNear, uRP, uPoiDbg; uniform vec2 uRPD; uniform vec4 uNearG; uniform sampler2D uNearTex;
+uniform float uBQ, uWx, uSoft, uNear, uRP, uPoiDbg, uWear; uniform vec2 uRPD; uniform vec4 uNearG; uniform sampler2D uNearTex;
 uniform sampler2D uAT, uATN, uATM; uniform float uATOn, uATDelight, uATNOn, uNearWin; uniform vec4 uCntA; uniform vec2 uCntB;
 float gPF = 1.0; float gRP = 1.0; float gH = 0.0; // painted-feature fades (near geometry / roof props), set per pixel in main
 float gCB = 0.0;   // 1 = this wall has real cast balcony slabs + rails in the city mesh (_BA.y += 32, massing round 2): no painted ones
@@ -116,11 +118,12 @@ void atPanelB(inout vec3 col, float t, float pick, vec2 q, vec2 box, float e, fl
 // One slot. Window: casing (lit on top, darker below), sill + shadow under it, the photo, and a shadow inside the opening
 // along the top and one side (looks recessed). pr = per-bay random, sd = which side the inner shadow falls on.
 // Panel: stretched to the box, shadow under the lintel, no surround.
+${WS_DECL /* [winsoft] */}
 void atRun(inout vec3 col, int mode, vec3 wall, float t, float pick, vec2 q, vec2 box, float e, float dq, float pr, float sd, float mir, float k) {
-  vec2 hs; float gm, cy;
+  vec2 hs; float gm, cy;${WS_PRE /* [winsoft] */}
   vec4 ph = atWin(t, pick, q, box, e, mode == 2 ? 1.0 : 0.0, mode == 2 ? mir : 0.0, hs, gm, cy);
   if (hs.x <= 0.0) return;
-  if (mode == 2) {
+  if (mode == 2) {${WS_PANEL /* [winsoft] */}
     vec3 pc = ph.rgb * (1.0 - 0.4 * (1.0 - smoothstep(0.0, 0.2, hs.y - q.y)));
     col = mix(col, pc, ph.a * k);
     if (gNW > 0.0) gNW *= k;
@@ -128,7 +131,7 @@ void atRun(inout vec3 col, int mode, vec3 wall, float t, float pick, vec2 q, vec
   }
   k = gPWw;                                                                 // windows: kind-0 rule or kind-1 rule by floor row (set in facade())
   float cs = 0.075 + 0.04 * pr;                                             // casing thickness
-  float outer = bx(q, hs + cs, e) * k;
+  float outer = ${WS_OUTER};
   float lit = smoothstep(-hs.y - cs, hs.y + cs, q.y);
   col = mix(col, wall * mix(0.78, 1.14, lit) + 0.012, outer * dq);
   float below = -(q.y + hs.y + cs);                                         // under the sill: drip shadow
@@ -138,7 +141,7 @@ void atRun(inout vec3 col, int mode, vec3 wall, float t, float pick, vec2 q, vec
   vec3 pc = ph.rgb;
   float topD = hs.y - q.y, sideD = sd > 0.0 ? q.x + hs.x : hs.x - q.x;
   pc *= 1.0 - 0.5 * (1.0 - smoothstep(0.0, 0.16, topD)) - 0.28 * (1.0 - smoothstep(0.0, 0.1, sideD));
-  float gmk = ph.a * gm * k;
+  float gmk = ph.a * gm * k;${WS_WIN /* [winsoft] */}${G2_WIN /* [glass2] */}
   if (pr > 0.8 && pr < 0.93) pc = mix(pc, vec3(0.62, 0.52, 0.42) * (0.55 + 0.5 * fract(pr * 91.0)), clamp(gm * 1.4, 0.0, 0.75)); // curtain behind the glass
   col = mix(col, pc, ph.a * k);${INT_FAR_STORE /* [interior] */}
   gGlR = max(gGlR, gmk * (0.55 + 0.9 * fract(pr * 37.0)));                  // pane-to-pane variation of the reflection
@@ -181,6 +184,7 @@ vec3 facade0(vec2 p, vec3 wall, float seed, float st, float kind, float fh, floa
     float r = bh2(vec2(bi + seed * 3.0, fi * 2.0 + ground));
     vec2 q = vec2(u - (bi + 0.5) * bw, (ground > 0.5 ? v - 1.9 : fy - fh * 0.52));
     float has = step(0.4, r);
+    if (has > 0.5) { gSX = q.x; gSD = -q.y - 0.55; gSW = 0.45; }   // [wallx]
     if (uATOn > 0.5) {                      // photo windows / doors on the plain side walls
       float dqA = 1.0 - smoothstep(0.04, 0.22, e);
       float pk = fract(r * 13.7 + seed * 0.137), wt = st > 1.5 && st < 2.5 ? 1.0 : 0.0;
@@ -289,7 +293,8 @@ vec3 facade0(vec2 p, vec3 wall, float seed, float st, float kind, float fh, floa
   if (st > 1.5 && st < 2.5) {
     float ww = min(bwid * 0.42, 1.25), wh = (ground > 0.5 ? gh : fh) * 0.62;
     float sill = ground > 0.5 ? 0.55 : 0.32 * fh;
-    vec2 q = vec2(bxl, fy - sill - wh * 0.5);${FR_KIT /* [facades] */}
+    vec2 q = vec2(bxl, fy - sill - wh * 0.5);
+    gSX = bxl; gSD = sill - fy; gSW = ww * 0.5;   // [wallx]${FR_KIT /* [facades] */}
     if (uATOn > 0.5) {                      // photo French window (louvred shutters, casement): fitted into the old opening plus the shutter leaves
       float pk = bh2(vec2(fi * 3.7 + 1.0, seed * 2.1)) * 0.55 + 0.45 * bh2(vec2(bi * 1.3 + fi * 3.7, seed * 2.1));
       atPaint(col, wall, 1.0, pk, q, vec2(min(bwid * 0.85, ww * 1.9), wh), e, 1.0 - smoothstep(0.04, 0.22, e), r2, fract(seed * 0.37) - 0.5);
@@ -350,6 +355,7 @@ ${SH_KIT /* [facades] */}
   float rb = bh2(id * vec2(2.1, 7.7) + seed * 1.3);
   float blank = step(rb, 0.06), vent = step(0.06, rb) * step(rb, 0.11), acH = step(0.11, rb) * step(rb, 0.16);
   float hole = blank + vent + acH;
+  if (hole < 0.5) { gSX = bxl; gSD = sill - fy; gSW = ww * 0.5; }   // [wallx]
   bool phW = uATOn > 0.5;                 // photo windows replace the drawn glass / frame / shutter
   float win = phW ? 0.0 : win0 * (1.0 - hole);
   float lit = step(0.86, r2);
@@ -406,6 +412,7 @@ ${SH_KIT /* [facades] */}
   }
   // AC unit / plant / laundry accents
   float acc = bh2(id * vec2(5.1, 2.3) + seed);
+  if (acc < 0.2) { gAX = bxl + ww * 0.5 + 0.45; gAD = sill - 0.3 - fy; }   // [wallx]
   if (acc < 0.2) col = mix(col, SRGB(236, 236, 232), bx(vec2(bxl + ww * 0.5 + 0.45, fy - sill - 0.1), vec2(0.38, 0.22), e) * gPF);
   else if (acc < 0.3 && uBQ > 0.0) col = mix(col, SRGB(58, 120, 60), bx(vec2(bxl, fy - sill + 0.12), vec2(ww * 0.45, 0.2), e));
   else if (acc < 0.36 && uBQ > 0.0) col = mix(col, pickCol(fract(acc * 40.0), SRGB(220, 70, 70), SRGB(70, 110, 200), SRGB(240, 235, 220), SRGB(230, 190, 60)),
@@ -514,6 +521,7 @@ vec3 facade(vec2 p, vec3 wall, float seed, float st, float kind, float fh, float
   vec3 col = facade0(p, w, seed, st, kind, fh, L, e, gl);
   atFinish(col);${GLASS_TINT /* [glass] */}
   gWM = wdWallMask(col, w);   // walldetail: plain-wall share of the pixel
+  if (uWear > 0.0) col = wxWall(col, w, p, seed, st, kind, fh, e, uWear * clamp(wk * 2.0, 0.0, 1.3));   // [wallx]
   col = wxDesat(col, 0.3 * wk);                           // faded paint, dull signs and shutters
   return col * (1.0 - 0.06 * wk);
 }
@@ -597,7 +605,7 @@ function patch(mat, kind) {
   mat.userData.bldgPatched = true;
   mat.roughness = 0.9; mat.metalness = 0;
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uAT: U.uAT, uATN: U.uATN, uATM: U.uATM, uATOn: U.uATOn, uATDelight: U.uATDelight, uATNOn: U.uATNOn, uNearWin: U.uNearWin, uCntA: U.uCntA, uCntB: U.uCntB, uBQ: U.uBQ, uWx: U.uWx, uSoft: U.uSoft, uPoiDbg: U.uPoiDbg, uNear: U.uNear, uNearG: U.uNearG, uNearTex: U.uNearTex, uRP: U.uRP, uRPD: U.uRPD }, WD.uniforms, intU, fkU);   // walldetail uniforms; [interior] intU; [facades] fkU
+    Object.assign(sh.uniforms, { uAT: U.uAT, uATN: U.uATN, uATM: U.uATM, uATOn: U.uATOn, uATDelight: U.uATDelight, uATNOn: U.uATNOn, uNearWin: U.uNearWin, uCntA: U.uCntA, uCntB: U.uCntB, uBQ: U.uBQ, uWx: U.uWx, uSoft: U.uSoft, uPoiDbg: U.uPoiDbg, uNear: U.uNear, uNearG: U.uNearG, uNearTex: U.uNearTex, uRP: U.uRP, uRPD: U.uRPD, uWear: U.uWear }, wxNoise, WD.uniforms, intU, fkU);   // walldetail uniforms; [interior] intU; [facades] fkU
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 _ba; attribute float _bl; attribute float _el;\nvarying vec2 vBP; varying vec4 vBA; varying float vEL; varying vec2 vWXZ;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n vBP = vec2(uv.x, 1.0 - uv.y); vBA = vec4(_ba, _bl); vEL = _el; vWXZ = (modelMatrix * vec4(transformed, 1.0)).xz;');
@@ -619,7 +627,7 @@ function patch(mat, kind) {
       gPC = floor(vBA.z / 8.0); float fhz = vBA.z - 8.0 * gPC;   // _BA.z = floorH + 8 * POI class (pipeline/bldg.py ex_fh)
       if (uPoiDbg > 0.5) gPC = uPoiDbg > 1.5 ? uPoiDbg - 1.0 : floor(fract(vBA.x * 0.917 + 0.13) * 7.0);
       vec3 cc = facade(bp, wc, vBA.x, sty, kd, max(fhz, 2.5), max(Lw, 1.0), e, gGl);
-      gH = wallBump(bp, vBA.x, sty, kd, max(fhz, 2.5), aa);
+      gH = wallBump(bp, vBA.x, sty, kd, max(fhz, 2.5), aa) + wxBump(bp, vBA.x, kd, aa);
       cc = wdWall(cc, bp, vBA.x, sty, kd, max(fhz, 2.5), max(Lw, 1.0), aa);   // walldetail: photo detail, grime, glass panes
       float fade = smoothstep(0.25, 1.1, aa);
       cc = mix(cc, facadeFar(wc, sty, kd)${GLASS_FAR /* [glass] */}, fade); gGl *= 1.0 - fade;
@@ -635,6 +643,7 @@ function patch(mat, kind) {
         float tr = step(1.5, kd) * (1.0 - step(2.5, kd));                  // slabs / parapet trim: soot + rain grime
         cc *= 1.0 - 0.2 * uSoft * tr * (0.35 + 0.65 * bn(vec2(bp.x * 0.7 + vBA.x * 5.0, 1.0 + bp.y * 0.5)));
       }
+      cc = wxMacro(cc, bp, kd, fade, uWear * clamp(wxK(sty, kd) * 2.0, 0.0, 1.3) * (1.0 - gGl), e);   // [wallx]
       gGlR *= 1.0 - fade;${GLASS_FARGL /* [glass] */} gNW *= 1.0 - fade; gEm *= 1.0 - fade;
       gGl = max(gGl, gGlR);
       diffuseColor.rgb = cc;` : `
@@ -645,9 +654,10 @@ function patch(mat, kind) {
       vec3 rc = vColor.rgb;
       vec3 cc = roofCol(bp, rc, vBA.x, vBA.y, e, vBA.z);
       cc = mix(cc, roofBase(rc, vBA.x, vBA.y, vBA.z) * 0.86, smoothstep(0.3, 1.2, aa));
+      cc = wxRoof(cc, bp, vBA.x, vBA.y, e, vBA.z, aa);   // [wallx]
       diffuseColor.rgb = cc;`;
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + COMMON + (kind === 'facade' ? WD_WALL_DECL + FACADE + WD_WALL : ROOF))
+      .replace('#include <common>', '#include <common>\n' + COMMON + (kind === 'facade' ? WD_WALL_DECL + WX_WALL + FACADE + WD_WALL : ROOF + WX_ROOF))
       .replace('#include <map_fragment>', body)
       .replace('#include <color_fragment>', '')
       .replace('#include <normal_fragment_maps>', kind === 'facade' ? `#include <normal_fragment_maps>
@@ -664,11 +674,11 @@ function patch(mat, kind) {
         normal = normalize(abs(det) * normal - sign(det) * (dhx * r1 + dhy * r2)); }` + WD_NORMAL : '#include <normal_fragment_maps>')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.2, gGl);' + (kind === 'facade' ? WD_ROUGH : ''))
       .replace('#include <emissivemap_fragment>', kind === 'facade' ? '#include <emissivemap_fragment>\n totalEmissiveRadiance += gEm;' : '#include <emissivemap_fragment>')
-      .replace('#include <lights_fragment_end>', kind === 'facade' ? '#include <lights_fragment_end>\n' + (Q.get('gr') === '0' ? '' : GLASS_REFL) : '#include <lights_fragment_end>');
+      .replace('#include <lights_fragment_end>', kind === 'facade' ? '#include <lights_fragment_end>\n' + (Q.get('gr') === '0' ? '' : GLASS2_ON ? G2_FAR_REFL : GLASS_REFL) : '#include <lights_fragment_end>');
     if (Q.get('atn') === '0') sh.fragmentShader = sh.fragmentShader.replaceAll('uATNOn > 0.5', 'false');
     if (Q.has('atcode')) { let i = 0; const m = parseInt(Q.get('atcode')); sh.fragmentShader = sh.fragmentShader.replaceAll('uATOn > 0.5', () => ((m >> i++) & 1 ? 'uATOn > 0.5' : 'false')); }   // debug: bitmask of photo-window sites kept
   };
-  mat.customProgramCacheKey = () => 'bldg-' + kind + '-v7wd' + (INT_ON ? 'i1' : '') + 'g1' + (FK_ON ? 'fk1' : '');   // [interior] [facades]
+  mat.customProgramCacheKey = () => 'bldg-' + kind + '-v8wx' + (WX_ON ? '1' : '0') + (INT_ON ? 'i1' : '') + 'g1' + (FK_ON ? 'fk1' : '');   // [interior] [facades]
   mat.needsUpdate = true;
 }
 
@@ -680,6 +690,7 @@ export function patchBuildingMaterials(root, stage) {
   root.traverse((o) => {
     if (!o.isMesh) return;
     for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+      if (isWallTexMaterial(m)) patchWallTex(m);   // [wallx]
       if (!isBuildingMaterial(m) || seen.has(m)) continue;
       seen.add(m);
       patch(m, m.name === 'M_bfacade' ? 'facade' : 'roof');

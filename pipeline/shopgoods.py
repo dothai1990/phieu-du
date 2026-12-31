@@ -12,14 +12,23 @@ from prim import wquad, squad, hquad, strip, shade, col4
 import propmodels as PM
 
 W_BACK = 0.035
-VIVID = [(205, 45, 45), (235, 195, 40), (45, 95, 175), (236, 234, 226), (60, 140, 80), (232, 120, 40), (180, 60, 120), (40, 160, 170)]
+def _fade(lst, s=0.66, v=0.9):
+    """Dust / shade fade: goods seen from the street are never pure paint colours (2026-12-30)."""
+    out = []
+    for c in lst:
+        g = 0.30 * c[0] + 0.59 * c[1] + 0.11 * c[2]
+        out.append(tuple(max(0, min(255, int((g + (x - g) * s) * v + 6))) for x in c))
+    return out
+
+
+VIVID = _fade([(205, 45, 45), (235, 195, 40), (45, 95, 175), (236, 234, 226), (60, 140, 80), (232, 120, 40), (180, 60, 120), (40, 160, 170)])
 CARTON = [(176, 140, 96), (160, 126, 86), (190, 156, 110), (150, 118, 80)]
-SILK = [(190, 40, 60), (230, 180, 40), (40, 110, 170), (60, 150, 90), (140, 70, 150), (232, 120, 50), (236, 232, 222), (30, 60, 110)]
-PLASTIC = [(205, 55, 50), (50, 110, 200), (235, 200, 50), (60, 160, 90), (236, 236, 230), (232, 125, 45)]
-FOOD = [(205, 60, 40), (225, 170, 50), (96, 140, 70), (150, 100, 60), (236, 232, 218), (170, 40, 50)]
-PAPER = [(200, 35, 40), (232, 190, 50), (200, 35, 40), (240, 200, 90), (60, 120, 70), (40, 80, 160)]
-JEWEL = [(226, 190, 70), (210, 212, 216), (226, 190, 70), (190, 40, 60)]
-PALS = {"clothes": SILK, "fabric": SILK, "boxes": CARTON + [(45, 95, 175), (205, 45, 45)], "household": PLASTIC, "food": FOOD, "paper": PAPER,
+SILK = _fade([(190, 40, 60), (230, 180, 40), (40, 110, 170), (60, 150, 90), (140, 70, 150), (232, 120, 50), (236, 232, 222), (30, 60, 110)], 0.68, 0.92) + [(196, 180, 156), (72, 70, 70), (206, 196, 184)]
+PLASTIC = _fade([(205, 55, 50), (50, 110, 200), (235, 200, 50), (60, 160, 90), (236, 236, 230), (232, 125, 45)], 0.74, 0.94)
+FOOD = _fade([(205, 60, 40), (225, 170, 50), (96, 140, 70), (150, 100, 60), (236, 232, 218), (170, 40, 50)], 0.8, 0.94)
+PAPER = _fade([(200, 35, 40), (232, 190, 50), (200, 35, 40), (240, 200, 90), (60, 120, 70), (40, 80, 160)], 0.74, 0.94)
+JEWEL = [(206, 174, 80), (196, 198, 202), (206, 174, 80), (164, 50, 62)]
+PALS = {"clothes": SILK, "fabric": SILK, "boxes": CARTON + _fade([(45, 95, 175), (205, 45, 45)]), "household": PLASTIC, "food": FOOD, "paper": PAPER,
         "jewel": JEWEL, "souvenir": PAPER + SILK[:3]}
 WALLS = [(236, 226, 196), (226, 232, 214), (216, 226, 236), (240, 220, 210), (232, 232, 226), (226, 214, 180)]   # lit interior walls (cream / pale green / blue / pink)
 KINDS = tuple(PALS)
@@ -78,7 +87,9 @@ def rack(N, f, ua, ub, rs, pal, w=0.34, v=1.85):
         gw = rs.uniform(0.2, 0.32); ln = rs.uniform(0.6, 1.05)
         ww = w + (0.05 if k % 2 else -0.04)
         c = _pick(rs, pal)
-        N.quad("cloth", f.P(u, ww, v - 0.04), f.P(u + gw, ww, v - 0.04), f.P(u + gw, ww, v - ln), f.P(u, ww, v - ln), f.dir(0, 1), None, col4(c))
+        inset = gw * 0.18                                       # narrow shoulders, wider hem, darker folds at the bottom: a garment, not a colour tile
+        N.quad("cloth", f.P(u + inset, ww, v - 0.04), f.P(u + gw - inset, ww, v - 0.04), f.P(u + gw + 0.02, ww, v - ln), f.P(u - 0.02, ww, v - ln * 0.93), f.dir(0, 1), None,
+               [col4(shade(c, 1.08)), col4(c), col4(shade(c, 0.68)), col4(shade(c, 0.8))])
         u += gw * 0.78; k += 1
 
 
@@ -152,7 +163,7 @@ def closed_shutter(N, f, ua, ub, top, rs, col=None):
     nb = 8
     for k in range(nb):
         v0 = k * vt / nb
-        wquad(N, f, "paint", ua + 0.02, v0, ub - 0.02, v0 + vt / nb, 0.05, shade(c, 1.06 if k % 2 == 0 else 0.9))
+        wquad(N, f, "paint", ua + 0.02, v0, ub - 0.02, v0 + vt / nb, 0.05, shade(c, (1.06 if k % 2 == 0 else 0.9) * min(1.0, 0.66 + 0.11 * k)))   # grime at the foot
     wquad(N, f, "iron", ua + 0.02, 0.0, ub - 0.02, 0.07, 0.075, (74, 72, 70))
     if rs.random() < 0.6:                                     # a rolled-up stripe of a poster / painted number: plain colour block, no text
         wd = rs.uniform(0.25, 0.5); u0 = rs.uniform(ua + 0.2, max(ua + 0.21, ub - wd - 0.2))

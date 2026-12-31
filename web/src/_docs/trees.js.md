@@ -53,3 +53,7 @@ Cập nhật: 2026-12-21
 - `dappleDepth(m)` (trước `buildTreesFromModels`): chèn vào pass bóng của LÁ (`leaf.depth`, `leafMid.depth`) đoạn `discard` khi nhiễu 2 tầng (theo texel shadow map) < DAPPLE. PCF làm mềm lỗ thành đốm sáng. Chỉ lá, không đụng thân/cành (bóng thân giữ nguyên).
 - `?dap=<0..0.6>`: tỉ lệ lỗ, mặc định 0.36; `?dap=0` = tắt (cũ). Khoá cache chương trình có `Dap<giá trị>`.
 - Giới hạn: mảng bóng đen lớn trên đất (cành/thân + tán dày ở LOD khác) vẫn còn một phần; CSM của maxfx.js chưa đụng.
+
+## 2026-12-29 bóng cây bớt đen (review_1229 phố #4)
+- `DAPPLE` mặc định 0.36 -> 0.44 (khoảng 1/3 texel hở thay vì 1/5). `?shfix=0` = 0.36; `?dap=<t>` vẫn thắng. Cùng công tắc `?shfix=0` trả luôn `shadow.intensity` 0.85 + hemi 0.12 trong stage.js. Phần lá alpha-test của pass bóng có từ trước (leafMaterial depth), chỉ đổi mật độ lỗ.
+

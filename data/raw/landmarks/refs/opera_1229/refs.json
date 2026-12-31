@@ -1,0 +1,95 @@
+{
+ "NhaHatLon": [
+  {
+   "file": "data/raw/landmarks/refs/opera_1229/NhaHatLon/00.jpg",
+   "title": "File:2016 New years globe outside of the Hanoi Opera House.jpg",
+   "licence": "CC BY-SA 4.0",
+   "author": "Vuong Tri Binh",
+   "url": "https://commons.wikimedia.org/wiki/File:2016_New_years_globe_outside_of_the_Hanoi_Opera_House.jpg",
+   "lat": "21.024574",
+   "lon": "105.856915"
+  },
+  {
+   "file": "data/raw/landmarks/refs/opera_1229/NhaHatLon/01.jpg",
+   "title": "File:4G4A0815 HDR.jpg",
+   "licence": "CC BY-SA 4.0",
+   "author": "Khoitran1957",
+   "url": "https://commons.wikimedia.org/wiki/File:4G4A0815_HDR.jpg",
+   "lat": "21.024065",
+   "lon": "105.857257"
+  },
+  {
+   "file": "data/raw/landmarks/refs/opera_1229/NhaHatLon/02.jpg",
+   "title": "File:4G4A0823 HDR.jpg",
+   "licence": "CC BY-SA 4.0",
+   "author": "Khoitran1957",
+   "url": "https://commons.wikimedia.org/wiki/File:4G4A0823_HDR.jpg",
+   "lat": "21.024588",
+   "lon": "105.857327"
+  },
+  {
+   "file": "data/raw/landmarks/refs/opera_1229/NhaHatLon/03.jpg",
+   "title": "File:Couple posing for wedding pictures in front of the Opera House, Hanoi (2018).jpg",
+   "licence": "CC BY-SA 4.0",
+   "author": "Donald Trung",
+   "url": "https://commons.wikimedia.org/wiki/File:Couple_posing_for_wedding_pictures_in_front_of_the_Opera_House,_Hanoi_(2018).jpg",
+   "lat": null,
+   "lon": null
+  },
+  {
+   "file": "data/raw/landmarks/refs/opera_1229/NhaHatLon/04.jpg",
+   "title": "File:Hanoi (2823985167).jpg",
+   "licence": "CC BY 2.0",
+   "author": "Nam-ho Park from Seoul, Korea",
+   "url": "https://commons.wikimedia.org/wiki/File:Hanoi_(2823985167).jpg",
+   "lat": null,
+   "lon": null
+  },
+  {
+   "file": "data/raw/landmarks/refs/opera_1229/NhaHatLon/05.jpg",
+   "title": "File:Hanoi - Hanoi1595.jpg",
+   "licence": "CC0",
+   "author": "lumoplank",
+   "url": "https://commons.wikimedia.org/wiki/File:Hanoi_-_Hanoi1595.jpg",
+   "lat": "21.028333",
+   "lon": "105.854041"
+  },
+  {
+   "file": "data/raw/landmarks/refs/opera_1229/NhaHatLon/06.jpg",
+   "title": "File:Hanoi - Oper 0001.JPG",
+   "licence": "CC BY-SA 3.0",
+   "author": "Stefan Fussan",
+   "url": "https://commons.wikimedia.org/wiki/File:Hanoi_-_Oper_0001.JPG",
+   "lat": "21.024475",
+   "lon": "105.857010"
+  },
+  {
+   "file": "data/raw/landmarks/refs/opera_1229/NhaHatLon/07.jpg",
+   "title": "File:Hanoi - Opera House.jpg",
+   "licence": "CC BY-SA 4.0",
+   "author": "Benjamin Smith",
+   "url": "https://commons.wikimedia.org/wiki/File:Hanoi_-_Opera_House.jpg",
+   "lat": null,
+   "lon": null
+  },
+  {
+   "file": "data/raw/landmarks/refs/opera_1229/NhaHatLon/08.jpg",
+   "title": "File:Hanoi - Opera House 01.jpg",
+   "licence": "CC BY 4.0",
+   "author": "P. Hughes",
+   "url": "https://commons.wikimedia.org/wiki/File:Hanoi_-_Opera_House_01.jpg",
+   "lat": null,
+   "lon": null
+  },
+  {
+   "file": "data/raw/landmarks/refs/opera_1229/NhaHatLon/09.jpg",
+   "title": "File:Hanoi - Opera House 02.jpg",
+   "licence": "CC BY 4.0",
+   "author": "P. Hughes",
+   "url": "https://commons.wikimedia.org/wiki/File:Hanoi_-_Opera_House_02.jpg",
+   "lat": null,
+   "lon": null
+  }
+ ],
+ "Metropole": []
+}

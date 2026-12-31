@@ -11,7 +11,7 @@ import math
 import os
 import sys
 
-from mathutils import Matrix
+from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bl_common as C  # noqa: E402
@@ -30,13 +30,16 @@ def mats():
     M['stone'] = C.mat('M_IcoStone', 'Concrete034', tint=(0.95, 0.92, 0.84), rough=0.9, tile=2.5, **k)
     M['marble'] = C.mat('M_IcoMarble', 'Concrete034', tint=(1.10, 1.10, 1.08), rough=0.6, tile=3.0, **k)
     M['church'] = C.mat('M_IcoChurchStone', 'Concrete034', tint=(0.42, 0.38, 0.34), rough=0.95, tile=2.0, **k)
-    M['slate'] = C.mat('M_IcoSlate', 'RoofingTiles006', tint=(0.30, 0.32, 0.36), rough=0.7, tile=1.4, **k)
-    M['slate_b'] = C.mat('M_IcoSlateBrown', 'RoofingTiles006', tint=(0.48, 0.38, 0.34), rough=0.75, tile=1.4, **k)
+    # 2026-12-29: roofs/shutters use mono=True (tint = absolute colour). The old multiply tint on the orange RoofingTiles006 /
+    # brown Planks012 textures gave (35,22,16) slate and (27,40,22) shutters = pure black in the game (see bl_common._prep).
+    M['slate'] = C.mat('M_IcoSlate', 'RoofingTiles006', tint=(0.37, 0.375, 0.38), rough=0.7, tile=1.4, mono=True, **k)
+    M['slate_b'] = C.mat('M_IcoSlateBrown', 'RoofingTiles006', tint=(0.33, 0.30, 0.29), rough=0.75, tile=1.4, mono=True, **k)
     M['flat'] = C.mat('M_IcoFlatRoof', 'Concrete034', tint=(0.55, 0.55, 0.53), rough=0.95, tile=3.0, **k)
-    M['shutter_g'] = C.mat('M_IcoShutterGreen', 'Planks012', tint=(0.32, 0.58, 0.40), rough=0.7, tile=1.0, **k)
-    M['shutter_d'] = C.mat('M_IcoShutterDark', 'Planks012', tint=(0.20, 0.26, 0.23), rough=0.7, tile=1.0, **k)
-    M['glass'] = C.mat('M_IcoGlass', color=(0.045, 0.06, 0.075), rough=0.12, metal=0.3)
-    M['iron'] = C.mat('M_IcoIron', color=(0.04, 0.045, 0.05), rough=0.5, metal=0.7)
+    M['shutter_g'] = C.mat('M_IcoShutterGreen', 'Planks012', tint=(0.20, 0.45, 0.30), rough=0.7, tile=1.0, mono=True, **k)
+    M['shutter_d'] = C.mat('M_IcoShutterDark', 'Planks012', tint=(0.27, 0.33, 0.30), rough=0.7, tile=1.0, mono=True, **k)
+    # glass: the game clamps it to a dielectric (assets.tameMaterial), so the albedo alone decides; 0.045 linear read as pure black
+    M['glass'] = C.mat('M_IcoGlass', color=(0.12, 0.15, 0.18), rough=0.12, metal=0.3)
+    M['iron'] = C.mat('M_IcoIron', color=(0.075, 0.08, 0.085), rough=0.5, metal=0.7)
     M['redstrip'] = C.mat('M_IcoRedBrown', 'Plaster003', tint=(0.66, 0.24, 0.18), rough=0.9, tile=3.0, **k)
     M['clock'] = C.mat('M_IcoClockFace', color=(0.92, 0.92, 0.88), rough=0.5)
     M['gold'] = C.mat('M_Gold', color=(0.75, 0.52, 0.12), rough=0.4, metal=0.8)
@@ -175,6 +178,11 @@ class K:
         inner = arch(w, h, z0, kind)
         outer = arch(w + 2 * frame, h, z0 - frame, kind)
         self.panel(self.M['glass'], F, u, inner, 0.015)
+        zlo, zhi = min(p[1] for p in inner), max(p[1] for p in inner)
+        mb = 0.035 if w < 1.0 else 0.05           # sash bars: one vertical + one transom (a window reads as a window, not a hole)
+        zt = zlo + min(0.62 * (zhi - zlo), h - mb)     # transom stays in the straight part (poked past short arches)
+        self.panel(trim, F, u, [(-mb, zlo), (mb, zlo), (mb, zhi), (-mb, zhi)], 0.035)
+        self.panel(trim, F, u, [(-w / 2, zt - mb), (w / 2, zt - mb), (w / 2, zt + mb), (-w / 2, zt + mb)], 0.04)
         n3 = (F[2][0], F[2][1], 0)
         B = self.B
         cx = sum(p[0] for p in inner) / len(inner)
@@ -523,16 +531,67 @@ def ubnd(k, pts):
     M = k.M
     H, top = facade(k, pts, dict(wall='marble', trim='marble', fin='marble', floors=[(4.5, 'fin')] + [(3.8, 'fin')] * 4, bay=3.6,
                                  plinth=0.8, roof=dict(type='flat', parapet='solid')))
-    F = front_edge(pts, (-1.0, 0.1))
+    # 2026-12-29 (photo UBNDHaNoi/01): the stone-clad central block stands on the middle of the recessed lake front (the OSM
+    # outline is a U open to the west; front_edge picked the north wing end, so the block sat on a corner). It rises ~9 m above
+    # the wings, full-height red-brown bands on both sides, a column of dark windows, emblem disc (red + gold, no text) near the
+    # top, canopy slab over the dark glazed entrance.
+    c = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
+    west = [e for e in edges(pts, 4.0) if e[2][0] < -0.9]
+    F = min(west, key=lambda e: abs(e[0][1] + e[1][1] * e[3] / 2 - c[1])) if west else front_edge(pts, (-1.0, 0.1))
+    u, W, Ht = F[3] / 2, min(16.0, F[3] - 0.6), H + 9.0         # block no wider than its bay (bands poked into the wings)
+    k.obox(M['marble'], F, u, -3.5, 0, W, 12.0, Ht)
+    k.obox(M['marble'], F, u, -3.5, Ht, W + 0.6, 12.6, 0.6)
+    for s in (-1, 1):
+        k.obox(M['redstrip'], F, u + s * (W / 2 - 1.0), 2.55, 0.8, 1.7, 0.12, Ht - 1.4)
+    for zz in range(6, int(Ht) - 7, 4):
+        for du in (-3.2, 0.0, 3.2):
+            k.panel(M['glass'], F, u + du, arch(1.8, 2.4, zz, 'rect'), 2.55)
+    Fc = (P(F, u, 0, 2.58)[:2], F[1], F[2], 1)
+    for r, m, d in ((2.0, M['redstrip'], 0.0), (1.35, M['gold'], 0.05)):
+        k.panel(m, Fc, 0, [(r * math.cos(2 * math.pi * i / 20), Ht - 4.0 + r * math.sin(2 * math.pi * i / 20)) for i in range(20)], d)
+    k.obox(M['marble'], F, u, 4.4, 4.6, 12.0, 4.0, 0.4)
+    k.obox(M['glass'], F, u, 2.56, 0.8, 8.0, 0.1, 3.6)
+    _ubnd_court(k, pts, F, u, W)
+
+
+def _ubnd_court(k, pts, F, u, W):
+    """2026-12-30 (r5, photo UBNDHaNoi/01): the lake-side court reads as bare paving; the photo is all clipped hedge, low
+    sculpted shrubs, a row of red flags on the left and two tall flagpoles beside the block. Kept inside the U (wing tips)."""
+    import random
+    M, B = k.M, k.B
+    rng = random.Random(56)
+    hedge = M.get('hedge') or C.mat('M_IcoHedge', 'Grass004', tint=(0.16, 0.30, 0.10), rough=1.0, tile=1.5, size=256, nsize=256, mono=True)
+    M['hedge'] = hedge
+    flag = M.get('flag') or C.mat('M_IcoFlagRed', color=(0.75, 0.06, 0.05), rough=0.8)
+    M['flag'] = flag
+    n = F[2]
+    dmax = max((p[0] - F[0][0]) * n[0] + (p[1] - F[0][1]) * n[1] for p in pts)   # how far the wing tips reach out
     L = F[3]
-    for s in (-1, 1):                            # two tall marble pylons framing the centre, red-brown inset strips
-        u = L / 2 + s * 9.0
-        k.obox(M['marble'], F, u, 2.0, 0, 6.0, 4.0, top + 4.0)
-        k.obox(M['redstrip'], F, u - s * 3.05, 2.0, 1.0, 0.12, 3.2, top + 2.5)
-    k.obox(M['marble'], F, L / 2, 1.2, H - 4.0, 12.0, 2.4, 5.5)
-    Fc = (P(F, L / 2, 0, 2.42)[:2], F[1], F[2], 1)
-    k.panel(M['gold'], Fc, 0, [(1.3 * math.cos(2 * math.pi * i / 16), H - 1.4 + 1.3 * math.sin(2 * math.pi * i / 16)) for i in range(16)], 0.02)
-    k.obox(M['glass'], F, L / 2, 0.06, 0.8, 10.0, 0.1, H - 5.5)
+    dh = max(8.0, dmax - 1.5)
+    for u0, u1 in ((0.6, u - 4.0), (u + 4.0, L - 0.6)):                          # clipped hedge across the court, gap at the walk
+        if u1 - u0 > 1.0:
+            k.obox(hedge, F, (u0 + u1) / 2, dh, 0.0, u1 - u0, 1.2, 1.25)
+            k.obox(hedge, F, (u0 + u1) / 2, dh - 4.0, 0.0, u1 - u0 - 2.0, 2.4, 0.45)  # low bed behind it
+    for i in range(6):                                                           # sculpted shrubs (tiered, dark)
+        uu = (0.12 + 0.15 * i) * L if i < 3 else L - (0.12 + 0.15 * (i - 3)) * L
+        if abs(uu - u) < W / 2 + 1.0:
+            continue
+        p = P(F, uu, 0, dh - rng.uniform(3.0, 5.5))
+        B.cyl(leaf_mats(k)[1], (p[0], p[1], 0.0), 0.16, 0.1, 1.6, seg=5, cap_bot=False)
+        for j, (zr, rr) in enumerate(((1.5, 1.5), (2.6, 1.1), (3.4, 0.7))):
+            B.blob(hedge, (p[0] + rng.uniform(-0.3, 0.3), p[1] + rng.uniform(-0.3, 0.3), zr), rr, rng, seg=7, rings=4, squash=0.55)
+    nf = max(2, min(6, int((u - W / 2 - 2.0) / 2.6)))                            # row of flags, left of the block
+    for i in range(nf):
+        uu = 1.5 + i * 2.6
+        p = P(F, uu, 0, dh - 7.0)
+        B.cyl(M['iron'], (p[0], p[1], 0.0), 0.05, 0.035, 7.5, seg=5)
+        k.obox(flag, F, uu + 0.75, dh - 7.0, 6.2, 1.5, 0.03, 1.05)
+    for s in (1, 2):                                                             # two tall poles right of the block
+        uu = u + W / 2 + 1.5 + s * 2.2
+        if uu < L - 1.0:
+            p = P(F, uu, 0, dh - 6.0)
+            B.cyl(M['iron'], (p[0], p[1], 0.0), 0.09, 0.05, 15.0, seg=6)
+            k.obox(flag, F, uu + 1.3, dh - 6.0, 12.4, 2.6, 0.03, 1.8)
 
 
 def ngan_hang(k, pts):
@@ -559,6 +618,117 @@ def bac_bo_phu(k, pts):
     columns(k, F, L / 2 - 5, L / 2 + 5, 4, 3.6, 1.3, 4.6, r=0.35)
     sq_dome(k.B, M['slate_b'], F, L / 2, 0.5, H + 1.6, 11.0, 6.5, top_w=1.5, finial=M['iron'])
     stairs(k, F, L / 2, 3.0, 8.0, 6)
+    _bbp_grounds(k, pts, F)
+
+
+def leaf_mats(k):
+    """Leaf-card + bark materials of the city / temple trees (same names as bl_common.std_mats, so they are shared)."""
+    M = k.M
+    if 'leafcard' not in M:
+        M['leafcard'] = C.leaf_mat('M_LeafCard', (0.62, 0.78, 0.55))
+        M['bark_std'] = C.mat('M_Bark', 'Bark001', tint=(0.55, 0.5, 0.44), rough=1.0, tile=1.2, size=512, nsize=256)
+    return M['leafcard'], M['bark_std']
+
+
+def leaf_clump(k, c, rad, rz, n, size, rng, tilt=0.8, mat=None, crown=None):
+    """n alpha leaf cards (half size ~`size`) filling an ellipsoid of radius rad / half height rz around c.
+    crown: crown centre -> each card shades with an outward + upward normal (needs a single-sided `mat`)."""
+    lc = mat or leaf_mats(k)[0]
+    for _ in range(n):
+        a, r = rng.uniform(0, 6.28), rad * math.sqrt(rng.random())
+        dz = rng.uniform(-1, 1) * rz * math.sqrt(max(0.0, 1 - (r / rad) ** 2))
+        s = size * rng.uniform(0.75, 1.2)
+        p = (c[0] + math.cos(a) * r, c[1] + math.sin(a) * r, c[2] + dz)
+        nrm = None
+        if crown:
+            o = Vector(p) - Vector(crown)
+            nrm = (o.normalized() * 0.6 + Vector((0, 0, 0.8))).normalized()
+        k.B.card(lc, p, s, s * 0.85, rng.uniform(0, 3.14), rng.uniform(-tilt, tilt), nrm=nrm)
+
+
+def leaf_tree(k, p, h, r, rng, trunk=None, lop=0.0):
+    """Street tree: trunk + leaf-card crown (one core clump + 5 jittered side clumps), height h, crown radius r.
+    trunk / lop (2026-12-30, old garden trees): trunk base radius + 2 leaning limbs, crown pushed off-centre by lop * r and
+    side clumps of uneven size. Defaults keep the old geometry and rng sequence."""
+    bark = leaf_mats(k)[1]
+    if 'leaftree' not in k.M:          # 2026-12-30: the shared M_LeafCard renders near-black on big dense crowns (flat card normals)
+        k.M['leaftree'] = C.leaf_mat('M_LeafCardLit', (0.95, 1.0, 0.62), glow=0.22)
+    if trunk is not None:
+        a0 = rng.uniform(0, 6.28)
+        ox, oy = math.cos(a0) * r * lop, math.sin(a0) * r * lop
+        kw = dict(mat=k.M['leaftree'], crown=(p[0] + ox, p[1] + oy, h * 0.7))
+        k.B.cyl(bark, (p[0], p[1], 0.0), trunk, trunk * 0.55, h * 0.62, seg=8, cap_bot=False)
+        for j in range(2):                                          # two limbs from the trunk top toward the crown sides
+            a = a0 + (j - 0.5) * rng.uniform(1.4, 2.2)
+            Mx = Matrix.Translation((p[0], p[1], h * 0.55)) @ Matrix.Rotation(a, 4, 'Z') @ Matrix.Rotation(0.8, 4, 'Y')
+            k.B.cyl(bark, (0.0, 0.0, 0.0), trunk * 0.42, trunk * 0.2, r * 0.75, seg=6, M=Mx, cap_bot=False)
+        leaf_clump(k, (p[0] + ox, p[1] + oy, h * 0.78), r * 0.75, h * 0.16, int(70 + r * 8), 1.8, rng, **kw)
+        for j in range(6):
+            a = j * 1.047 + rng.uniform(-0.6, 0.6)
+            rr = r * rng.uniform(0.45, 0.75)
+            leaf_clump(k, (p[0] + ox * 0.5 + math.cos(a) * r * 0.6, p[1] + oy * 0.5 + math.sin(a) * r * 0.6, h * rng.uniform(0.64, 0.84)),
+                       rr, h * rng.uniform(0.08, 0.14), int(20 + rr * 7), 1.6, rng, **kw)
+        return
+    kw = dict(mat=k.M['leaftree'], crown=(p[0], p[1], h * 0.66))
+    k.B.cyl(bark, (p[0], p[1], 0.0), 0.34, 0.18, h * 0.66, seg=8, cap_bot=False)
+    leaf_clump(k, (p[0], p[1], h * 0.74), r * 0.8, h * 0.2, 80, 1.6, rng, **kw)
+    for j in range(5):
+        a = j * 1.2566 + rng.uniform(-0.5, 0.5)
+        leaf_clump(k, (p[0] + math.cos(a) * r * 0.62, p[1] + math.sin(a) * r * 0.62, h * rng.uniform(0.58, 0.76)),
+                   r * 0.6, h * 0.12, 38, 1.35, rng, **kw)
+
+
+def _bbp_grounds(k, pts, F):
+    """2026-12-29 (photo BacBoPhu/01: iron fence + gate piers, lawns, big trees, flagpole): the compound read as an empty paved
+    yard. West garden toward Lý Thái Tổ: two lawns split by a path, two rows of big trees, white-plinth iron fence + gate piers
+    ~36 m out. East front (Ngô Quyền): lawn strips beside the steps, flagpole. Ground is z = 0 (plinth base)."""
+    import random
+    M, B = k.M, k.B
+    rng = random.Random(7)
+    # 2026-12-30: not named *grass*: the game's lawn shader picks dry/lush by world position and this spot falls in a dry patch
+    # (yellow-olive + dark blade speckles). Flat texture in the shader's lush colour (groundmat.js uPalLush) instead.
+    lawn = C.mat('M_IcoLawnLush', 'Grass004', tint=(0.40, 0.49, 0.22), rough=1.0, tile=2.0, size=512, nsize=256, mono=True)
+
+    def slab(Fe, u0, u1, d0, d1, m=lawn, h=0.12):
+        B.prism(m, [P(Fe, u0, 0, d0)[:2], P(Fe, u1, 0, d0)[:2], P(Fe, u1, 0, d1)[:2], P(Fe, u0, 0, d1)[:2]][::-1], 0.0, h, bottom=False)
+
+    Fw = axis_frame(pts, (-1.0, 0.0))             # full ~50 m west side, centred (front_edge picked one segment)
+    L = Fw[3]
+    D = 36.0
+    slab(Fw, -6.0, L / 2 - 2.5, 4.0, D - 3.0)
+    slab(Fw, L / 2 + 2.5, L + 6.0, 4.0, D - 3.0)
+    # 2026-12-30 (r5): two even rows of same-size trees read as a nursery; the real garden has a few big old trees (tall bare
+    # trunks, high lopsided crowns) at irregular spots plus some smaller ones. Poisson-like scatter, fixed seed.
+    spots, tries = [], 0
+    while len(spots) < 10 and tries < 600:
+        tries += 1
+        u, d = rng.uniform(-6.0, L + 6.0), rng.uniform(7.0, D - 4.0)
+        if abs(u - L / 2) < 5.5 or any((u - a) ** 2 + (d - b) ** 2 < 10.5 ** 2 for a, b in spots):
+            continue
+        spots.append((u, d))
+    for n, (u, d) in enumerate(spots):
+        big = n % 5 in (0, 2)                     # 4 of 10 are the big old ones
+        h = rng.uniform(18.0, 23.0) if big else rng.uniform(9.0, 13.5)
+        r = rng.uniform(5.8, 7.4) if big else rng.uniform(3.0, 4.4)
+        leaf_tree(k, P(Fw, u, 0, d), h, r, rng, trunk=0.62 if big else 0.3, lop=0.45 if big else 0.2)
+    for u0, u1 in ((-8.0, L / 2 - 2.6), (L / 2 + 2.6, L + 8.0)):            # fence: white plinth, iron posts + rails
+        k.obox(M['trim'], Fw, (u0 + u1) / 2, D, 0.0, u1 - u0, 0.35, 0.55)
+        for z in (1.15, 1.85):
+            k.obox(M['iron'], Fw, (u0 + u1) / 2, D, z, u1 - u0, 0.06, 0.06)
+        n = int((u1 - u0) / 1.6)
+        for i in range(n + 1):
+            k.obox(M['iron'], Fw, u0 + i * (u1 - u0) / n, D, 0.55, 0.05, 0.05, 1.55, sides_only=True)
+    for s in (-1, 1):                                                     # gate piers
+        k.obox(M['yellow'], Fw, L / 2 + s * 3.0, D, 0.0, 0.9, 0.9, 2.8)
+        k.obox(M['trim'], Fw, L / 2 + s * 3.0, D, 2.8, 1.1, 1.1, 0.3)
+    u = F[3] / 2                                                          # east front: lawn strips + flagpole
+    slab(F, 1.0, u - 6.5, 1.2, 6.5)
+    slab(F, u + 6.5, F[3] - 1.0, 1.2, 6.5)
+    p = P(F, u - 9.0, 0, 4.0)
+    B.cyl(M['iron'], (p[0], p[1], 0.0), 0.1, 0.06, 14.0, seg=6)
+    flag = M.get('flag') or C.mat('M_IcoFlagRed', color=(0.75, 0.06, 0.05), rough=0.8)
+    M['flag'] = flag
+    k.obox(flag, F, u - 9.0 + 1.0, 4.0, 11.6, 2.0, 0.03, 1.35)
 
 
 def metropole(k, rings):
@@ -706,12 +876,17 @@ def buu_dien_le_thach(k, pts):
 
 
 BUILDERS = {
-    'NhaHatLon': nha_hat_lon, 'NhaThoLon': nha_tho_lon, 'BuuDienHN': buu_dien, 'TrangTienPlaza': trang_tien_plaza,
-    'UBNDHaNoi': ubnd, 'NganHangNN': ngan_hang, 'BacBoPhu': bac_bo_phu, 'Metropole': metropole,
+    'NhaHatLon': lambda k, p: __import__('iconic_nhahatlon').nha_hat_lon(k, p), 'NhaThoLon': lambda k, p: __import__('iconic_nhatholon').nha_tho_lon(k, p),
+    'BuuDienHN': lambda k, p: __import__('iconic_buudien').buu_dien(k, p), 'TrangTienPlaza': trang_tien_plaza,
+    'UBNDHaNoi': ubnd, 'NganHangNN': ngan_hang, 'BacBoPhu': bac_bo_phu, 'Metropole': lambda k, r: __import__('iconic_metropole').metropole(k, r),
     'ThapHoaPhong': thap_hoa_phong, 'DenBaKieu': den_ba_kieu, 'ToaAnToiCao': toa_an, 'BuuDienLeThach': buu_dien_le_thach,
+    'HiltonOpera': lambda k, p: __import__('iconic_hilton').hilton(k, p),                      # 2026-12-29: was a procedural box
+    'ToaThuongTham': lambda k, p: __import__('iconic_toathuongtham').toa_thuong_tham(k, p),    # 2026-12-29: old Palais de Justice
 }
 import iconic_points as IP  # noqa: E402  (round 3: OSM point nodes - statues, tube house, pagoda)
 BUILDERS.update(IP.BUILDERS)
+BUILDERS.update({n: (lambda n: lambda k, p: __import__('iconic_phocu').BUILDERS[n](k, p))(n)   # 2026-12-29: gallery places, was procedural
+                 for n in ('HoaLo', 'RapCongNhan', 'BaoTangPhuNu', 'ChoHangDa', 'NhaHatHongHa', 'NhaThuyTa')})
 MULTI = {'Metropole', 'DenBaKieu'}             # builder takes all rings
 NODES = sorted(BUILDERS)
 

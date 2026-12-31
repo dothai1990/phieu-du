@@ -1,6 +1,6 @@
 # taa.js
 
-Cập nhật: 2026-12-23
+Cập nhật: 2026-12-31
 
 Khử răng cưa theo thời gian (TAA) cho Cao / Tối đa, thay SMAA. Mỗi khung camera lệch dưới 1 điểm ảnh (Halton 2,3, 8 mẫu); khung mới trộn với kết quả cũ, tìm lại bằng chiếu ngược (depth + camera khung trước, không có bộ đệm vận tốc). Hết lấp lánh ở dây điện, lan can, song cửa, ánh lóe gương; làm mịn luôn nhiễu của bóng PCF và bóng tiếp xúc.
 
@@ -20,3 +20,6 @@ Khử răng cưa theo thời gian (TAA) cho Cao / Tối đa, thay SMAA. Mỗi kh
 - Hạt phim (OutputPass) vẫn sắc vì TAA đứng trước OutputPass.
 
 **Cập nhật: 2026-12-24**: sửa nhấp nháy: `render()` dựng `invVP` từ ma trận chiếu KHÔNG rung (`this.P`) khi đang rung, khớp `prevVP` → lịch sử đọc đúng tâm điểm ảnh; trước đó mọi cạnh rung mỗi khung (tường 1,6–2,6 % → ~0,2 % điểm ảnh đổi khi camera đứng yên). Đo: web/README.md "Nhấp nháy cây và tường".
+
+## 2026-12-31 maxperf
+- `setSize` giữ lịch sử khi đổi cỡ (dynres): chỉ đổi cỡ target sẽ ghi tiếp; target kia đổi cỡ trong `render()` khi tới lượt ghi. Lịch sử đọc theo UV nên ảnh cỡ cũ vẫn dùng được, không chớp răng cưa mỗi bậc. `keepOnResize=false` (`?taakeep=0`) = cũ (đổi cả hai + reset).

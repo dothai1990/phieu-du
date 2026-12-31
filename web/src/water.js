@@ -86,6 +86,13 @@ export function footprintToXY(worldGeom) {
 // Measured with light plan B: lakeN box rgb (163,170,161) -> (176,186,189), photo (164,178,176); data/work/quick_1228/lakestats.py.
 const LK_NEW = (() => { try { return new URLSearchParams(location.search).get('lk') !== '0'; } catch (e) { return true; } })();
 
+// 2026-12-30 perf: the mirror (110-370 draw calls) is re-rendered every `every` frames (cfg.water.every, Cao 2) and reused in between: textureMatrix maps the
+// world points of the water plane, so a reused picture stays anchored. At once when the camera moved > 1.5 m, turned > 2.5 deg or changed lens. A little wider
+// lens (MIRROR_PAD) keeps the screen edges covered while turning. ?mirror=1 = every frame, no padding (old path), ?mirror=<n> = every n-th frame.
+const MIRROR_Q = (() => { try { return parseInt(new URLSearchParams(location.search).get('mirror'), 10); } catch (e) { return NaN; } })();
+const MIRROR_PAD = 0.92, MIRROR_STEP = 1.5, MIRROR_COS = Math.cos(THREE.MathUtils.degToRad(2.5));
+const _mp = new THREE.Vector3(), _md = new THREE.Vector3();
+
 export class Lake {
   constructor(stage, geomXY, y = CFG.lakeY) {
     this.stage = stage;
@@ -149,14 +156,20 @@ export class Lake {
       if (wx) this._patchMax(w, wx);
       this.highKey = key;
       const orig = w.onBeforeRender;
+      this._mF = undefined; // new target: render at once
       w.onBeforeRender = (renderer, scene, camera) => {
+        const every = MIRROR_Q >= 1 ? MIRROR_Q : (CFG.active?.water?.every || 1);
+        if (every > 1 && !this._mirrorDue(camera, every)) return; // keep the last picture and its matrix
         // reflection pass without ground tiles / far tiles (they cannot show up in it)
         const keepGrass = CFG.active?.water?.grass ? this.stage.grassRoot : null; // max: grass stays in the mirror
         const hide = this.reflectionHide.filter((m) => m !== keepGrass);
         const prev = hide.map((m) => m.visible); // grass may already be switched off (enabled=false)
         for (const m of hide) m.visible = false;
         for (const h of this.reflectionHooks) h.before(camera);
+        const am = scene.matrixWorldAutoUpdate, e = camera.projectionMatrix.elements, e0 = e[0], e5 = e[5];
+        if (every > 1) { scene.matrixWorldAutoUpdate = false; e[0] *= MIRROR_PAD; e[5] *= MIRROR_PAD; } // matrices are current: the outer render just updated them
         orig.call(w, renderer, scene, camera);
+        scene.matrixWorldAutoUpdate = am; e[0] = e0; e[5] = e5;
         for (const h of this.reflectionHooks) h.after();
         hide.forEach((m, i) => { m.visible = prev[i]; });
       };
@@ -170,6 +183,17 @@ export class Lake {
     }
     if (this.high) this.high.visible = cfg.reflection;
     this.low.visible = !cfg.reflection;
+  }
+
+  // true = draw the mirror this frame (cadence on stage.frameNo, even frames; the shadow map takes the odd ones)
+  _mirrorDue(camera, every) {
+    const f = this.stage.frameNo || 0, e0 = camera.projectionMatrix.elements[0];
+    _mp.setFromMatrixPosition(camera.matrixWorld); camera.getWorldDirection(_md);
+    const due = this._mF === undefined || f % every === 0 || f - this._mF > every || Math.abs(e0 - this._mE) > 1e-3
+      || _mp.distanceToSquared(this._mP) > MIRROR_STEP * MIRROR_STEP || _md.dot(this._mD) < MIRROR_COS;
+    if (!due) return false;
+    this._mF = f; this._mE = e0; (this._mP ||= new THREE.Vector3()).copy(_mp); (this._mD ||= new THREE.Vector3()).copy(_md);
+    return true;
   }
 
   // D31 (high + max): Hoan Kiem is opaque jade/olive-green water. Body colour lit by the sky instead of the stock view-dependent scatter,

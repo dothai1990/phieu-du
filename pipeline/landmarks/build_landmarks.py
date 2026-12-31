@@ -214,6 +214,8 @@ def build_ngoc_son(S, br_yaw, br_b):
     ox, oy = centroid(tw)
     B = Builder("DenNgocSon", (ox, oy, 0))
     rng = random.Random(3)
+    # temple roofs only: weathered grey-brown yin-yang tiles (gallery DenNgocSon/01). M_RoofTile stays for the French red roofs.
+    S = dict(S, roof=C.mat("M_TempleRoof", "RoofingTiles006", tint=(0.40, 0.31, 0.26), rough=0.85, tile=1.6, mono=True))
     out = [B.w2l(*p) for p in ring]
     islet(B, S, out, ISLET_TOP, rng)
     zf0 = ISLET_TOP
@@ -297,7 +299,7 @@ def build_thap_but(S, br_yaw, br_a):
 
 
 # ---------------------------------------------------------------- main
-BUDGET_HAND = {"Metropole": 40000, "NhaHatLon": 30000}   # hand models: 25k each unless listed (big multi-wing buildings)
+BUDGET_HAND = {"Metropole": 48000, "NhaHatLon": 30000}   # hand models: 25k each unless listed (big multi-wing buildings)
 
 
 def node_tris(root):
@@ -426,6 +428,8 @@ def tex_cap(name):
     n = name.lower()
     if any(s in n for s in ("leaf", "card", "reed", "tuft")):
         return None
+    if n.startswith("stucco_lm"):                      # t1230: ONE shared wall set (diff/nor 512, rough 256)
+        return 256 if "rough" in n else 512
     if "_nor" in n:
         return 256
     if n.startswith(("face", "inner", "plain")):          # Tháp Rùa painted facades (thaprua_tex): seen up close
@@ -458,6 +462,8 @@ def main():
             per[name] = enforce_budget(root, lim)
     bpy.context.view_layer.update()
     print("NODE_TRIS", json.dumps(per))
+    wadd = C.weather(roots)                               # t1230: COLOR_0 mould / ledge grime / AO / pane tint (LM_TEX=0 = off)
+    print("WEATHER_TRIS", sum(wadd.values()), json.dumps(wadd))
     lods = {}
     if os.environ.get("LANDMARKS_LOD", "1") != "0":         # <Node>_LOD0 / <Node>_LOD1 (web: THREE.LOD)
         ratio = float(os.environ.get("LANDMARKS_LOD_RATIO", "0.25"))
@@ -473,11 +479,12 @@ def main():
         if o.type == "MESH":
             tris += sum(len(p.vertices) - 2 for p in o.data.polygons)
     print("TRIS", tris, report)
-    C.export_glb(OUT, draco=True)
+    C.export_glb(OUT, draco=True, vcol=C.LM_TEX)
     sys.path.insert(0, os.path.join(C.ROOT, "pipeline"))
     import glb_patch, write_manifest
     for nm in ("M_LeafCard", "M_ReedCard_NoCol", "M_TuftCard_NoCol"):
         glb_patch.set_alpha_mask(OUT, nm)            # exporter writes BLEND; cut-out cards need MASK + double sided
+    glb_patch.set_alpha_mask(OUT, "M_LeafCardLit", double=False)   # custom normals: only the facing card copy may draw
     print("WROTE", OUT, os.path.getsize(OUT))
     open(OUT + ".done", "w").close()
     if OUT == os.path.abspath(DEFAULT_OUT):

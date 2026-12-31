@@ -27,3 +27,5 @@ Cập nhật: 2026-12-22 — `w1b-totals-vs-v1` lấy tổng v1 từ chính tree
 Cập nhật: 2026-12-24 — `w1b-totals-vs-v1`: tile nay dựng theo tile (cây hàng phố D31, ô near chỉ có clutter, chủ theo tile) còn v1 vẫn dựng kiểu cũ, nên số stream phải BẰNG tổng region.json (trees/props/near), còn v1 chỉ là chặn hợp lý: props lệch ≤ 3 %, cây ≥ 90 % v1, ô near ≥ 234.
 
 Cập nhật: 2026-12-28 — `streamChecks` đặt lại `stream.stats.peakGpuMB` sau lần nạp đủ 72 tile (collideR 1e5 cố ý vượt ngân sách; 72 tile nay = 548 MB > 370 x 1.15), để `budget` / `stream-budget` chỉ xét phần chạy sau đó. `regionPickerCheck` bấm nút vùng thật: nó từng kích hoạt `backToStart('manage')` (lỗi startscreen.js), xem data/work/selftest_1228/README.md.
+
+Cập nhật: 2026-12-30 — `w1b-totals-vs-v1`: số ô near của v1 đọc từ `assets/near_detail.glb` (hàm `glbSceneNodes`, chỉ đọc khối JSON) thay số cứng 234; cận dưới `>= 0,97 x v1` (một ô 100 m có thể chỉ chứa mớ dây của 1 cột, cột dời qua ranh là ô mất: ô -8_-7). `stream-teleport`: cú nhảy này dùng tầm phone (450 m) rồi trả lại 700 m; ở 700 m ô duy nhất ra ngoài tầm là ô góc xa, chỉ được nạp khi may mắn còn vừa ngân sách byte.

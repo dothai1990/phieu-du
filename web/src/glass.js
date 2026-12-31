@@ -101,3 +101,179 @@ export const GLASS_STREET = GLASS_ON ? `
     vec3 fG = radG * mix(0.35, 0.6, bn(vec2(azG * 23.0, 1.0))) * (0.75 + 0.5 * step(0.5, fract(ryG * 26.0 + bn(vec2(azG * 23.0, 2.0)))));
     radG = mix(radG, fG, bG * 0.85);
   }` : '';
+
+// ---- 2026-12-30 "windows not fake", both default OFF. ALU only, no new textures.
+// ?winsoft=1  painted photo windows: rounded, slightly wobbly and tilted openings, contact shadow where the casing meets the plaster,
+//             joint + reveal shade round the pane, dirt runs under the sill ends. Real (near) window units are geometry: there the edge is
+//             broken up by uneven paint, dirt runs and a small normal wobble.
+// ?glass2=1   glass: pane-to-pane tone / tilt, more sky in the upper pane, facades across the street in every reflection, and the flat
+//             vertex-colour M_glass (shop glazing, transoms, cantilever windows) gets thin frames, curtains / a dim room behind, reflection.
+export const WINSOFT_ON = Q.get('winsoft') === '1';
+export const GLASS2_ON = Q.get('glass2') !== '0'; // 2026-12-30 main: on by default after A/B (shopfront glass clearly better, no fps cost); ?glass2=0 = old
+
+// before atRun (buildingmat.js)
+export const WS_DECL = !WINSOFT_ON ? '' : `
+float wsSd(vec2 q, vec2 hs, float r){ vec2 d = abs(q) - hs + r; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r; }
+float wsCov(vec2 q, vec2 hs, float r, float e){ e = max(e, 0.005); return 1.0 - smoothstep(-e, e, wsSd(q, hs, r)); }`;
+// atRun, before atWin: nothing on a real wall is set dead square
+export const WS_PRE = !WINSOFT_ON ? '' : `
+  q += vec2(-q.y, q.x) * ((fract(pr * 71.3 + pick * 3.7) - 0.5) * 0.024);
+  q += (vec2(bn(q * 6.0 + pick * 40.0), bn(q * 6.0 + pick * 91.0)) - 0.5) * 0.022;`;
+export const WS_PANEL = !WINSOFT_ON ? '' : `\n    ph.a *= wsCov(q, hs, 0.04, e);`;
+// atRun window branch, after cs / k: replaces the sharp outer box
+export const WS_OUTER = WINSOFT_ON ? 'wsCov(q, hs + cs, 0.07, e) * k' : 'bx(q, hs + cs, e) * k';
+// atRun window branch, after the sill highlight
+export const WS_WIN = !WINSOFT_ON ? '' : `
+  float wsO = wsSd(q, hs + cs, 0.07), wsI = wsSd(q, hs, 0.05);
+  col *= 1.0 - 0.34 * (1.0 - smoothstep(0.0, 0.1, wsO)) * smoothstep(-e, e, wsO) * k * dq;          // contact shadow / dust line round the casing
+  col *= 1.0 - 0.4 * (1.0 - smoothstep(0.004, 0.022 + e, abs(wsI - 0.014))) * k * dq;               // joint between frame and plaster
+  float wsRun = (1.0 - smoothstep(0.015, 0.07, abs(abs(q.x) - hs.x - cs + 0.02))) * step(0.0, below) * (1.0 - smoothstep(0.05, 0.35 + 0.8 * fract(pr * 29.0), below));
+  col *= 1.0 - 0.26 * wsRun * (0.4 + 0.6 * bn(vec2(q.x * 30.0, q.y * 3.0))) * k * dq;
+  ph.a = wsCov(q, hs, 0.05, e);
+  pc *= 1.0 - 0.3 * (1.0 - smoothstep(0.0, 0.06, -wsI));                                            // the pane sits back in its reveal`;
+// atRun window branch, before the photo is mixed in
+export const G2_WIN = !GLASS2_ON ? '' : `
+  float g2h = bh2(vec2(floor(q.x / max(hs.x, 0.1) + 1.0) + pr * 311.0, pick * 57.0));                // per leaf
+  pc *= mix(1.0, 0.55 + 0.95 * g2h, gm);
+  pc = mix(pc, mix(vec3(0.05, 0.06, 0.07), vec3(0.34, 0.45, 0.58), smoothstep(0.1, 1.0, cy - 0.3 * bn(q * 2.1 + pr * 9.0))), gm * 0.3 * (0.4 + g2h));
+  gmk *= 0.6 + 0.9 * g2h;`;
+
+// shared by the reflection chunks: n = view-space normal, wp = world position -> tilted normal, per-pane weight g2w
+const G2_TILT = `
+  vec3 g2W = inverseTransformDirection(nG, viewMatrix);
+  vec3 g2T = normalize(vec3(-g2W.z, 0.0, g2W.x) + 1e-5);
+  vec2 g2c = vec2(floor((g2P.x + g2P.z * 0.618) / 0.66), floor(g2P.y / 1.1));
+  vec2 g2r = vec2(bh2(g2c), bh2(g2c + 17.3));
+  vec2 g2t = (g2r - 0.5) * 0.11 + (vec2(bn(g2P.xy * 2.3 + g2P.z), bn(g2P.zy * 2.7 + 9.0)) - 0.5) * 0.035;   // old panes are wavy
+  nG = normalize(nG + (viewMatrix * vec4(g2T * g2t.x + vec3(0.0, g2t.y, 0.0), 0.0)).xyz);
+  float g2w = 0.55 + 0.95 * g2r.y;`;
+// what the reflected ray meets: sky above an uneven roof line, facades with floor lines below, street at the bottom
+const G2_SKYLINE = `
+  { vec3 rw = inverseTransformDirection(reflect(-geometryViewDir, nG), viewMatrix);
+    float az = atan(rw.z, rw.x), sk = 0.08 + 0.34 * bn(vec2(az * 7.0, 3.7));
+    float b = (1.0 - smoothstep(sk - 0.02, sk + 0.02, rw.y)) * smoothstep(-0.2, -0.05, rw.y);
+    vec3 f = radG * mix(0.3, 0.65, bn(vec2(az * 23.0, 1.0))) * (0.65 + 0.7 * step(0.5, fract(rw.y * 19.0 + bn(vec2(az * 23.0, 2.0)))));
+    radG = mix(radG, f, b * 0.85);
+    radG = mix(radG, radG * vec3(0.24, 0.23, 0.22) + 0.01, smoothstep(0.1, -0.25, rw.y) * 0.85); }`;
+
+// replaces buildingmat GLASS_REFL (painted facade glass); vBP / vWXZ / gPY are the facade program's
+export const G2_FAR_REFL = `
+#if defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_CUBE_UV )
+if (gGlR > 0.003) {
+  vec3 nG = geometryNormal;
+  vec3 g2P = vec3(vWXZ.x, vBP.y, vWXZ.y);
+${G2_TILT}
+  float frG = 0.07 + 0.93 * pow(1.0 - saturate(dot(nG, geometryViewDir)), 4.0);
+  vec3 radG = getIBLRadiance(geometryViewDir, nG, 0.08) * vec3(0.92, 1.0, 1.1);
+${G2_SKYLINE}
+  radG *= mix(0.55, 1.0, smoothstep(0.0, 0.5, gPY));
+  reflectedLight.indirectSpecular += radG * (0.1 + 1.25 * frG) * gGlR * g2w;
+}
+#endif
+`;
+
+// ---- near meshes (geometry): world position for M_facadeAtlas / M_glass. From mvPosition, so batching / instancing are included.
+const NV_HEAD = 'varying vec3 g2P;\n';
+const NV = '#include <project_vertex>\n g2P = transpose(mat3(viewMatrix)) * (mvPosition.xyz - viewMatrix[3].xyz);';
+const NF_HEAD = `
+varying vec3 g2P;
+float bh2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float bn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+  return mix(mix(bh2(i), bh2(i+vec2(1,0)), f.x), mix(bh2(i+vec2(0,1)), bh2(i+vec2(1,1)), f.x), f.y); }
+`;
+export const nearVertex = (src) => src.replace('#include <common>', NV_HEAD + '#include <common>').replace('#include <project_vertex>', NV);
+export const NEAR_HEAD = NF_HEAD;
+
+// M_facadeAtlas, winsoft: uneven paint and dirt runs after map_fragment, a small normal wobble so arrises catch the light unevenly
+export const WS_NEAR_MAP = !WINSOFT_ON ? '' : `
+{ vec2 a = vec2(g2P.x + g2P.z, g2P.y);
+  diffuseColor.rgb *= 0.8 + 0.4 * (bn(a * 2.4) * 0.65 + bn(a * 11.0) * 0.35);
+  diffuseColor.rgb *= 1.0 - 0.3 * smoothstep(0.55, 0.85, bn(vec2(a.x * 13.0, a.y * 1.1))); }`;
+export const WS_NEAR_NRM = !WINSOFT_ON ? '' : `
+{ float fade = 1.0 - smoothstep(25.0, 60.0, length(vViewPosition));
+  vec3 n = vec3(bn(g2P.xy * 9.0), bn(g2P.yz * 9.0 + 4.0), bn(g2P.zx * 9.0 + 8.0)) - 0.5;
+  normal = normalize(normal + (viewMatrix * vec4(n * 0.34 * fade, 0.0)).xyz); }`;
+// M_facadeAtlas glass reflection (replaces facadeatlas.js NEAR_GLASS); gmA = glass share from the atlas colour
+export const G2_NEAR_REFL = (intOn) => `
+#if defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_CUBE_UV )
+{ float lumA = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+  float gmA = (1.0 - smoothstep(0.05, 0.24, lumA)) * smoothstep(-0.015, 0.02, diffuseColor.b - diffuseColor.r + 0.012);${intOn ? ' gmA = max(gmA, gIntW * 0.85);' : ''}
+  vec3 nG = geometryNormal;
+${G2_TILT}
+  float frG = 0.07 + 0.93 * pow(1.0 - saturate(dot(nG, geometryViewDir)), 4.0);
+  vec3 radG = getIBLRadiance(geometryViewDir, nG, 0.08) * vec3(0.92, 1.0, 1.1);
+${G2_SKYLINE}
+  reflectedLight.indirectSpecular += radG * (0.1 + 1.25 * frG) * gmA * g2w; }
+#endif
+`;
+
+// M_glass (flat vertex colour). wn from derivatives: map_fragment runs before the normal chunks.
+const MG_MAP = `
+#include <color_fragment>
+{ // no normal attribute (flat shading): from view-space derivatives (camera-relative = precise)
+  vec3 wn = inverseTransformDirection(normalize(cross(dFdx(-vViewPosition), dFdy(-vViewPosition))), viewMatrix);
+  if (abs(wn.y) < 0.5) {
+    vec3 tg = abs(wn.x) > abs(wn.z) ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);   // dominant axis: a derivative tangent x 600 m of position was grain
+    float u = dot(g2P, tg), v = g2P.y, fw = max(fwidth(u), fwidth(v));
+    vec3 V = normalize(g2P - cameraPosition);
+    vec2 pv = vec2(u, v) + vec2(dot(V, tg), V.y) / max(abs(dot(V, wn)), 0.25) * 0.4;     // 40 cm behind the pane: moves with the eye
+    float lit = smoothstep(0.25, 0.45, dot(diffuseColor.rgb, vec3(0.333)));
+    vec2 cell = vec2(floor(u / 0.66), floor(v / 1.1));
+    float h = bh2(cell + 5.0);
+    float cur = step(0.66, bh2(vec2(floor(pv.x / 0.55), floor(v / 2.2)) + 31.0));
+    vec3 room = vec3(0.012, 0.012, 0.014) + 0.05 * smoothstep(0.55, 0.9, bn(pv * vec2(2.2, 3.1)));
+    vec3 cloth = mix(vec3(0.3, 0.26, 0.19), vec3(0.14, 0.17, 0.2), step(0.5, bh2(vec2(floor(v / 2.2), floor(u / 2.0))))) * (0.62 + 0.38 * sin(pv.x * 46.0 + 3.0 * bn(vec2(pv.x * 5.0, 1.0))));
+    room = mix(room, cloth, cur);
+    vec3 c = mix(diffuseColor.rgb * (0.45 + 0.8 * h), room, 0.6 * (1.0 - lit));
+    float du = (0.5 - abs(fract(u / 0.66) - 0.5)) * 0.66, dv = (0.5 - abs(fract(v / 1.1) - 0.5)) * 1.1;
+    float frm = max(1.0 - smoothstep(0.018 - fw, 0.018 + fw, du), 1.0 - smoothstep(0.016 - fw, 0.016 + fw, dv));
+    frm *= 1.0 - smoothstep(0.03, 0.12, fw);
+    c = mix(c, vec3(0.33, 0.34, 0.35), frm);
+    c *= 1.0 - 0.35 * (1.0 - smoothstep(0.0, 0.07, abs(du - 0.05))) * step(fract(u / 0.66), 0.5);        // shade beside one mullion
+    diffuseColor.rgb = c;
+    g2G = (1.0 - frm) * (1.0 - 0.6 * lit);
+  } }`;
+const MG_REFL = `
+#include <lights_fragment_end>
+#if defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_CUBE_UV )
+if (g2G > 0.01) {
+  vec3 nG = geometryNormal;
+${G2_TILT}
+  float frG = 0.07 + 0.93 * pow(1.0 - saturate(dot(nG, geometryViewDir)), 4.0);
+  vec3 radG = getIBLRadiance(geometryViewDir, nG, 0.08) * vec3(0.92, 1.0, 1.1);
+${G2_SKYLINE}
+  reflectedLight.indirectSpecular += radG * (0.09 + 1.2 * frG) * g2G * g2w;
+}
+#endif`;
+// Call on every near root (facadeatlas.js useAtlasOnNear). Chains any earlier patch (setupAO), so call order does not matter.
+export function patchNearGlass(root, isGlass = (nm) => nm === 'M_glass') {
+  if (!GLASS2_ON) return 0;
+  let n = 0;
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+      if (!m || !isGlass(m.name) || m.userData.glass2 === m.uuid) continue;
+      m.userData.glass2 = m.uuid; n++;
+      const prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m), base = key();
+      m.onBeforeCompile = function (sh, r) {
+        prev?.call(this, sh, r);
+        sh.vertexShader = nearVertex(sh.vertexShader);
+        sh.fragmentShader = sh.fragmentShader
+          .replace('#include <common>', '#include <common>\n' + NF_HEAD + 'float g2G = 0.0;\n')
+          .replace('#include <color_fragment>', MG_MAP)
+          .replace('#include <lights_fragment_end>', MG_REFL);
+      };
+      m.customProgramCacheKey = () => base + '+glass2';
+      m.needsUpdate = true;
+    }
+  });
+  return n;
+}
+
+// 2026-12-30 t1230: landmark glass (pipeline/landmarks M_IcoGlass, flat navy) gets the same panes / room / curtains / reflection.
+// The glb also carries a per-pane COLOR_0 tint (bl_common.weather), so panes differ even with ?glass2=0. Call once on the
+// landmarks root (main.js, after prepareStatic, before setupAO). ?lmglass=0 = old.
+export function patchLandmarkGlass(root) {
+  if (Q.get('lmglass') === '0') return 0;
+  return patchNearGlass(root, (nm) => /^M_IcoGlass/.test(nm));
+}

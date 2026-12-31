@@ -1,6 +1,6 @@
 # config.js
 
-Cập nhật: 2026-12-23
+Cập nhật: 2026-12-31
 
 Hằng số dùng chung: độ cao tối đa, tốc độ bay/đi, camera (near/far, `camNearMax`), chất lượng Thấp/Cao, hướng nắng, điểm xuất phát, danh sách ghi công mặc định.
 
@@ -69,3 +69,18 @@ Cập nhật: 2026-12-21 — thêm `CFG.stream.batch` (2 = nhóm 2x2 tile dùng 
 - Phương án B (đo ảnh luma đường: ảnh thật hangbai 59, hangda 142, chancam 148, dth 71): `look.exposure` 0.97 -> 1.3; `sunIntensity` 3.4 -> 4.1 (gi.js bounce và CSM max đọc cùng số này, nên cũng ×1.2); `envIntensity` 1.1 -> 1.43.
 - `autoExposure`: key -2.5 -> -3.3, strength 0.5 -> 0.35, minEv/maxEv -0.7/0.6 -> ±0.35, up 0.8 -> 2.5 s, down 1.6 -> 1.5 s. Cũ luôn chạm trần +0.6 EV ở phố tối; mới dao động hẹp, chuyển mượt hơn.
 - Mới: `shadowIntensity` 0.85, `shadowRadius` 3.5 (stage.js). Tắt: `?ae=0`, `?exp=<số>`, `?shi=1`, `?shr=2.5`.
+
+## 2026-12-29 review_1229
+- `shadowIntensity` 0.85 -> 0.75, `hemiIntensity` 0.12 -> 0.2 (bóng có thêm sáng trời; `?shfix=0` = cũ, stage.js đọc).
+- `skyHaze` amount 0.85 -> 0.6, màu 0.76/0.79/0.82 -> 0.73/0.78/0.84 (trời bớt sữa hồng); bản cũ giữ ở `skyHazeOld` (`?skyhz=0`).
+- Mới `regionEdge: { strength: 1, width: 30, solid: 120, skirt: 900 }` cho sương rìa vùng + váy đất (stage.js `setRegionEdge`; `?edge=0` tắt, `?edge=0.5` nhẹ hơn).
+
+## 2026-12-30 ngân sách stream (chỉ sửa ghi chú, không đổi số)
+- `budgetMB` giữ nguyên 245/370/520/740. Đo ha-noi: 72 ô = 630 MB, vòng xấu nhất 591 MB (700 m) / 630 MB (1000 m) → ở Thấp/Cao chính ngân sách giới hạn tầm nhìn: chỗ xấu nhất nạp đủ trong ~405 m (Thấp) / ~570 m (Cao), ở điểm xuất phát ~675 / ~880 m (trước vòng đèn/dây phố: 441 / 651 m).
+
+## 2026-12-30 khoá hiệu năng (perfweb)
+- `quality.low/high.shadowEvery` 2, `quality.high.propsFar` 300, `quality.high.water.every` 2, `shadowFit`, `skyHorizon`, `stream.detailFar`.
+
+## 2026-12-31 maxperf (Tối đa nhẹ hơn)
+- `quality.max`: `maxPixels` 3,7e6 (trần ảnh vẽ ~1440p, stage.js), `dynres` {min 0,6, step 0,05, target 16,7, down 17,8, up 13,5} (tỉ lệ vẽ động), `ao` scale 1→0,75, samples 16→12, `contactShadows.scale` 0,75 (đè NEAR_DEFAULTS.max), `csm.every` [1,2,2,4] + `csm.sizes` [2048,4096,4096,4096] (maxfx.js), `godrays.samples` 40→24, `waterRes` 1536→1024, `water.grass` false + `water.every` 2.
+- IIFE `maxPerfParams()` chạy lúc nạp module: cờ URL trả về số cũ — `?maxperf=0` (tất cả), `pxcap=0`, `dynres=0`, `csmcad=0`, `csmsz=0`, `mres=0`, `aoq=0`, `grq=0`, `mgrass=1`; `?mirror=1` (water.js tự đọc).

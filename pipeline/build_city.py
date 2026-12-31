@@ -154,7 +154,9 @@ def step_cells():
     P = load_prep()
     SG.set_roads(P["roads"])                   # D28: street half-widths for pavement plants
     rg = BG.road_grid(P["roads"])
+    had = v1_has_cells()
     lots = BG.make_lots(P["buildings"], rg)    # all lots first: party-wall visibility needs the neighbours
+    BG.RO.stamp(BG.POI_REGION, CELLS, keep=had)    # before any cell is written; keep = surviving cells keep their mark
     grid = BG.LotGrid(lots)
     AO.save_hmap(AO.build_hmap(lots, BOUNDS), os.path.join(WORK, "hmap.npz"))     # height raster for baked AO (used at export)
     by_cell = {}
@@ -208,6 +210,7 @@ def step_nearcells():
     by_cell = {}
     for l in lots:
         by_cell.setdefault(G.cell_of(*l["c"]), []).append(l)
+    BG.RO.stamp(BG.POI_REGION, CELLS, keep=True)
     near_only = os.environ.get("NEAR_ONLY")
     want = None if near_only == "1" else set(near_only.split(","))
     t0 = time.time(); nn = 0
@@ -253,7 +256,17 @@ def step_wires():
     open(marker("wires"), "w").write("ok")
 
 
+def roof_guard():
+    """v1 output goes straight to web/assets: refuse roofs observed from imagery we may not publish (roofobs.py)."""
+    BG.RO.guard(BG.POI_REGION, ASSETS, CELLS)
+
+
+def v1_has_cells():
+    return os.path.isdir(CELLS) and any(f.startswith("Bldg_") and f.endswith(".npz") for f in os.listdir(CELLS))
+
+
 def step_trees():
+    roof_guard()
     P = load_prep()
     if os.path.exists(os.path.join(ASSETS, "trees", "lib.json")):  # species library owns trees.json/trees_models.glb: run pipeline/build_trees.py [--lib]
         log("trees: species library present, skip (use pipeline/build_trees.py)"); open(marker("trees"), "w").write("ok"); return
@@ -356,6 +369,11 @@ def soup_to_object(name, paths, M, ao_hm=None):
         ex = np.zeros((len(pos), 4), np.float32)
     else:
         ex = np.concatenate([z["ex"] if "ex" in z.files else np.zeros((len(z["pos"]), 4), np.float32) for z in zs])
+    if ao_hm is not None and GI.FINE and name.startswith("Bldg_"):   # BAKE_GI2=1 BAKE_FINE=1: split wall / roof edges where the baked light bends (pipeline/bakefine.py)
+        import bakefine as BF
+        pos, (uv, col, ex, mc), st = BF.refine(ao_hm, pos, [uv, col.astype(np.float32), ex, np.repeat(mat, 3)[:, None].astype(np.float32)])
+        col = np.clip(np.rint(col), 0, 255).astype(np.uint8); mat = np.rint(mc.reshape(-1, 3)[:, 0]).astype(mat.dtype); ex = ex.astype(np.float32); uv = uv.astype(np.float32)
+        log("bakefine", name, "tris %d -> %d" % st)
     has_ex = bool(np.abs(ex).sum() > 0)
     cols = [pos, uv, col.astype(np.float32)] + ([ex] if has_ex else [])
     gi_on = os.environ.get("BAKE_GI") != "0"            # BAKE_GI=0: old contract (only _AO on Bldg_/Ground_), for before/after checks
@@ -440,6 +458,7 @@ def reset_scene():
 
 
 def step_export():
+    roof_guard()
     reset_scene()
     M = build_materials()
     sc = bpy.context.scene
@@ -479,6 +498,7 @@ def step_export():
 
 def step_near():
     """Near-camera detail meshes Near_<ix>_<iz>_NoCol (one per 100 m cell) -> web/assets/near_detail.glb."""
+    roof_guard()
     reset_scene()
     M = build_materials()
     objs = []
@@ -498,6 +518,8 @@ def step_near():
 
 def step_props():
     """Rooftop props library -> web/assets/props.glb (nodes Prop_<type>) + roofprops.json (instances, scene coords)."""
+    if not os.environ.get("PROPS_OUT"):
+        roof_guard()
     reset_scene()
     M = build_materials()
     objs = []
@@ -586,6 +608,7 @@ def step_tiles():
     unchanged tiles are skipped (`--force tiles` or any forced earlier step re-exports all). v1 files (city.glb ...) are not touched."""
     global NO_TEX
     import shutil, glb_patch
+    roof_guard()
     rid = TL.REGION_ID
     names = TL.export_names(CELLS)
     city_by_t, feat = TL.split_city(names)
@@ -613,8 +636,8 @@ def step_tiles():
                 TL.write_atomic(os.path.join(td, fn), b)
             elif os.path.exists(os.path.join(td, fn)):
                 os.remove(os.path.join(td, fn))
-        fc = TL.fingerprint([p for nm in city_by_t.get(t, []) for p in TL.city_paths(CELLS, nm)], "city|%s|%s|%s|gi%s" % (TL.TILE_FORMAT, hm_fp, bver, GI.baked_sun())) if t in city_by_t else ""
-        fn_ = TL.fingerprint([p for nm in near_by_t.get(t, []) for p in CL.near_paths(CELLS, nm)], "near|%s|%s|%s|%s|gi%s" % (TL.TILE_FORMAT, bver, os.environ.get("NEAR_NORMALS", ""), hm_fp, GI.baked_sun())) if t in near_by_t else ""
+        fc = TL.fingerprint([p for nm in city_by_t.get(t, []) for p in TL.city_paths(CELLS, nm)], "city|%s|%s|%s|gi%s" % (TL.TILE_FORMAT, hm_fp, bver, GI.tag())) if t in city_by_t else ""
+        fn_ = TL.fingerprint([p for nm in near_by_t.get(t, []) for p in CL.near_paths(CELLS, nm)], "near|%s|%s|%s|%s|gi%s" % (TL.TILE_FORMAT, bver, os.environ.get("NEAR_NORMALS", ""), hm_fp, GI.tag())) if t in near_by_t else ""
         fps[t] = (fc, fn_)
         import hashlib
         gen[t] = hashlib.sha256(("|".join([TL.TILE_FORMAT, bver, fc, fn_, hashlib.sha256(pb or b"").hexdigest(), hashlib.sha256(tb or b"").hexdigest()])).encode()).hexdigest()[:8]
@@ -699,9 +722,9 @@ def _opt(argv, name, default=None):
     return argv[argv.index(name) + 1] if name in argv else default
 
 
-GEN_FILES = ("ao.py", "gi.py", "bh5.py", "bldg.py", "build_city.py", "citygen.py", "geo.py", "glb_patch.py", "groundgen.py", "kit.py", "neardetail.py", "osmdata.py", "prim.py", "region.py", "roofedge.py",
-             "bikes.py", "bikes_place.py", "modernfacade.py", "massing2.py", "poi_facade.py", "clutter.py", "rooftop.py", "signage.py", "tilebuild.py", "tiles.py", "trees.py", "roadmask.py", "wires.py", "winunit.py", "wlayout.py", "zone.py",
-             "styles/__init__.py", "styles/hanoi.py", "facadestyle.py", "facade_ref.py", "shopgoods.py", "frenchdepth.py")     # sources that shape tile content (not previews/checks)
+GEN_FILES = ("ao.py", "gi.py", "bakefine.py", "bh5.py", "bldg.py", "build_city.py", "citygen.py", "geo.py", "glb_patch.py", "groundgen.py", "kit.py", "neardetail.py", "osmdata.py", "prim.py", "region.py", "roofedge.py",
+             "bikes.py", "bikes_place.py", "modernfacade.py", "massing2.py", "poi_facade.py", "clutter.py", "rooftop.py", "signage.py", "tilebuild.py", "tiles.py", "trees.py", "roadmask.py", "wires.py", "lamps.py", "winunit.py", "wlayout.py", "zone.py",
+             "styles/__init__.py", "styles/hanoi.py", "facadestyle.py", "facade_ref.py", "roofobs.py", "shopgoods.py", "frenchdepth.py", "treelow.py", "tree_lowfoliage.json", "neardepth.py")     # sources that shape tile content (not previews/checks)
 
 
 def _gen_id(rc):
@@ -711,11 +734,17 @@ def _gen_id(rc):
     for f in GEN_FILES:
         h.update(f.encode()); h.update(open(os.path.join(HERE, f), "rb").read())
     h.update(json.dumps(rc.raw, sort_keys=True).encode())
+    if os.environ.get("NDEPTH") == "1":                  # [depth] flag changes near.glb, so it is part of the generation id
+        h.update(b"ndepth1")
     h.update(("gi-sun %r" % (GI.baked_sun(),)).encode())       # baked light follows the default sun of web/src/config.js
+    if GI.V2:
+        h.update(GI.tag().encode())                                            # BAKE_GI2 (t1231_bake): second bounce + refined walls / roofs
     root = os.path.dirname(HERE)
-    for rel in (rc.raw.get("heightsSidecar"), "data/raw/poi/%s.json" % rc.id, (rc.landmarks or {}).get("inventory")):   # data that shapes tiles: heights (D4) + POI classes + landmark ids dropped by zone.py
+    for rel in (rc.raw.get("heightsSidecar"), "data/raw/poi/%s.json" % rc.id, "data/raw/landmarks/%s/road_clear.json" % rc.id, (rc.landmarks or {}).get("inventory")):   # data that shapes tiles: heights (D4) + POI classes + landmark ids dropped by zone.py + fitted roads (road_clear.py)
         if rel and os.path.exists(os.path.join(root, rel)):
             h.update(rel.encode()); h.update(open(os.path.join(root, rel), "rb").read())
+    if BG.RO.ON and os.path.exists(BG.RO.path(rc.id)):                 # observed roofs shape tiles only when ROOFCOL is on
+        h.update(b"roofcol"); h.update(open(BG.RO.path(rc.id), "rb").read()); h.update(("%r" % BG.RO.MIN_CONF).encode())
     return h.hexdigest()[:8]
 
 
@@ -789,13 +818,20 @@ def tile_main(argv):
     if _opt(argv, "--work"):                                    # isolated work dir (order-independence tests); default data/work
         WORK = TL.WORK = os.path.abspath(_opt(argv, "--work"))
     stage = os.path.abspath(_opt(argv, "--stage", os.path.join(WORK, rid, "stage")))
+    BG.RO.guard(rid, stage)                                     # a --stage inside web/assets must not get local-only roofs
     TL.ASSETS = stage                                           # tile_dir/region_dir/write_tile_json now point into the staging tree
     os.makedirs(stage, exist_ok=True)
     force = "--force" in argv
     sel = _opt(argv, "--tiles", "missing")
     allt = rc.area_tiles()
+
+    def roofs_changed(t):
+        """ROOFCOL toggled / sidecar changed since this tile was built (work or staged files). Never marked + off = False."""
+        td = TL.tile_dir(t, rid)
+        return BG.RO.stale(rid, TL.work_dir(t, rid)) or (os.path.isfile(os.path.join(td, "tile.json")) and BG.RO.stale(rid, td))
+
     if sel in ("missing", "all"):
-        todo = [t for t in allt if force or sel == "all" or not TB.is_done(TL.work_dir(t, rid), "tile")]
+        todo = [t for t in allt if force or sel == "all" or not TB.is_done(TL.work_dir(t, rid), "tile") or roofs_changed(t)]
     else:
         todo = sorted({rc.parse_tkey(k) for k in sel.split(",") if k})
         bad = [TL.tkey(t) for t in todo if t not in set(allt)]
@@ -809,10 +845,12 @@ def tile_main(argv):
     for t in todo:
         wd = TL.work_dir(t, rid)
         os.makedirs(wd, exist_ok=True)
-        if force:
+        changed = roofs_changed(t)
+        if force or changed:
             TB.unmark(wd, *TB.STEPS, "export", "tile")
         if TB.is_done(wd, "tile"):
             log("skip tile", TL.tkey(t), "(tile.done)"); continue
+        BG.RO.stamp(rid, wd)                                    # after unmark: every step left to run uses the active roofs
         t0 = time.time(); dirty = False
         for step in (*TB.STEPS, "export"):
             if TB.is_done(wd, step) and not dirty:
@@ -832,7 +870,10 @@ def tile_main(argv):
             else:
                 if M is None:
                     NO_TEX = True; reset_scene(); M = build_materials(); NO_TEX = False
+                td = TL.tile_dir(t, rid)
+                BG.RO.stamp(rid, td, keep=True)                 # old GLBs stay until overwritten: keep their mark meanwhile
                 tile_export(rc, t, wd, M, gen)
+                BG.RO.stamp(rid, td)
             TB.mark(wd, step, mk if step == "trees" else "ok")
         TB.mark(wd, "tile", gen)
         log("tile", TL.tkey(t), "DONE in %.0fs" % (time.time() - t0))
@@ -855,6 +896,13 @@ def main():
     if "--force" in argv:
         i = argv.index("--force"); force = set(argv[i + 1:]); argv = argv[:i]
     want = argv or [s for s, _ in STEPS]
+    if set(want) & {"trees", "export", "near", "tiles", *(() if os.environ.get("PROPS_OUT") else ("props",))}:
+        BG.RO.guard(BG.POI_REGION, ASSETS)                    # fail now, not after hours of cells
+    if v1_has_cells() and BG.RO.stale(BG.POI_REGION, CELLS):   # ROOFCOL toggled or new sidecar
+        if "cells" in want:
+            log("observed roofs changed: rebuild cells and later steps"); force.add("cells")
+        else:
+            log("WARNING: data/work/cells were built with other observed roofs; run the 'cells' step to refresh them")
     for name, fn in STEPS:
         if name not in want:
             continue

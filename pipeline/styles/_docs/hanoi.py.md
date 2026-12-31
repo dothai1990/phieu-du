@@ -14,3 +14,4 @@ Dùng bởi: bldg.py (`use_style`), trees.py (`use_style`), check_trees.py (`SPA
 
 ## BH5 (2026-12-22)
 `VERSION` 2. Màu tường nhà phố giảm bão hòa (`SAT`: nhà ống/tập thể x0,82, cũ/Pháp x0,84, modern x0,88) bằng `desat()` ngay khi nạp module; nhà modern thêm `MOD_EXTRA` (đá ấm, đất nung, than, kính xanh lục/lam, trắng ngà, cát). `BH5=0` trả bảng cũ.
+- 2026-12-30: thêm `OLD_QUARTER` (hộp x/y Blender, phía bắc hồ) và `OQ_PAL` (sơn phố cổ); đọc bởi `bldg.py`, `wires.py` (`use_style`). Khu Pháp giữ `WALL_PAL`.

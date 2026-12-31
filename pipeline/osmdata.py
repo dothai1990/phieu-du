@@ -1,5 +1,5 @@
 """Pure-Python OSM loading + 2D geometry helpers (no bpy). All coordinates are metres via geo.to_blender (x east, y north)."""
-import json, math, os, sys
+import glob, json, math, os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from geo import to_blender  # noqa: E402
@@ -246,10 +246,10 @@ def load_lake():
     return best
 
 
-def load_roads():
-    """-> list of dict(pts, hw, name, tags) from highways.json (rail/tunnel/construction skipped)."""
+def parse_roads(els):
+    """OSM highway elements -> list of dict(id, pts, hw, name, tags); rail / tunnel / construction skipped."""
     out = []
-    for e in load("highways"):
+    for e in els:
         t = e.get("tags", {})
         hw = t.get("highway")
         if not hw or hw in ("construction", "proposed", "corridor", "elevator") or t.get("tunnel") in ("yes", "building_passage"):
@@ -258,6 +258,37 @@ def load_roads():
             continue
         out.append({"id": e["id"], "pts": pts_of(e["geometry"]), "hw": hw, "name": t.get("name", ""), "tags": t})
     return out
+
+
+def road_clear_ways():
+    """Fitted ways of every region (pipeline/road_clear.py: data/raw/landmarks/<region>/road_clear.json), {way id str: entry}."""
+    out = {}
+    for p in sorted(glob.glob(os.path.join(ROOT, "data", "raw", "landmarks", "*", "road_clear.json"))):
+        with open(p, encoding="utf8") as f:
+            out.update(json.load(f)["ways"])
+    return out
+
+
+def apply_road_clear(roads, ways):
+    """Swap each fitted way for its pieces (first keeps the OSM id, later ones id*100+k). "w" = carriageway width override, read by groundgen.road_w.
+    An entry made from other geometry (OSM refreshed since road_clear.py ran) is ignored."""
+    out = []
+    for r in roads:
+        c = ways.get(str(r["id"]))
+        if not c or c["n"] != len(r["pts"]) or math.hypot(c["p0"][0] - r["pts"][0][0], c["p0"][1] - r["pts"][0][1]) > 0.05:
+            out.append(r)
+            continue
+        for k, p in enumerate(c["pieces"]):
+            q = dict(r, id=r["id"] if k == 0 else r["id"] * 100 + k, pts=[tuple(v) for v in p["pts"]], hw=p["hw"] or r["hw"])
+            if p["w"]:
+                q["w"] = p["w"]
+            out.append(q)
+    return out
+
+
+def load_roads():
+    """-> list of dict(pts, hw, name, tags[, w]) from highways.json (rail/tunnel/construction skipped), kept off buildings and landmarks (road_clear.json)."""
+    return apply_road_clear(parse_roads(load("highways")), road_clear_ways())
 
 
 def load_green():

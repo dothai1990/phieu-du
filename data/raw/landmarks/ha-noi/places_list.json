@@ -17,19 +17,19 @@
     "Tháp Rùa Hồ Gươm",
     "Turtle Tower Hanoi"
    ],
-   "skip": "ảnh ngoài chưa chắc là Tháp Rùa"
+   "exterior": "File:Thap Rua (Tottoise) Tower, Hoan Kiem Lake, Hanoi (2) (38465802112).jpg"
   },
   {
    "id": "DenNgocSon",
    "name": "Đền Ngọc Sơn",
    "x": -13.0,
    "z": -213.4,
-   "r0": 30,
+   "r0": 20,
    "commons": [
     "Ngọc Sơn Temple"
    ],
    "radius_note": "gồm Tháp Bút",
-   "skip": "ảnh ngoài là ảnh mèo"
+   "exterior": "File:Ngoc Son Temple, Hanoi (15) (37780892234).jpg"
   },
   {
    "id": "CauTheHuc",
@@ -40,7 +40,7 @@
    "commons": [
     "Thê Húc Bridge"
    ],
-   "skip": "ảnh ngoài là cảnh hồ"
+   "exterior": "File:Cầu thê húc Hà nội vietnam - panoramio.jpg"
   },
   {
    "id": "NhaHatLon",
@@ -48,6 +48,11 @@
    "node": "NhaHatLon",
    "commons": [
     "Hanoi Opera House"
+   ],
+   "int_drop": [
+    "Vladimir Putin and To Lam",
+    "To Lam at the Grand Opera",
+    "Hanoi opera stage.JPG"
    ]
   },
   {
@@ -65,7 +70,8 @@
    "commons": [
     "Hanoi Post Office",
     "Bưu điện Hà Nội"
-   ]
+   ],
+   "exterior": "File:Hàng Trống, Hoàn Kiếm, Hà Nội, Vietnam - panoramio (1).jpg"
   },
   {
    "id": "BacBoPhu",
@@ -82,7 +88,7 @@
    "commons": [
     "Sofitel Legend Metropole Hanoi"
    ],
-   "skip": "ảnh ngoài là xe hơi"
+   "exterior": "File:Hanoi, Vietnam (12036396076).jpg"
   },
   {
    "id": "HoaLo",
@@ -91,7 +97,7 @@
    "commons": [
     "Hỏa Lò Prison"
    ],
-   "skip": "ảnh ngoài không đúng"
+   "exterior": "File:Hoa Lo Prison Maison Centrale Museum (39543736421).jpg"
   },
   {
    "id": "ToaAnToiCao",
@@ -99,7 +105,8 @@
    "node": "ToaAnToiCao",
    "commons": [
     "Supreme People's Court of Vietnam"
-   ]
+   ],
+   "r0": 60
   },
   {
    "id": "UBNDHaNoi",
@@ -107,7 +114,8 @@
    "node": "UBNDHaNoi",
    "commons": [
     "Hanoi People's Committee Building"
-   ]
+   ],
+   "exterior": "File:Comité Popular Municipal, Hanoi, Vietnam (36734463482).jpg"
   },
   {
    "id": "ThapHoaPhong",
@@ -115,7 +123,8 @@
    "node": "ThapHoaPhong",
    "commons": [
     "Tháp Hòa Phong"
-   ]
+   ],
+   "r0": 12
   },
   {
    "id": "LyThaiToStatue",
@@ -140,7 +149,19 @@
    "commons": [
     "Hilton Hanoi Opera"
    ],
-   "skip": "ảnh ngoài là Nhà hát Lớn"
+   "manual": [
+    {
+     "file": "HiltonOpera/01.webp",
+     "kind": "exterior",
+     "author": "Daaé",
+     "licence": "Public domain",
+     "licenceUrl": "https://commons.wikimedia.org/wiki/Template:PD-self",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Hilton_Hanoi_Opera_hotel.JPG",
+     "title": "Hilton Hanoi Opera hotel.JPG",
+     "date": "2010-10-30",
+     "cam": null
+    }
+   ]
   },
   {
    "id": "RapCongNhan",
@@ -157,7 +178,7 @@
    "commons": [
     "Vietnamese Women's Museum"
    ],
-   "skip": "ảnh ngoài là ảnh trong"
+   "exterior": "File:Vietnamese Women's Museum.jpg"
   },
   {
    "id": "Nha48HangNgang",
@@ -173,7 +194,8 @@
    "node": "ChoHangDa",
    "commons": [
     "Hàng Da Market"
-   ]
+   ],
+   "r0": 12
   },
   {
    "id": "ChuaBaDa",
@@ -182,7 +204,7 @@
    "commons": [
     "Chùa Bà Đá"
    ],
-   "skip": "ảnh ở Vũng Tàu"
+   "skip": "Commons chưa có ảnh ngoài chùa Bà Đá (ảnh gần đó là chùa Lý Quốc Sư, 2026-12-29 xem tay)"
   },
   {
    "id": "NhaHatHongHa",
@@ -191,7 +213,8 @@
    "commons": [
     "Nhà hát Hồng Hà"
    ],
-   "skip": "ảnh ngoài là xe buýt"
+   "exterior": "File:Rạp Hồng Hà, Đường Thành, Hà Nội 002.JPG",
+   "r0": 10
   },
   {
    "id": "TinLanh",
@@ -207,7 +230,9 @@
    "node": "NhaThuyTa",
    "commons": [
     "Thủy Tạ Restaurant"
-   ]
+   ],
+   "r0": 55,
+   "exterior": "File:ThuyTa jpg.jpg"
   },
   {
    "id": "VoiceOfVietnam",
@@ -216,7 +241,7 @@
    "commons": [
     "Voice of Vietnam"
    ],
-   "skip": "ảnh ngoài là phỏng vấn"
+   "skip": "Commons chưa có ảnh ngoài toà 58 Quán Sứ (2026-12-29 xem tay)"
   }
  ]
 }

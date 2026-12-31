@@ -37,6 +37,20 @@ const geoDiff = (a, b, raw = false) => { const d = {}; for (const k of new Set([
 const progId = (k) => (k.startsWith('depth') ? k.split(',').map((v, i) => (i === 7 ? '' : v)).join(',') : k);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const distRect = (x, z, r) => Math.hypot(Math.max(r[0] - x, 0, x - r[2]), Math.max(r[1] - z, 0, z - r[3]));
+// number of scene-root nodes of a .glb, read from its JSON chunk only (near_detail.glb is large; the rest of the file is dropped)
+async function glbSceneNodes(url) {
+  const rd = (await fetch(url)).body.getReader();
+  let buf = new Uint8Array(0), need = 20;
+  while (buf.length < need) {
+    const { value, done } = await rd.read();
+    if (done) throw new Error('short glb ' + url);
+    const b = new Uint8Array(buf.length + value.length); b.set(buf); b.set(value, buf.length); buf = b;
+    if (buf.length >= 20) need = 20 + new DataView(buf.buffer).getUint32(12, true);
+  }
+  rd.cancel();
+  const g = JSON.parse(new TextDecoder().decode(buf.subarray(20, need)));
+  return g.scenes[g.scene || 0].nodes.length;
+}
 const until = async (fn, ms = 30000) => { const t0 = performance.now(); while (performance.now() - t0 < ms) { if (fn()) return true; await sleep(40); } return false; };
 
 export async function streamPrepare(app) {
@@ -104,13 +118,14 @@ export async function streamChecks(app, check) {
     const tileFiles = res.filter((n) => /\/tiles\/[-\d]+_[-\d]+\/(near\.glb|props\.json|trees\.json)/.test(n)).length;
     check('w1b-no-global-files', !glob.length && !a.nearDetail && !a.trees && !a.roofProps, `global files fetched: ${glob.map((n) => n.split('/').pop()).join(',') || 'none'}; per-tile near/props/trees files fetched: ${tileFiles}`);
     check('w1b-counts-per-tile', !w.badTile?.length && w.tiles === w.all, `${w.tiles}/${w.all} tiles attached after ${app.__streamPrepMs} ms; trees ${w.trees}, props ${w.props}, near cells ${w.nearCells} (region.json: ${w.wantTrees} / ${w.wantProps} / ${w.wantNear}); mismatches: ${(w.badTile || []).slice(0, 4).join(' | ') || 'none'}`);
-    // v1 totals come from the v1 files themselves (trees.json / roofprops.json / near_detail node count in the manifest-era 234), so a rebuild cannot leave a stale number here
+    // v1 totals come from the v1 files themselves, so a rebuild cannot leave a stale number here
     const v1 = {};
-    try { v1.trees = (await (await fetch(new URL('../assets/trees.json', import.meta.url))).json()).trees.length; v1.props = (await (await fetch(new URL('../assets/roofprops.json', import.meta.url))).json()).props.length; } catch (e) { v1.err = String(e); }
+    try { v1.trees = (await (await fetch(new URL('../assets/trees.json', import.meta.url))).json()).trees.length; v1.props = (await (await fetch(new URL('../assets/roofprops.json', import.meta.url))).json()).props.length; v1.near = await glbSceneNodes(new URL('../assets/near_detail.glb', import.meta.url)); } catch (e) { v1.err = String(e); }
     // 2026-12-24: tiles are built per tile (D31 street-row trees, clutter-only near cells, per-tile ownership) while v1 keeps the old split build,
-    // so stream = region.json totals exactly, and v1 is only a sanity bound (props within 3 %, trees >= 90 % of v1, near cells >= the v1 234).
-    const v1ok = !v1.err && Math.abs(w.props - v1.props) <= 0.03 * v1.props && w.trees >= 0.9 * v1.trees && w.nearCells >= 234;
-    check('w1b-totals-vs-v1', v1ok && w.trees === w.wantTrees && w.props === w.wantProps && w.nearCells === w.wantNear, `stream ${w.trees} trees, ${w.props} props, ${w.nearCells} near cells (region.json ${w.wantTrees} / ${w.wantProps} / ${w.wantNear}); v1 file totals ${v1.trees} / ${v1.props} / 234 ${v1.err || ''}`);
+    // so stream = region.json totals exactly, and v1 is only a sanity bound (props and near cells within 3 %, trees >= 90 % of v1).
+    // Near cells need slack: a 100 m cell can hold one pole's clutter only, so it comes and goes when that pole moves across the border.
+    const v1ok = !v1.err && Math.abs(w.props - v1.props) <= 0.03 * v1.props && w.trees >= 0.9 * v1.trees && w.nearCells >= 0.97 * v1.near;
+    check('w1b-totals-vs-v1', v1ok && w.trees === w.wantTrees && w.props === w.wantProps && w.nearCells === w.wantNear, `stream ${w.trees} trees, ${w.props} props, ${w.nearCells} near cells (region.json ${w.wantTrees} / ${w.wantProps} / ${w.wantNear}); v1 file totals ${v1.trees} / ${v1.props} / ${v1.near} ${v1.err || ''}`);
     check('w1b-near-lookup', w.lit === w.on, `lookup cells lit ${w.lit} = cells drawn ${w.on} (at the load-all moment)`);
   }
 
@@ -172,6 +187,8 @@ export async function streamChecks(app, check) {
 
   { // stream-teleport: 600 m jump with the frame loop running: ground under the bird within 5 s, and every tile that is out of range of the new place gets detached
     const to = { x: sp.x, z: 90 }, from = { x: player.pos.x, z: player.pos.z };
+    // phone range for this jump: with 700 m the only tiles out of range after it were far corners, loaded only when they happen to fit the byte budget
+    const r700 = stream.range; stream.range = CFG.stream.range.phone;
     const R = stream.range * CFG.stream.hysteresis + 20;
     const old = [...stream.tiles.values()].filter((t) => t.state === 'attached' && distRect(to.x, to.z, t.box) > R);
     player.spawn({ x: to.x, y: 60, z: to.z, yaw: 0 }, 'fly'); player.cooldown = 99;
@@ -180,6 +197,7 @@ export async function streamChecks(app, check) {
     const ms = Math.round(performance.now() - t0);
     await settle();
     const left = old.filter((t) => t.state !== 'none');
+    stream.range = r700;
     check('stream-teleport', okGround && ms <= 5000 && old.length > 0 && !left.length,
       `${Math.round(Math.hypot(to.x - from.x, to.z - from.z))} m jump: ground under the bird after ${ms} ms (limit 5000); ${old.length} tiles were out of range (> ${Math.round(R)} m) of the new place, ${left.length} still loaded${left.length ? ': ' + left.slice(0, 4).map((t) => t.key + ' ' + t.state).join(',') : ''}`);
   }

@@ -1,0 +1,823 @@
+{
+ "region": "ha-noi",
+ "places": [
+  {
+   "id": "ThapRua",
+   "name": "Tháp Rùa",
+   "position": {
+    "x": -21.5,
+    "z": 102.6
+   },
+   "radius": 55,
+   "wikidata": null,
+   "photos": [
+    {
+     "file": "ThapRua/01.webp",
+     "kind": "exterior",
+     "author": "Richard Mortel from Riyadh, Saudi Arabia",
+     "licence": "CC BY 2.0",
+     "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Thap_Rua_(Tottoise)_Tower,_Hoan_Kiem_Lake,_Hanoi_(2)_(38465802112).jpg",
+     "title": "Thap Rua (Tottoise) Tower, Hoan Kiem Lake, Hanoi (2) (38465802112).jpg",
+     "date": "Taken on 6 November 2017",
+     "cam": null
+    }
+   ]
+  },
+  {
+   "id": "DenNgocSon",
+   "name": "Đền Ngọc Sơn",
+   "position": {
+    "x": -13.0,
+    "z": -213.4
+   },
+   "radius": 60,
+   "wikidata": null,
+   "photos": [
+    {
+     "file": "DenNgocSon/01.webp",
+     "kind": "exterior",
+     "author": "Richard Mortel from Riyadh, Saudi Arabia",
+     "licence": "CC BY 2.0",
+     "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Ngoc_Son_Temple,_Hanoi_(15)_(37780892234).jpg",
+     "title": "Ngoc Son Temple, Hanoi (15) (37780892234).jpg",
+     "date": "Taken on 6 November 2017",
+     "cam": null
+    },
+    {
+     "file": "DenNgocSon/02.webp",
+     "kind": "interior",
+     "author": "P. Hughes",
+     "licence": "CC BY 4.0",
+     "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Hanoi_-_Altar,_Ng%E1%BB%8Dc_S%C6%A1n_Temple.jpg",
+     "title": "Hanoi - Altar, Ngọc Sơn Temple.jpg",
+     "date": "2014",
+     "cam": null
+    },
+    {
+     "file": "DenNgocSon/03.webp",
+     "kind": "interior",
+     "author": "dronepicr",
+     "licence": "CC BY 2.0",
+     "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Inside_Ngoc_Son_Temple_Hanoi_(39543664161).jpg",
+     "title": "Inside Ngoc Son Temple Hanoi (39543664161).jpg",
+     "date": "2017-07-31 11:30",
+     "cam": null
+    }
+   ]
+  },
+  {
+   "id": "CauTheHuc",
+   "name": "Cầu Thê Húc",
+   "position": {
+    "x": 29.3,
+    "z": -218.0
+   },
+   "radius": 75,
+   "wikidata": null,
+   "photos": [
+    {
+     "file": "CauTheHuc/01.webp",
+     "kind": "exterior",
+     "author": "trungydang",
+     "licence": "CC BY 3.0",
+     "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:C%E1%BA%A7u_th%C3%AA_h%C3%BAc_H%C3%A0_n%E1%BB%99i_vietnam_-_panoramio.jpg",
+     "title": "Cầu thê húc Hà nội vietnam - panoramio.jpg",
+     "date": "Taken on 25 May 2012",
+     "cam": {
+      "lat": 21.031521,
+      "lon": 105.852781,
+      "heading": null,
+      "kind": "camera"
+     }
+    }
+   ]
+  },
+  {
+   "id": "NhaHatLon",
+   "name": "Nhà hát Lớn Hà Nội",
+   "position": {
+    "x": 554.6,
+    "z": 511.6
+   },
+   "radius": 83,
+   "wikidata": "Q1186043",
+   "photos": [
+    {
+     "file": "NhaHatLon/01.webp",
+     "kind": "exterior",
+     "author": "xiquinhosilva",
+     "licence": "CC BY 2.0",
+     "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Hanoi_Opera_House,_24_December_2016.jpg",
+     "title": "Hanoi Opera House, 24 December 2016.jpg",
+     "date": "2016-12-24 11:16",
+     "cam": {
+      "lat": 21.016666,
+      "lon": 105.85,
+      "heading": null,
+      "kind": "camera"
+     }
+    },
+    {
+     "file": "NhaHatLon/02.webp",
+     "kind": "interior",
+     "author": "Grenouille vert",
+     "licence": "CC BY-SA 3.0",
+     "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Hanoi_Opera_House_2012_1.jpg",
+     "title": "Hanoi Opera House 2012 1.jpg",
+     "date": "2012-02-18",
+     "cam": null
+    },
+    {
+     "file": "NhaHatLon/03.webp",
+     "kind": "interior",
+     "author": "Office of the President of the Russian Federation",
+     "licence": "CC BY 4.0",
+     "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Audience_at_the_Grand_Opera_House_in_Hanoi_(2024).jpg",
+     "title": "Audience at the Grand Opera House in Hanoi (2024).jpg",
+     "date": "2024-06-20",
+     "cam": null
+    },
+    {
+     "file": "NhaHatLon/04.webp",
+     "kind": "interior",
+     "author": "Quenhitran",
+     "licence": "CC BY-SA 4.0",
+     "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Inside_Hanoi_Opera_House.JPG",
+     "title": "Inside Hanoi Opera House.JPG",
+     "date": "2016-03-05 20:01:13",
+     "cam": null
+    },
+    {
+     "file": "NhaHatLon/05.webp",
+     "kind": "interior",
+     "author": "DangTungDuong (thảo luận)",
+     "licence": "CC BY 4.0",
+     "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:NhuNhungNguoiBan_2021.jpg",
+     "title": "NhuNhungNguoiBan 2021.jpg",
+     "date": "21 tháng 1 năm 2021",
+     "cam": null
+    },
+    {
+     "file": "NhaHatLon/06.webp",
+     "kind": "interior",
+     "author": "Vinhphat1808",
+     "licence": "CC BY-SA 4.0",
+     "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:LUNE_Hanoi_Opera_House_02.jpg",
+     "title": "LUNE Hanoi Opera House 02.jpg",
+     "date": "2016-04-28 09:57:19",
+     "cam": null
+    },
+    {
+     "file": "NhaHatLon/07.webp",
+     "kind": "interior",
+     "author": "vi:User:Viethavvh",
+     "licence": "CC BY-SA 3.0",
+     "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:H%C3%B2a_nh%E1%BA%A1c.jpg",
+     "title": "Hòa nhạc.jpg",
+     "date": "ngày 1 tháng 1 năm 2004",
+     "cam": null
+    },
+    {
+     "file": "NhaHatLon/08.webp",
+     "kind": "interior",
+     "author": "Nic saigon",
+     "licence": "CC BY-SA 3.0",
+     "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:GDA_2009_Vietnam_ALV.jpg",
+     "title": "GDA 2009 Vietnam ALV.jpg",
+     "date": "2009-09-20",
+     "cam": null
+    }
+   ]
+  },
+  {
+   "id": "NhaThoLon",
+   "name": "Nhà thờ Lớn Hà Nội",
+   "position": {
+    "x": -380.9,
+    "z": 18.0
+   },
+   "radius": 74,
+   "wikidata": "Q1923783",
+   "photos": [
+    {
+     "file": "NhaThoLon/01.webp",
+     "kind": "exterior",
+     "author": "John Ragai",
+     "licence": "CC BY 2.0",
+     "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:St._Joseph%27s_Cathedral_-_50129345872.jpg",
+     "title": "St. Joseph's Cathedral - 50129345872.jpg",
+     "date": "2018-10-15 06:58:19",
+     "cam": null
+    },
+    {
+     "file": "NhaThoLon/02.webp",
+     "kind": "interior",
+     "author": "Gryffindor",
+     "licence": "CC BY-SA 3.0",
+     "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:St_Joseph_Cathedral_Hanoi_0375.JPG",
+     "title": "St Joseph Cathedral Hanoi 0375.JPG",
+     "date": "2010",
+     "cam": null
+    },
+    {
+     "file": "NhaThoLon/03.webp",
+     "kind": "interior",
+     "author": "Ken Eckert",
+     "licence": "CC BY-SA 4.0",
+     "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:St._Joseph%27s_Interior,_Hanoi.jpg",
+     "title": "St. Joseph's Interior, Hanoi.jpg",
+     "date": "2005-01-19",
+     "cam": null
+    },
+    {
+     "file": "NhaThoLon/04.webp",
+     "kind": "interior",
+     "author": "kitmasterbloke",
+     "licence": "CC BY 2.0",
+     "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Cathedral_of_St_Joseph,_Hanoi,_Vietnam_-_54569053103.jpg",
+     "title": "Cathedral of St Joseph, Hanoi, Vietnam - 54569053103.jpg",
+     "date": "2025-03-27 15:22:34",
+     "cam": null
+    },
+    {
+     "file": "NhaThoLon/05.webp",
+     "kind": "interior",
+     "author": "kitmasterbloke",
+     "licence": "CC BY 2.0",
+     "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Lavergne_%26_Cie_window_in_Cathedral_of_St_Joseph,_Hanoi,_Vietnam_-_54568827766.jpg",
+     "title": "Lavergne & Cie window in Cathedral of St Joseph, Hanoi, Vietnam - 54568827766.jpg",
+     "date": "2025-03-25 21:33:18",
+     "cam": null
+    }
+   ]
+  },
+  {
+   "id": "BuuDienHN",
+   "name": "Bưu điện Hà Nội",
+   "position": {
+    "x": 122.3,
+    "z": 271.3
+   },
+   "radius": 114,
+   "wikidata": "Q113457479",
+   "photos": [
+    {
+     "file": "BuuDienHN/01.webp",
+     "kind": "exterior",
+     "author": "Zack Knowles",
+     "licence": "CC BY-SA 3.0",
+     "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:H%C3%A0ng_Tr%E1%BB%91ng,_Ho%C3%A0n_Ki%E1%BA%BFm,_H%C3%A0_N%E1%BB%99i,_Vietnam_-_panoramio_(1).jpg",
+     "title": "Hàng Trống, Hoàn Kiếm, Hà Nội, Vietnam - panoramio (1).jpg",
+     "date": "Taken on 29 April 2012",
+     "cam": {
+      "lat": 21.026786,
+      "lon": 105.851803,
+      "heading": null,
+      "kind": "camera"
+     }
+    }
+   ]
+  },
+  {
+   "id": "BacBoPhu",
+   "name": "Bắc Bộ Phủ",
+   "position": {
+    "x": 288.2,
+    "z": 237.9
+   },
+   "radius": 69,
+   "wikidata": "Q10743330",
+   "photos": [
+    {
+     "file": "BacBoPhu/01.webp",
+     "kind": "exterior",
+     "author": "The Hanoian",
+     "licence": "CC BY-SA 4.0",
+     "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:B%E1%BA%AFc_B%E1%BB%99_ph%E1%BB%A7_-_2022-09-02_01.jpg",
+     "title": "Bắc Bộ phủ - 2022-09-02 01.jpg",
+     "date": "2022-09-02 12:15:53",
+     "cam": null
+    }
+   ]
+  },
+  {
+   "id": "Metropole",
+   "name": "Khách sạn Metropole",
+   "position": {
+    "x": 361.2,
+    "z": 383.0
+   },
+   "radius": 124,
+   "wikidata": null,
+   "photos": [
+    {
+     "file": "Metropole/01.webp",
+     "kind": "exterior",
+     "author": "Clay Gilliland",
+     "licence": "CC BY-SA 2.0",
+     "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Hanoi,_Vietnam_(12036396076).jpg",
+     "title": "Hanoi, Vietnam (12036396076).jpg",
+     "date": "2013-10-14 08:36",
+     "cam": {
+      "lat": 21.025661,
+      "lon": 105.855555,
+      "heading": null,
+      "kind": "camera"
+     }
+    }
+   ]
+  },
+  {
+   "id": "HoaLo",
+   "name": "Nhà tù Hỏa Lò",
+   "position": {
+    "x": -631.8,
+    "z": 388.9
+   },
+   "radius": 110,
+   "wikidata": "Q1359941",
+   "photos": [
+    {
+     "file": "HoaLo/01.webp",
+     "kind": "exterior",
+     "author": "dronepicr",
+     "licence": "CC BY 2.0",
+     "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Hoa_Lo_Prison_Maison_Centrale_Museum_(39543736421).jpg",
+     "title": "Hoa Lo Prison Maison Centrale Museum (39543736421).jpg",
+     "date": "2017-08-01 08:21",
+     "cam": {
+      "lat": 21.025275,
+      "lon": 105.846352,
+      "heading": null,
+      "kind": "camera"
+     }
+    },
+    {
+     "file": "HoaLo/02.webp",
+     "kind": "interior",
+     "author": "Dennis G. Jarvis",
+     "licence": "CC BY-SA 2.0",
+     "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:DGJ_1805_-_Inside_the_Hilton_(3521014887).jpg",
+     "title": "DGJ 1805 - Inside the Hilton (3521014887).jpg",
+     "date": "2009-01-31 08:06",
+     "cam": null
+    },
+    {
+     "file": "HoaLo/03.webp",
+     "kind": "interior",
+     "author": "dronepicr",
+     "licence": "CC BY 2.0",
+     "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Guillotine_inside_Hoa_Lo_Prison_Maison_Hanoi_(39513950942).jpg",
+     "title": "Guillotine inside Hoa Lo Prison Maison Hanoi (39513950942).jpg",
+     "date": "2017-08-01 08:11",
+     "cam": null
+    },
+    {
+     "file": "HoaLo/04.webp",
+     "kind": "interior",
+     "author": "dronepicr",
+     "licence": "CC BY 2.0",
+     "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Inside_Hoa_Lo_Prison_Maison_Hanoi_(38834672094).jpg",
+     "title": "Inside Hoa Lo Prison Maison Hanoi (38834672094).jpg",
+     "date": "2017-08-01 08:06",
+     "cam": null
+    }
+   ]
+  },
+  {
+   "id": "ToaAnToiCao",
+   "name": "Tòa án Nhân dân Tối cao",
+   "position": {
+    "x": -549.0,
+    "z": 370.0
+   },
+   "radius": 100,
+   "wikidata": null,
+   "photos": [
+    {
+     "file": "ToaAnToiCao/01.webp",
+     "kind": "exterior",
+     "author": "Newone",
+     "licence": "CC BY-SA 4.0",
+     "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Newone_-_t%C3%B2a_%C3%A1n_nh%C3%A2n_d%C3%A2n_t%E1%BB%91i_cao.jpg",
+     "title": "Newone - tòa án nhân dân tối cao.jpg",
+     "date": "2020-10-25 16:58:13",
+     "cam": null
+    }
+   ]
+  },
+  {
+   "id": "UBNDHaNoi",
+   "name": "Ủy ban Nhân dân Hà Nội",
+   "position": {
+    "x": 178.1,
+    "z": 56.3
+   },
+   "radius": 95,
+   "wikidata": "Q10843014",
+   "photos": [
+    {
+     "file": "UBNDHaNoi/01.webp",
+     "kind": "exterior",
+     "author": "Edgardo W. Olivera from Montevideo, Uruguay",
+     "licence": "CC BY 2.0",
+     "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Comit%C3%A9_Popular_Municipal,_Hanoi,_Vietnam_(36734463482).jpg",
+     "title": "Comité Popular Municipal, Hanoi, Vietnam (36734463482).jpg",
+     "date": "2017-06-09 13:03",
+     "cam": {
+      "lat": 21.02842,
+      "lon": 105.853958,
+      "heading": null,
+      "kind": "camera"
+     }
+    }
+   ]
+  },
+  {
+   "id": "ThapHoaPhong",
+   "name": "Tháp Hòa Phong",
+   "position": {
+    "x": 84.1,
+    "z": 272.2
+   },
+   "radius": 52,
+   "wikidata": "Q10825843",
+   "photos": [
+    {
+     "file": "ThapHoaPhong/01.webp",
+     "kind": "exterior",
+     "author": "Nguyenmy2302",
+     "licence": "CC BY-SA 4.0",
+     "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:B%C6%B0u_%C4%91i%E1%BB%87n_H%C3%A0_N%E1%BB%99i_%C4%91%E1%BB%91i_di%E1%BB%87n_v%E1%BB%9Bi_th%C3%A1p_H%C3%B2a_Phong.jpg",
+     "title": "Bưu điện Hà Nội đối diện với tháp Hòa Phong.jpg",
+     "date": "2022-08-04",
+     "cam": null
+    }
+   ]
+  },
+  {
+   "id": "LyThaiToStatue",
+   "name": "Tượng đài Lý Thái Tổ",
+   "position": {
+    "x": 208.0,
+    "z": 145.2
+   },
+   "radius": 40,
+   "wikidata": null,
+   "photos": [
+    {
+     "file": "LyThaiToStatue/01.webp",
+     "kind": "exterior",
+     "author": "Christophe95",
+     "licence": "CC BY-SA 4.0",
+     "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:L%C3%BD_Th%C3%A1i_T%E1%BB%95_monument.jpg",
+     "title": "Lý Thái Tổ monument.jpg",
+     "date": "2018-08-02 18:06:16",
+     "cam": {
+      "lat": 21.027474,
+      "lon": 105.854335,
+      "heading": null,
+      "kind": "camera"
+     }
+    }
+   ]
+  },
+  {
+   "id": "TrangTienPlaza",
+   "name": "Tràng Tiền Plaza",
+   "position": {
+    "x": 92.0,
+    "z": 441.8
+   },
+   "radius": 105,
+   "wikidata": "Q7833421",
+   "photos": [
+    {
+     "file": "TrangTienPlaza/01.webp",
+     "kind": "exterior",
+     "author": "The Hanoian",
+     "licence": "CC BY-SA 4.0",
+     "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Tr%C3%A0ng_Ti%E1%BB%81n_Plaza_-_2022-09-02_01.jpg",
+     "title": "Tràng Tiền Plaza - 2022-09-02 01.jpg",
+     "date": "2022-09-02 12:58:17",
+     "cam": null
+    },
+    {
+     "file": "TrangTienPlaza/02.webp",
+     "kind": "interior",
+     "author": "Phan Minh Tuấn",
+     "licence": "CC BY-SA 4.0",
+     "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Adidas,_Tr%C3%A0ng_Ti%E1%BB%81n_Plaza,_H%C3%A0_N%E1%BB%99i_001.JPG",
+     "title": "Adidas, Tràng Tiền Plaza, Hà Nội 001.JPG",
+     "date": "2015-09-28 16:25:58",
+     "cam": null
+    },
+    {
+     "file": "TrangTienPlaza/03.webp",
+     "kind": "interior",
+     "author": "Phan Minh Tuấn",
+     "licence": "CC BY-SA 4.0",
+     "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Banana_Republic,_Tr%C3%A0ng_Ti%E1%BB%81n_Plaza,_H%C3%A0_N%E1%BB%99i_001.JPG",
+     "title": "Banana Republic, Tràng Tiền Plaza, Hà Nội 001.JPG",
+     "date": "2015-09-28 16:21:30",
+     "cam": null
+    },
+    {
+     "file": "TrangTienPlaza/04.webp",
+     "kind": "interior",
+     "author": "Phan Minh Tuấn",
+     "licence": "CC BY-SA 4.0",
+     "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Bi%E1%BB%83u_t%C6%B0%C6%A1ng_Tr%C3%A0ng_Ti%E1%BB%81n_Plaza,_H%C3%A0_N%E1%BB%99i_001.JPG",
+     "title": "Biểu tương Tràng Tiền Plaza, Hà Nội 001.JPG",
+     "date": "2015-09-28 16:14:05",
+     "cam": null
+    },
+    {
+     "file": "TrangTienPlaza/05.webp",
+     "kind": "interior",
+     "author": "Phan Minh Tuấn",
+     "licence": "CC BY-SA 4.0",
+     "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Cartier,_Tr%C3%A0ng_Ti%E1%BB%81n_Plaza,_H%C3%A0_N%E1%BB%99i_001.JPG",
+     "title": "Cartier, Tràng Tiền Plaza, Hà Nội 001.JPG",
+     "date": "2015-09-28 16:11:24",
+     "cam": null
+    },
+    {
+     "file": "TrangTienPlaza/06.webp",
+     "kind": "interior",
+     "author": "Phan Minh Tuấn",
+     "licence": "CC BY-SA 4.0",
+     "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:C%E1%BB%ADa_thang_m%C3%A1y,_Tr%C3%A0ng_Ti%E1%BB%81n_Plaza,_H%C3%A0_N%E1%BB%99i_001.JPG",
+     "title": "Cửa thang máy, Tràng Tiền Plaza, Hà Nội 001.JPG",
+     "date": "2015-09-28 16:16:50",
+     "cam": null
+    },
+    {
+     "file": "TrangTienPlaza/07.webp",
+     "kind": "interior",
+     "author": "Phan Minh Tuấn",
+     "licence": "CC BY-SA 4.0",
+     "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Diesel,_Tr%C3%A0ng_Ti%E1%BB%81n_Plaza,_H%C3%A0_N%E1%BB%99i_001.JPG",
+     "title": "Diesel, Tràng Tiền Plaza, Hà Nội 001.JPG",
+     "date": "2015-09-28 16:19:29",
+     "cam": null
+    },
+    {
+     "file": "TrangTienPlaza/08.webp",
+     "kind": "interior",
+     "author": "Phan Minh Tuấn",
+     "licence": "CC BY-SA 4.0",
+     "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Dior,_Tr%C3%A0ng_Ti%E1%BB%81n_Plaza,_H%C3%A0_N%E1%BB%99i_001.JPG",
+     "title": "Dior, Tràng Tiền Plaza, Hà Nội 001.JPG",
+     "date": "2015-09-28 16:15:54",
+     "cam": null
+    },
+    {
+     "file": "TrangTienPlaza/09.webp",
+     "kind": "interior",
+     "author": "Phan Minh Tuấn",
+     "licence": "CC BY-SA 4.0",
+     "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Dunkin%27_Donuts,_Tr%C3%A0ng_Ti%E1%BB%81n_Plaza,_H%C3%A0_N%E1%BB%99i_001.JPG",
+     "title": "Dunkin' Donuts, Tràng Tiền Plaza, Hà Nội 001.JPG",
+     "date": "2015-09-28 16:29:46",
+     "cam": null
+    },
+    {
+     "file": "TrangTienPlaza/10.webp",
+     "kind": "interior",
+     "author": "Phan Minh Tuấn",
+     "licence": "CC BY-SA 4.0",
+     "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Ecco,_Tr%C3%A0ng_Ti%E1%BB%81n_Plaza,_H%C3%A0_N%E1%BB%99i_001.JPG",
+     "title": "Ecco, Tràng Tiền Plaza, Hà Nội 001.JPG",
+     "date": "2015-09-28 16:28:35",
+     "cam": null
+    }
+   ]
+  },
+  {
+   "id": "HiltonOpera",
+   "name": "Khách sạn Hilton Opera",
+   "position": {
+    "x": 548.3,
+    "z": 617.2
+   },
+   "radius": 108,
+   "wikidata": "Q5764576",
+   "photos": [
+    {
+     "file": "HiltonOpera/01.webp",
+     "kind": "exterior",
+     "author": "Daaé",
+     "licence": "Public domain",
+     "licenceUrl": "https://commons.wikimedia.org/wiki/Template:PD-self",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Hilton_Hanoi_Opera_hotel.JPG",
+     "title": "Hilton Hanoi Opera hotel.JPG",
+     "date": "2010-10-30",
+     "cam": null
+    }
+   ]
+  },
+  {
+   "id": "RapCongNhan",
+   "name": "Rạp Công Nhân",
+   "position": {
+    "x": 241.5,
+    "z": 392.9
+   },
+   "radius": 72,
+   "wikidata": "Q10812079",
+   "photos": [
+    {
+     "file": "RapCongNhan/01.webp",
+     "kind": "exterior",
+     "author": "Hoangkid",
+     "licence": "CC BY-SA 4.0",
+     "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Rap_Cong_Nhan_Ha_Noi.jpg",
+     "title": "Rap Cong Nhan Ha Noi.jpg",
+     "date": "2012-10-20 03:53:30",
+     "cam": null
+    }
+   ]
+  },
+  {
+   "id": "BaoTangPhuNu",
+   "name": "Bảo tàng Phụ nữ Việt Nam",
+   "position": {
+    "x": -94.9,
+    "z": 590.1
+   },
+   "radius": 88,
+   "wikidata": "Q10743287",
+   "photos": [
+    {
+     "file": "BaoTangPhuNu/01.webp",
+     "kind": "exterior",
+     "author": "Christophe95",
+     "licence": "CC BY-SA 4.0",
+     "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Vietnamese_Women%27s_Museum.jpg",
+     "title": "Vietnamese Women's Museum.jpg",
+     "date": "2018-08-04 16:19:38",
+     "cam": {
+      "lat": 21.023319,
+      "lon": 105.851563,
+      "heading": null,
+      "kind": "camera"
+     }
+    },
+    {
+     "file": "BaoTangPhuNu/02.webp",
+     "kind": "interior",
+     "author": "Daderot",
+     "licence": "CC0",
+     "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Interior_view_-_Vietnamese_Women%27s_Museum_-_Hanoi,_Vietnam_-_DSC04226.JPG",
+     "title": "Interior view - Vietnamese Women's Museum - Hanoi, Vietnam - DSC04226.JPG",
+     "date": "2014-08-04 04:02:33",
+     "cam": null
+    }
+   ]
+  },
+  {
+   "id": "ChoHangDa",
+   "name": "Chợ Hàng Da",
+   "position": {
+    "x": -642.8,
+    "z": -296.3
+   },
+   "radius": 52,
+   "wikidata": null,
+   "photos": [
+    {
+     "file": "ChoHangDa/01.webp",
+     "kind": "exterior",
+     "author": "Phan Minh Tuấn",
+     "licence": "CC BY-SA 4.0",
+     "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:H%C3%A0ng_Da_Galleria,_H%C3%A0ng_Da,_H%C3%A0_N%E1%BB%99i_001.JPG",
+     "title": "Hàng Da Galleria, Hàng Da, Hà Nội 001.JPG",
+     "date": "2015-10-18 14:35:57",
+     "cam": {
+      "lat": 21.0315944444,
+      "lon": 105.846694444,
+      "heading": 246.495327103,
+      "kind": "camera"
+     }
+    }
+   ]
+  },
+  {
+   "id": "ChuaBaDa",
+   "name": "Chùa Bà Đá",
+   "position": {
+    "x": -236.3,
+    "z": 19.8
+   },
+   "radius": 81,
+   "wikidata": null,
+   "photos": []
+  },
+  {
+   "id": "NhaHatHongHa",
+   "name": "Nhà hát Hồng Hà",
+   "position": {
+    "x": -541.1,
+    "z": -303.4
+   },
+   "radius": 50,
+   "wikidata": "Q10800832",
+   "photos": [
+    {
+     "file": "NhaHatHongHa/01.webp",
+     "kind": "exterior",
+     "author": "Phan Minh Tuấn",
+     "licence": "CC BY-SA 4.0",
+     "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:R%E1%BA%A1p_H%E1%BB%93ng_H%C3%A0,_%C4%90%C6%B0%E1%BB%9Dng_Th%C3%A0nh,_H%C3%A0_N%E1%BB%99i_002.JPG",
+     "title": "Rạp Hồng Hà, Đường Thành, Hà Nội 002.JPG",
+     "date": "2015-10-18 15:00:54",
+     "cam": {
+      "lat": 21.0314916667,
+      "lon": 105.846825,
+      "heading": 105.474489796,
+      "kind": "camera"
+     }
+    }
+   ]
+  },
+  {
+   "id": "NhaThuyTa",
+   "name": "Nhà hàng Thủy Tạ",
+   "position": {
+    "x": -141.2,
+    "z": -258.9
+   },
+   "radius": 95,
+   "wikidata": null,
+   "photos": [
+    {
+     "file": "NhaThuyTa/01.webp",
+     "kind": "exterior",
+     "author": "Trần Văn Tuyết",
+     "licence": "CC0",
+     "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+     "sourceUrl": "https://commons.wikimedia.org/wiki/File:ThuyTa_jpg.jpg",
+     "title": "ThuyTa jpg.jpg",
+     "date": "2019-03-02 03:49:17",
+     "cam": null
+    }
+   ]
+  },
+  {
+   "id": "VoiceOfVietnam",
+   "name": "Đài Tiếng nói Việt Nam",
+   "position": {
+    "x": -719.7,
+    "z": 201.1
+   },
+   "radius": 73,
+   "wikidata": "Q1141479",
+   "photos": []
+  }
+ ]
+}

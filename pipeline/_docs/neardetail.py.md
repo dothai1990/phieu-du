@@ -49,3 +49,7 @@ Cuối `lot_detail` gọi `roofedge.lot_roof_edges` (máng, mép tôn, sứt v�
 - `window_units`: `spec["shutter_colour"]` -> bảng winunit gần nhất (`PAL_RGB`), `spec["shutter"]` none tắt cánh chớp, louvered / panel bật cánh cho mọi cửa sổ tầng trên của nhà đó.
 
 - 2026-12-28 `[frenchdepth]`: `window_units` ghi `wn['_unit'] = (u, v0, w, h, dep, lod)` cho cửa Pháp (không rút rng); `lot_detail` gọi `FD.near_crowns(N, lot, e)` sau `window_units` của lô Pháp (đá khoá / mái hắt / trán). Doc: `pipeline/_docs/frenchdepth.py.md`.
+- 2026-12-30: mái hiên vải bạc màu hơn (`AWN` mute 0,66), dải chuyển bạc ở tường → bẩn ở mép; mái tôn ố dần về mép (chỉ màu đỉnh, không thêm tam giác).
+
+## Chiều sâu ngang tầm phố, 2026-12-31 <!-- depth-1231 -->
+- `lot_detail` gọi `neardepth.lot_depth` khi `NDEPTH=1` (mặc định tắt), sau mọi phần khác. `window_units` nay ghi `wn["_unit"]` cho mọi kiểu nhà (không rút rng; tắt cờ thì hình không đổi). Doc `_docs/neardepth.py.md`.

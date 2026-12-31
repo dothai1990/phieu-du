@@ -20,3 +20,10 @@ ao.py (raster, `STEPS/NAZ`, `ao_points`, `corner_normals`), build_city.py (`soup
 build_city.py
 
 - 2026-12-24 NẮNG SÁNG: trời DaySkyHDRI067B (ambientCG CC0, 2K 3,7 MB / 4K 13,7 MB; mặt trời đo 39,34°, lệch tâm 0,01°), nắng sunAzimuthDeg 110 / sunElevationDeg 39.3 (9 giờ sáng ngày xuân phân ở Hà Nội), sunColor 0xffe2bc. Cân sáng để bóng cây/nhà tối rõ (~2,5 lần): envIntensity 2.0→1.1, hemi 0.25→0.12, gi.js gik 1.6→1.0, fogColor 0xa3b1bd. Đo trời: `node data/work/rebuild_1224/exr_sun.mjs <exr>`; khảo sát 144 trời: data/work/rebuild_1224/hdri_survey.py + hdri_fetch.py. Bản cũ config: data/work/rebuild_1224/config.before_sun.js. Ảnh kiểm bóng: web/_shots/sun_1224/cmp.jpg.
+
+## 2026-12-31 t1231_bake: cờ `BAKE_GI2` (mặc định TẮT)
+- `BAKE_GI2=1`: nảy lần 2. `prep2(hm)` tính raster độ rọi nảy-1 trên ô tường (điểm thấp ≤ 2 m, điểm cao 0,6 H; lan vào trong nhà bằng `_dilate`) và ô đất trống (0,1 m, ngửa lên); `gi_points(..., e1=)` cộng phần tường/đất bị tia gặp tự phản xạ (ρ·E1). Cùng đơn vị `_GI` như v1 → web không đổi.
+- `bake_points(hm, pts, nrm)`: nướng mỗi cặp (điểm, pháp tuyến) duy nhất một lần (chính xác vì bake theo điểm); dùng khi V2.
+- `FINE` = `BAKE_GI2=1 BAKE_FINE=1` → build_city gọi `bakefine.refine` cho Bldg_ (chậm, chưa đề nghị).
+- `tag()` = chuỗi vân tay: tắt cờ = đúng chuỗi cũ `(110.0, 39.3)`; bật thêm `|gi2` / `|fine`.
+- Chi tiết, số đo: data/work/t1231_bake/README.md. Bản gốc: data/work/t1231_bake/bak/gi.py.

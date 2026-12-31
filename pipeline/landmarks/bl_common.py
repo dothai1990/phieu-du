@@ -38,8 +38,10 @@ def _load(path, srgb=True):
     return img
 
 
-def _prep(src, out, size, tint=None, quality=82):
-    """Resize (+ optional tint multiply) a texture into a cached jpg so the glb stays small."""
+def _prep(src, out, size, tint=None, quality=82, mono=False, chroma=False):
+    """Resize (+ optional tint multiply) a texture into a cached jpg so the glb stays small.
+    mono=True (2026-12-29): replace the texture hue by `tint` as the absolute colour (luminance pattern kept, mean 1.0, contrast 0.8)
+    so grey slate / green shutters are not multiplied into the orange source texture (that gave near-black)."""
     import numpy as np
     if os.path.exists(out):
         return out
@@ -53,7 +55,13 @@ def _prep(src, out, size, tint=None, quality=82):
         px = np.empty(w * h * 4, np.float32)
         img.pixels.foreach_get(px)
         px = px.reshape(-1, 4)
-        px[:, :3] = np.clip(px[:, :3] * np.array(tint, np.float32), 0, 1)
+        if mono:
+            raw = px[:, :3] @ np.array([0.2126, 0.7152, 0.0722], np.float32)
+            lum = 1.0 + 0.8 * (raw / max(float(raw.mean()), 1e-4) - 1.0)
+            ch = 0.5 * (px[:, :3] - raw[:, None]) if chroma else 0.0   # t1230: keep half the moss/lichen hue of RoofTilesVar
+            px[:, :3] = np.clip(lum[:, None] * np.array(tint, np.float32)[None, :] + ch, 0, 1)
+        else:
+            px[:, :3] = np.clip(px[:, :3] * np.array(tint, np.float32), 0, 1)
         img.pixels.foreach_set(px.ravel())
     sc = bpy.context.scene
     sc.render.image_settings.file_format = "JPEG"
@@ -66,8 +74,10 @@ def _prep(src, out, size, tint=None, quality=82):
     return final
 
 
-def mat(name, tex=None, tint=None, color=(0.6, 0.6, 0.6), rough=0.85, metal=0.0, tile=2.0, normal=True, nstr=1.0, size=1024, nsize=512):
-    """PBR material (Principled + optional diffuse/normal images). tile = metres per texture repeat."""
+def mat(name, tex=None, tint=None, color=(0.6, 0.6, 0.6), rough=0.85, metal=0.0, tile=2.0, normal=True, nstr=1.0, size=1024, nsize=512,
+        mono=False):
+    """PBR material (Principled + optional diffuse/normal images). tile = metres per texture repeat. mono: tint is the absolute
+    colour (see _prep)."""
     m = bpy.data.materials.get(name)
     if m:
         return m
@@ -79,9 +89,22 @@ def mat(name, tex=None, tint=None, color=(0.6, 0.6, 0.6), rough=0.85, metal=0.0,
     bsdf.inputs["Roughness"].default_value = rough
     bsdf.inputs["Metallic"].default_value = metal
     bsdf.inputs["Base Color"].default_value = (*color, 1)
+    if "glass" in name.lower():
+        _KIND[name] = "glass"
+    if tex == "Concrete034":
+        _KIND[name] = "wall"
+    if tex == "RoofingTiles006" and LM_TEX and os.path.exists(os.path.join(TEX, "RoofTilesVar_diff.jpg")):
+        tex = "RoofTilesVar"                   # t1230: per-tile colour, warp, moss (data/work/t1230_lmtex/scripts/make_tex.py)
+        _KIND[name] = "roof"
+    if tex == "Plaster003" and LM_TEX and os.path.exists(os.path.join(TEX, "Stucco_lm_diff.jpg")):
+        _stucco(m, nt, bsdf, tint, mono, nstr)
+        _KIND[name] = "wall"
+        _TILE[name] = tile
+        return m
     if tex:
-        tag = "_%02x%02x%02x" % tuple(min(255, int(c * 100)) for c in tint) if tint else ""
-        p = _prep(os.path.join(TEX, tex + "_diff.jpg"), os.path.join(TINTED, "%s%s_%d.jpg" % (tex, tag, size)), size, tint)
+        tag = ("_m" if mono else "_") + "%02x%02x%02x" % tuple(min(255, int(c * 100)) for c in tint) if tint else ""
+        p = _prep(os.path.join(TEX, tex + "_diff.jpg"), os.path.join(TINTED, "%s%s_%d.jpg" % (tex, tag, size)), size, tint, mono=mono,
+                  chroma=tex == "RoofTilesVar")
         n = nt.nodes.new("ShaderNodeTexImage")
         n.image = _load(p)
         nt.links.new(n.outputs["Color"], bsdf.inputs["Base Color"])
@@ -96,14 +119,197 @@ def mat(name, tex=None, tint=None, color=(0.6, 0.6, 0.6), rough=0.85, metal=0.0,
     return m
 
 
-def leaf_mat(name, tint):
-    """Alpha-cut leaf-cluster card (pipeline/build_city.py `tex` step draws data/work/tex/leaf.png); glb alphaMode is patched to MASK after export."""
+# ---------------------------------------------------------------- t1230 weathering (data/work/t1230_lmtex/README.md)
+# LM_TEX=0 -> the 2026-12-29 materials (Plaster003 tinted per material, regular RoofingTiles006, no vertex colour).
+LM_TEX = os.environ.get("LM_TEX", "1") != "0"
+_KIND = {}      # material name -> 'wall' | 'roof' | 'glass': weather() writes COLOR_0 on meshes drawn with it
+_SRC_MEAN = {}
+
+
+def _s2l(c):
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def _src_mean(tex):
+    """Mean sRGB colour of a source diffuse (the old tint multiplied it: keeps the photo-matched wall colours)."""
+    import numpy as np
+    if tex not in _SRC_MEAN:
+        im = bpy.data.images.load(os.path.join(TEX, tex + "_diff.jpg"))
+        im.scale(64, 64)
+        px = np.empty(64 * 64 * 4, np.float32)
+        im.pixels.foreach_get(px)
+        _SRC_MEAN[tex] = px.reshape(-1, 4)[:, :3].mean(0).tolist()
+        bpy.data.images.remove(im)
+    return _SRC_MEAN[tex]
+
+
+def _stucco(m, nt, bsdf, tint, mono, nstr):
+    """Wall plaster: ONE shared neutral stucco set (Stucco_lm_diff/nor/rough, mean 0.90 sRGB) x a constant colour.
+    The glTF exporter turns Mix(MULTIPLY, image, constant) into baseColorFactor, so every wall shares 3 images
+    (was one tinted 256 px jpg per material). Colour = what the old tint gave: mono -> tint, else mean(Plaster003) x tint."""
+    t = tint or (0.8, 0.8, 0.8)
+    tgt = t if mono else [a * b for a, b in zip(_src_mean("Plaster003"), t)]
+    f = [min(1.0, _s2l(min(1.0, c)) / _s2l(0.90)) for c in tgt]
+    im = nt.nodes.new("ShaderNodeTexImage")
+    im.image = _load(os.path.join(TEX, "Stucco_lm_diff.jpg"))
+    mix = nt.nodes.new("ShaderNodeMix")
+    mix.data_type, mix.blend_type = "RGBA", "MULTIPLY"
+    mix.inputs[0].default_value = 1.0
+    mix.inputs[7].default_value = (*f, 1.0)
+    nt.links.new(im.outputs["Color"], mix.inputs[6])
+    nt.links.new(mix.outputs[2], bsdf.inputs["Base Color"])
+    nn = nt.nodes.new("ShaderNodeTexImage")
+    nn.image = _load(os.path.join(TEX, "Stucco_lm_nor.jpg"), srgb=False)
+    nm = nt.nodes.new("ShaderNodeNormalMap")
+    nm.inputs["Strength"].default_value = 0.6 * nstr   # v3: Plaster006 trowel relief caught the sun as dark patches
+    nt.links.new(nn.outputs["Color"], nm.inputs["Color"])
+    nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
+    rr = nt.nodes.new("ShaderNodeTexImage")
+    rr.image = _load(os.path.join(TEX, "Stucco_lm_rough.jpg"), srgb=False)
+    sep = nt.nodes.new("ShaderNodeSeparateColor")
+    nt.links.new(rr.outputs["Color"], sep.inputs["Color"])
+    nt.links.new(sep.outputs["Green"], bsdf.inputs["Roughness"])
+
+
+def _smooth(e0, e1, x):
+    t = max(0.0, min(1.0, (x - e0) / (e1 - e0)))
+    return t * t * (3 - 2 * t)
+
+
+_AO_DIRS = None
+
+
+def weather(roots, seed=1230):
+    """Per-corner colour COLOR_0 ('LMW', linear, multiplies the base colour in three.js) on wall / roof / glass meshes:
+    walls: AO x black-green humid mould at the foot (0-1.6 m) x grime fading 0-1.5 m below every ledge (ray cast up),
+    with horizontal cuts so the gradients have vertices; roofs: AO + darker/mossier towards the eaves; glass: per-pane tint.
+    Call after enforce_budget, before make_lod. Returns {node: added triangles}."""
+    global _AO_DIRS
+    from mathutils.bvhtree import BVHTree
+    if not LM_TEX:
+        return {}
+    up = Vector((0, 0, 1))
+    if _AO_DIRS is None:
+        _AO_DIRS = []
+        for i in range(7):                       # fixed cosine-ish hemisphere set around +Z (rotated per normal)
+            a, el = i * 2.39996, math.asin(math.sqrt((i + 0.5) / 7))
+            _AO_DIRS.append(Vector((math.cos(a) * math.cos(el), math.sin(a) * math.cos(el), math.sin(el))))
+    MOULD, GRIME = (0.30, 0.33, 0.27), (0.60, 0.58, 0.54)
+    added = {}
+    for root in roots:
+        meshes = [o for o in root.children_recursive if o.type == "MESH" and "collider" not in o.name.lower()]
+        kind = {o: _KIND.get(o.data.materials[0].name) for o in meshes if o.data.materials and o.data.materials[0]}
+        tgt = [o for o in meshes if kind.get(o)]
+        if not tgt:
+            continue
+        rng = random.Random("%s%d" % (root.name, seed))
+        mstr, sstr = rng.uniform(0.6, 0.85), 0.0   # v3: ledge grime off — interpolated over window-hole triangles it read as blotches (v1/v2 shots)
+        verts, polys = [], []
+        for o in meshes:
+            mw, off = o.matrix_world, len(verts)
+            verts += [mw @ v.co for v in o.data.vertices]
+            polys += [[off + i for i in p.vertices] for p in o.data.polygons]
+        bvh = BVHTree.FromPolygons(verts, polys, epsilon=0.0)
+        walls = [o for o in tgt if kind[o] == "wall"]
+        z0 = min((min((o.matrix_world @ v.co).z for v in o.data.vertices) for o in walls if o.data.vertices), default=None)
+        if z0 is None:
+            z0 = min(v.z for v in verts) if verts else 0.0
+        t_before = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in tgt)
+        for o in tgt:
+            k = kind[o]
+            mw = o.matrix_world
+            mwi, n3 = mw.inverted(), mw.to_3x3()
+            b = bmesh.new()
+            b.from_mesh(o.data)
+            if k == "wall":
+                # cut ONLY big vertical faces (>= 1.5 m2) at the levels that concern them: foot bands + 1.4 m under an overhang.
+                # (cutting whole meshes also sliced balusters / reveals: +238k tris, glb 10.9 -> 19.3 MB on the first try)
+                cuts = {}
+                for f in b.faces:
+                    nw = (n3 @ f.normal).normalized()
+                    if abs(nw.z) > 0.35 or f.calc_area() < 1.5:
+                        continue
+                    zs = [(mw @ v.co).z for v in f.verts]
+                    lo, hi = min(zs), max(zs)
+                    lv = [z0 + d for d in (0.35, 1.0, 2.0)]
+                    c = mw @ f.calc_center_median()
+                    if hi - lo > 2.0 and bvh.ray_cast(Vector((c.x, c.y, hi - 0.05)) + nw * 0.05, up, 0.8)[0] is not None:
+                        lv.append(hi - 1.4)
+                    for z in lv:
+                        if lo + 0.15 < z < hi - 0.15:
+                            cuts.setdefault(round(z / 0.1) * 0.1, set()).add(f)
+                order = sorted(cuts)
+                for i, z in enumerate(order):
+                    fs = [f for f in cuts[z] if f.is_valid and min((mw @ v.co).z for v in f.verts) < z - 0.05 < z + 0.05 < max((mw @ v.co).z for v in f.verts)]
+                    if not fs:
+                        continue
+                    g = list({v for f in fs for v in f.verts}) + list({e for f in fs for e in f.edges}) + fs
+                    r = bmesh.ops.bisect_plane(b, geom=g, plane_co=mwi @ Vector((0, 0, z)), plane_no=(mwi.to_3x3() @ up).normalized(), dist=0.005)
+                    new = [x for x in r["geom"] if isinstance(x, bmesh.types.BMFace)]
+                    for z2 in order[i + 1:]:          # a split face's other half is a new face: keep it in the later levels
+                        if cuts[z2] & set(fs):
+                            cuts[z2].update(new)
+            elif k == "roof":
+                zs = [(mw @ v.co).z for v in b.verts] or [0.0]
+                lo, hi = min(zs), max(zs) + 1e-3
+            lay = b.loops.layers.float_color.new("LMW")
+            cache = {}
+            for f in b.faces:
+                nw = (n3 @ f.normal).normalized()
+                vert = abs(nw.z) < 0.35
+                if k == "glass":
+                    r1, r2 = rng.random(), rng.random()
+                    s = round((0.72 + 0.56 * r1) * 12) / 12
+                    col = (s * (1.0 - 0.06 * round(r2)), s, s * (1.0 + 0.10 * round(r2)))
+                    for l in f.loops:
+                        l[lay] = (*col, 1.0)
+                    continue
+                q = nw.to_track_quat("Z", "Y")
+                big = f.calc_area() * (n3.median_scale ** 2) >= 0.5   # AO only on wall-size faces: noisy AO on trim cost ~6 B/vertex in Draco
+                for l in f.loops:
+                    key = (l.vert.index, round(nw.x, 2), round(nw.y, 2), round(nw.z, 2))
+                    if key not in cache:
+                        p = mw @ l.vert.co
+                        o0 = p + nw * 0.03
+                        occ = 0.0
+                        for d in (_AO_DIRS if big else ()):
+                            h = bvh.ray_cast(o0, q @ d, 2.5)
+                            if h[0] is not None:
+                                occ += 1.0 - h[3] / 2.5
+                        ao = 1.0 - occ / len(_AO_DIRS)
+                        a = 0.92 + 0.08 * ao   # v3: per-vertex AO on big triangulated walls also blotched
+                        c = [a, a, a]
+                        if k == "wall" and vert:
+                            hh = p.z - z0
+                            mm = mstr * (1.0 - _smooth(0.05, 1.3, hh))
+                            hit = bvh.ray_cast(o0 + up * 0.02, up, 4.0)
+                            ss = sstr * math.exp(-hit[3] / 1.1) if hit[0] is not None else 0.0
+                            gg = 1.0 - 0.05 * (1.0 - _smooth(0.0, 3.0, hh))
+                            c = [c[i] * (1 + (MOULD[i] - 1) * mm) * (1 + (GRIME[i] - 1) * ss) * gg for i in range(3)]
+                        elif k == "roof":
+                            e = 1.0 - (p.z - lo) / (hi - lo)
+                            c = [c[0] * (1 - 0.14 * e * e), c[1] * (1 - 0.10 * e * e), c[2] * (1 - 0.16 * e * e)]
+                        cache[key] = [min(1.0, round(x * 24) / 24) for x in c]   # few distinct values: Draco entropy-codes them small
+                    l[lay] = (*cache[key], 1.0)
+            b.to_mesh(o.data)
+            b.free()
+            ca = o.data.color_attributes
+            ca.active_color = ca["LMW"]
+            ca.render_color_index = ca.active_color_index
+        added[root.name] = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in tgt) - t_before
+    return added
+
+
+def leaf_mat(name, tint, glow=0.0):
+    """Alpha-cut leaf-cluster card (pipeline/build_city.py `tex` step draws data/work/tex/leaf.png); glb alphaMode is patched to MASK after export.
+    glow > 0 (2026-12-30): single-sided variant lit with custom crown normals (card(nrm=...)) + the texture as weak emissive,
+    standing in for the leaf transmission the game only gives city trees (plain cards read black)."""
     import numpy as np
     m = bpy.data.materials.get(name)
     if m:
         return m
     src = os.path.join(ROOT, "data", "work", "tex", "leaf.png")
-    out = os.path.join(TINTED, "leafcard.png")
+    out = os.path.join(TINTED, ("leafcard" if name == "M_LeafCard" else name[2:].lower()) + ".png")
     if not os.path.exists(out):
         os.makedirs(TINTED, exist_ok=True)
         im = bpy.data.images.load(src)
@@ -119,7 +325,7 @@ def leaf_mat(name, tint):
         os.replace(out + ".tmp.png", out)
     m = bpy.data.materials.new(name)
     m.use_nodes = True
-    m.use_backface_culling = False
+    m.use_backface_culling = glow > 0
     m.blend_method = "CLIP"
     nt = m.node_tree
     bsdf = nt.nodes["Principled BSDF"]
@@ -128,6 +334,9 @@ def leaf_mat(name, tint):
     t.image = bpy.data.images.load(out)
     nt.links.new(t.outputs["Color"], bsdf.inputs["Base Color"])
     nt.links.new(t.outputs["Alpha"], bsdf.inputs["Alpha"])
+    if glow > 0:
+        nt.links.new(t.outputs["Color"], bsdf.inputs["Emission Color"])
+        bsdf.inputs["Emission Strength"].default_value = glow
     _TILE[name] = 1.0
     return m
 
@@ -235,8 +444,9 @@ class Builder:
         if cap_bot:
             self.face(m, a[::-1], M)
 
-    def card(self, m, c, hw, hh, ang, tilt, M=None):
-        """Two-sided leaf card centred c, half size hw x hh, facing direction `ang`, leaning by `tilt` (rad) from vertical."""
+    def card(self, m, c, hw, hh, ang, tilt, M=None, nrm=None):
+        """Two-sided leaf card centred c, half size hw x hh, facing direction `ang`, leaning by `tilt` (rad) from vertical.
+        nrm: shading normal for both faces (only with a single-sided material, see leaf_mat glow)."""
         ux, uy = math.cos(ang), math.sin(ang)
         nx, ny = -uy * math.sin(tilt), ux * math.sin(tilt)
         vz = math.cos(tilt)
@@ -244,12 +454,15 @@ class Builder:
              (c[0] + ux * hw + nx * hh, c[1] + uy * hw + ny * hh, c[2] + vz * hh), (c[0] - ux * hw + nx * hh, c[1] - uy * hw + ny * hh, c[2] + vz * hh)]
         b = self._bm(m)
         self.raw_uv.add(m.name)
+        cn = (b.faces.layers.float_vector.get("cn") or b.faces.layers.float_vector.new("cn")) if nrm else None
         uvl = b.loops.layers.uv.verify()
         for pts, uvs in ((P, [(0, 0), (1, 0), (1, 1), (0, 1)]), (P[::-1], [(0, 1), (1, 1), (1, 0), (0, 0)])):
             try:
                 f = b.faces.new([b.verts.new(M @ Vector(p) if M else Vector(p)) for p in pts])
             except ValueError:
                 continue
+            if cn:
+                f[cn] = nrm
             for l, uv in zip(f.loops, uvs):
                 l[uvl].uv = uv
 
@@ -291,12 +504,14 @@ class Builder:
             for t in tris:
                 self.oriented(m, [(poly[i].x, poly[i].y, z0) for i in t], (0, 0, -1), M)
         if sides:
-            cx = sum(p.x for p in poly) / len(poly)
-            cy = sum(p.y for p in poly) / len(poly)
+            # 2026-12-30: outward from the ring's winding, not from the centroid (notch / courtyard walls of concave
+            # footprints faced inward and were backface-culled)
+            area = sum(poly[i - 1].x * p.y - p.x * poly[i - 1].y for i, p in enumerate(poly))
+            s = 1.0 if area > 0 else -1.0
             for i in range(len(poly)):
                 a, b = poly[i], poly[(i + 1) % len(poly)]
-                mid = ((a.x + b.x) / 2 - cx, (a.y + b.y) / 2 - cy, 0)
-                self.oriented(m, [(a.x, a.y, z0), (b.x, b.y, z0), (b.x, b.y, z1), (a.x, a.y, z1)], mid, M)
+                out = (s * (b.y - a.y), -s * (b.x - a.x), 0)
+                self.oriented(m, [(a.x, a.y, z0), (b.x, b.y, z0), (b.x, b.y, z1), (a.x, a.y, z1)], out, M)
 
     def wall(self, m, width, height, holes, thick, z0=0.0, M=None, inner=None, gate=None):
         """Wall panel in the XZ plane (front faces -Y, thickness toward +Y), with polygon holes [(x, z), ...].
@@ -382,8 +597,12 @@ class Builder:
                     else:
                         u, v = p.x, p.y
                     l[uv].uv = (u / tile, v / tile)
+            cn = b.faces.layers.float_vector.get("cn")
+            normals = [Vector(f[cn]) for f in b.faces for _ in f.loops] if cn else None
             mesh = bpy.data.meshes.new(self.name + "_" + key)
             b.to_mesh(mesh)
+            if normals:
+                mesh.normals_split_custom_set(normals)
             b.free()
             ob = bpy.data.objects.new(self.name + "_" + key[2:], mesh)
             mesh.materials.append(m)
@@ -484,15 +703,18 @@ def shrink_images(cache_dir, cap_for):
     return done
 
 
-def export_glb(path, draco=True, animations=False, objs=None):
-    """Atomic glb export (+Y up). Draco only for static meshes."""
+def export_glb(path, draco=True, animations=False, objs=None, vcol=False):
+    """Atomic glb export (+Y up). Draco only for static meshes. vcol: export the active colour attribute as COLOR_0 (t1230 weather())."""
     tmp = path[:-4] + ".tmp.glb"
     kw = dict(filepath=tmp, export_format="GLB", export_yup=True, export_apply=True, export_cameras=False, export_lights=False,
               export_materials="EXPORT", export_image_format="AUTO", export_jpeg_quality=85,
               export_animations=animations, export_skins=animations)
+    if vcol:
+        kw.update(export_vertex_color="ACTIVE")
     if draco:
         kw.update(export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=7,
-                  export_draco_position_quantization=14, export_draco_normal_quantization=10, export_draco_texcoord_quantization=12)
+                  export_draco_position_quantization=14, export_draco_normal_quantization=10, export_draco_texcoord_quantization=12,
+                  export_draco_color_quantization=8)
     if objs:
         bpy.ops.object.select_all(action="DESELECT")
         for o in objs:

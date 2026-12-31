@@ -15,6 +15,7 @@ import winunit as WU
 import signage as SG
 import roofedge as RE
 import frenchdepth as FD     # [frenchdepth] French window crowns (near layer)
+import neardepth as DP       # [depth] shop bays, doors, window sunshades (NDEPTH=1)
 from prim import Fr, wquad, squad, hquad, wbox, obox, strip, shade, col4, cyl
 import os
 import propgeo as PG
@@ -33,7 +34,7 @@ GH = {0: 3.9, 1: 3.2, 2: 4.5, 3: 4.4, 4: 3.4}       # ground-floor height per st
 IRON = [mute(c, 0.55, 0.95) for c in ((48, 44, 42), (40, 40, 44), (110, 66, 44), (62, 92, 70), (150, 150, 146), (92, 52, 40))]   # rust / faded paint, not fresh
 # 2026-12-28: Hanoi shop awnings are saturated stripes with white / cream (red-white, blue-white, yellow-white, green-white) or one solid colour; sun-fade only a little.
 CREAM = (232, 228, 214)
-AWN = [(mute(a, 0.78, 0.97), mute(b, 0.5, 0.98)) for a, b in (((200, 52, 48), CREAM), ((44, 96, 176), CREAM), ((236, 190, 50), CREAM), ((52, 140, 84), CREAM),
+AWN = [(mute(a, 0.66, 0.9), mute(b, 0.45, 0.93)) for a, b in (((200, 52, 48), CREAM), ((44, 96, 176), CREAM), ((236, 190, 50), CREAM), ((52, 140, 84), CREAM),
        ((226, 120, 40), CREAM), ((200, 52, 48), (200, 52, 48)), ((44, 96, 176), (44, 96, 176)), ((150, 40, 60), CREAM), ((30, 80, 130), (236, 190, 50)))]
 METAL = [(150, 154, 156), (176, 84, 66), (70, 112, 150), (84, 130, 100), (196, 190, 176), (206, 90, 50)]      # tole sheet: galvanised, rust-red, blue, green, cream, orange
 DOOR = [mute(c, 0.6, 0.9) for c in ((84, 60, 44), (60, 90, 120), (112, 112, 108), (58, 100, 78))]
@@ -96,7 +97,7 @@ def metal_awning(N, f, u0, u1, vtop, rng, col, maxdep=None):
         dep = min(dep, maxdep)
     c = col if col else METAL[rng.randrange(len(METAL))]
     a, b = f.P(u0, 0, vtop), f.P(u1, 0, vtop)
-    N.quad("paint", a, b, f.P(u1, dep, vtop - drop), f.P(u0, dep, vtop - drop), (f.n[0] * drop, f.n[1] * drop, dep), None, col4(c))
+    N.quad("paint", a, b, f.P(u1, dep, vtop - drop), f.P(u0, dep, vtop - drop), (f.n[0] * drop, f.n[1] * drop, dep), None, [col4(shade(c, 1.08)), col4(shade(c, 1.08)), col4(shade(c, 0.74)), col4(shade(c, 0.82))])   # dirt / rust runs down
     N.quad("paint", f.P(u0, dep, vtop - drop), f.P(u1, dep, vtop - drop), f.P(u1, dep, vtop - drop - 0.07), f.P(u0, dep, vtop - drop - 0.07), f.dir(0, 1), None, col4(shade(c, 0.72)))
     for u, sg in ((u0, -1), (u1, 1)):
         N.tri_hint("paint", [f.P(u, 0, vtop), f.P(u, dep, vtop - drop), f.P(u, 0, vtop - drop - 0.05)], [(0, 0)] * 3, [col4(shade(c, 0.6))] * 3, f.dir(sg, 0))
@@ -136,7 +137,7 @@ def awning(N, f, u0, u1, vtop, rng, kind="fabric", col=None, maxdep=None):
         ua, ub = u0 + k * sw, u0 + (k + 1) * sw
         for i in range(3):
             (wa, va), (wb, vb_) = prof[i], prof[i + 1]
-            N.quad("cloth", f.P(ua, wa, va), f.P(ub, wa, va), f.P(ub, wb, vb_), f.P(ua, wb, vb_), (f.n[0] * (va - vb_), f.n[1] * (va - vb_), wb - wa), None, col4(shade(c, 0.97 + 0.03 * i)))
+            N.quad("cloth", f.P(ua, wa, va), f.P(ub, wa, va), f.P(ub, wb, vb_), f.P(ua, wb, vb_), (f.n[0] * (va - vb_), f.n[1] * (va - vb_), wb - wa), None, col4(shade(c, 1.08 - 0.09 * i)))   # sun-bleached at the wall, grime toward the front bar
         um = (ua + ub) / 2                                        # scalloped valance: two panels whose hem dips at the stripe middle
         cv = col4(shade(c, 0.78))
         N.quad("cloth", f.P(ua, dep, vb), f.P(um, dep, vb), f.P(um, dep, vb - val - 0.04), f.P(ua, dep, vb - val + 0.02), f.dir(0, 1), None, cv)
@@ -542,8 +543,7 @@ def window_units(N, lot, e, wins, runs, rng, fvar, frames, caged=False, side=Fal
                 grill = (rng.randrange(3), rng.random() < 0.4)
         WU.unit(N, f, u, v0, w, h, sty, dep, rng, wallcol, pal, state, lod, bay=bay, lit=wn["lit"], curtain=wn["curtain"], grill=grill, shut_on=shut_on)
         wn["_built"] = True
-        if fr:
-            wn["_unit"] = (u, v0, w, h, dep, lod)        # [frenchdepth] real unit size for FD.near_crowns (no rng draw)
+        wn["_unit"] = (u, v0, w, h, dep, lod)            # real unit size for FD.near_crowns / neardepth hoods (no rng draw)
         n += 1
     return n
 
@@ -691,6 +691,8 @@ def lot_detail(N, lot, grid, rg):
         mo = lot.get("_mod")
         clamp = (BG.GHT[typ] - 0.1) if mo and mo["i"] == e["i"] and mo["k"] in ("cant", "encl") else None
         SG.edge_life(N, lot, e, f, runs, 1.0 if lot["c"][1] > 250 else 0.55, clamp, rg, rs, do_awn_done)
+    if DP.ON:
+        DP.lot_depth(N, lot, grid, slab_on, typ in (BG.T_TUBE, BG.T_OLD, BG.T_TT) and (cage_on or (typ == BG.T_TT and bt is None)))
     corner_extras(N, lot, rng)
     if lot["rtype"] in (BG.RT_FLAT, BG.RT_GARDEN) and typ != BG.T_OLD and not structural:
         if lot.get("room"):

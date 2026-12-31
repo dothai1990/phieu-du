@@ -123,7 +123,7 @@ const LOD_FAR = Number(urlParams.get('tfar') || 1300);    // trees beyond this a
 const MID_TRIS = Number(urlParams.get('tmidtris') || 8000); // variants heavier than this get a mid LOD (tmidtris=1e9: off)
 const MID_AT = Number(urlParams.get('tmid') || 0.5);        // LOD0 -> mid switch at this fraction of the LOD0 radius
 const REFL_FAR = Number(urlParams.get('trefl') || 650);     // trees drawn (as impostors) in the lake reflection
-const BAND = Number(urlParams.get('tband') || 2.5);       // half-width of the dithered cross-fade (m); wide bands stipple whole canopies
+const BAND = Number(urlParams.get('tband') || 2.5);   // half-width of the dithered cross-fade (m); wide bands stipple whole canopies
 
 function rnd01(i, a, b) { return ((Math.sin(i * 91.7 + a * 3.1 + b * 7.9) * 43758.5453) % 1 + 1) % 1; }
 
@@ -149,7 +149,9 @@ function instGeo(src, cap) {
 // D18 (?stream=1): pass an empty list, then group.userData.addTrees(key, list) / removeTrees(key) per streamed tile (after userData.whenReady).
 // Instance buffers per variant start small and double when a tile brings more trees; the impostors are baked once for the whole library.
 // ?dap=<t>: leaf shadow pass discards where a 2-octave value noise (shadow-map texel space) is below t (default 0.36; 0 = off).
-const DAPPLE = (() => { try { const v = parseFloat(new URLSearchParams(location.search).get('dap')); return Number.isFinite(v) ? v : 0.36; } catch (e) { return 0.36; } })();
+// 2026-12-29 review_1229 (street #4: tree shadows on the east embankment still solid black blobs): default 0.36 -> 0.44 (~1 texel in 3 open instead of 1 in 5);
+// ?shfix=0 = 0.36 again (the same switch also restores stage.js shadow intensity / fill light), ?dap=<t> still wins.
+const DAPPLE = (() => { try { const q = new URLSearchParams(location.search), v = parseFloat(q.get('dap')); return Number.isFinite(v) ? v : q.get('shfix') === '0' ? 0.36 : 0.44; } catch (e) { return 0.44; } })();
 function dappleDepth(m) {
   const prev = m.onBeforeCompile, key = m.customProgramCacheKey ? m.customProgramCacheKey() : 'leafDepth';
   m.onBeforeCompile = (sh, r) => {

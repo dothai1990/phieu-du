@@ -1694,20 +1694,20 @@
    "sha256": "86af35a54593548543a291a54bddfd3568fd90268f8f65d0f8e743b37d714782"
   },
   "landmarks/ha-noi/footprints.json": {
-   "size": 88508,
-   "sha256": "6939713d885831b47a7788181f2a4e1b493f7f34fa55424ff7bbddc4bceabb44"
+   "size": 91661,
+   "sha256": "028f276f13f0382553478ec39d303d065d27ca0be88e3be7f198b6113b7a2298"
   },
   "landmarks/ha-noi/inventory.json": {
-   "size": 27030,
-   "sha256": "1c25146242d3a0d4701b6dd80ef856d3a6daa7bd08bd2c5d602686170f7895b2"
+   "size": 27379,
+   "sha256": "3ca45c9ef616358444b34172ad2cc584bc247a295be8ddb7efd75f7839eba9b9"
   },
   "landmarks/ha-noi/places_list.json": {
-   "size": 4705,
-   "sha256": "6adf16b4eafae7ee5aed5b0eedba2591300c50cbf8e9c8272662728095a37619"
+   "size": 5562,
+   "sha256": "531ac169c88ccb04700cf23eb600f3cdfc812978db6ea81d6251b50e2eb40d6a"
   },
   "landmarks/ha-noi/wikidata.json": {
-   "size": 426,
-   "sha256": "fa9cd409493705cc97083fae0cb42f079c85458340d2818090c809463d6b3368"
+   "size": 460,
+   "sha256": "6c52301de43cc8ed76611c93c4d7351957adaf5fa641afcf3bdbc07dd248d211"
   },
   "landmarks/ha-noi/wikidata_era.json": {
    "size": 1904,
@@ -1812,6 +1812,50 @@
   "landmarks/refs/iconic/refs.json": {
    "size": 11128,
    "sha256": "436caa8a7251d200db867f1d43f5d1ba65f7fb16addafb0735c38939be03b732"
+  },
+  "landmarks/refs/opera_1229/NhaHatLon/00.jpg": {
+   "size": 149392,
+   "sha256": "8186d291632c30f78f5c39e5d93607154f9750aab608e657390736f1efa81e28"
+  },
+  "landmarks/refs/opera_1229/NhaHatLon/01.jpg": {
+   "size": 365640,
+   "sha256": "aad24a4a9435d8daebfd6dac5397e61bffff70dc98c19eca641436a5994d406f"
+  },
+  "landmarks/refs/opera_1229/NhaHatLon/02.jpg": {
+   "size": 264214,
+   "sha256": "6f4edc8151a192df94c27de59444b544d05b409d7e193d4ee8ea6020d3c6566c"
+  },
+  "landmarks/refs/opera_1229/NhaHatLon/03.jpg": {
+   "size": 208552,
+   "sha256": "7a287054779bbc7b06ddc95b2f8d2622cabc36048f8e83835d53596b16feda96"
+  },
+  "landmarks/refs/opera_1229/NhaHatLon/04.jpg": {
+   "size": 240677,
+   "sha256": "f32cd533e6cd4c8c017a06e8d7ca004ce4812db82f66ee3dfded566fca768049"
+  },
+  "landmarks/refs/opera_1229/NhaHatLon/05.jpg": {
+   "size": 274970,
+   "sha256": "d5d38e6e5851170763b6ecd22a5283d5f4f3eadb008e3b50c27b1637f8704c47"
+  },
+  "landmarks/refs/opera_1229/NhaHatLon/06.jpg": {
+   "size": 209302,
+   "sha256": "024ce9ae5f5bcfa201d3d173831b594878314cd8e336ecfd58b6d0d4e4d637b5"
+  },
+  "landmarks/refs/opera_1229/NhaHatLon/07.jpg": {
+   "size": 291448,
+   "sha256": "da1f05003360832b5a38b8ece33f9dde7ae6b8b2c15452f7c7019bb4b2aa251f"
+  },
+  "landmarks/refs/opera_1229/NhaHatLon/08.jpg": {
+   "size": 369103,
+   "sha256": "2ef5f0734739b2baf93560f8db4d1d0bc161c09853ea6f478acbb9e3ea0520ce"
+  },
+  "landmarks/refs/opera_1229/NhaHatLon/09.jpg": {
+   "size": 385090,
+   "sha256": "a11b0366363236f622f402c54ff55aef2d591f3b89f2e786b86aa7df64006b3b"
+  },
+  "landmarks/refs/opera_1229/refs.json": {
+   "size": 3219,
+   "sha256": "4fdefb15635407d50217e93f14257c8be3c6376322e5eb7465ded0eea763acbe"
   },
   "landmarks/refs/thaprua/04489-Hanoi_32954159775_.jpg": {
    "size": 758373,
@@ -2265,6 +2309,14 @@
    "size": 2528233,
    "sha256": "8fd1d22eb6c7b6e4a374196c0de791f724538b8b86eb9c7a946fec1f5834cb94"
   },
+  "textures/landmarks/RoofTilesVar_diff.jpg": {
+   "size": 90429,
+   "sha256": "862cb020c6cdc414050e48d89e8eafb58f42f0183cc07234a972861077d4961c"
+  },
+  "textures/landmarks/RoofTilesVar_nor.jpg": {
+   "size": 239368,
+   "sha256": "486cdcdff2a9df7d17bf11b913eb52e18a9c9559c40b82bff981b18354f589c3"
+  },
   "textures/landmarks/RoofingTiles006_diff.jpg": {
    "size": 525994,
    "sha256": "c59a36e38b665b1923cf3b5c7aedf3f179144a376e3f72d5016927952081f334"
@@ -2273,6 +2325,18 @@
    "size": 1705907,
    "sha256": "fc1d2f9c57e4f397c08d59e590b19f6d9454267dbc5e0ed5c485a8e21eca87cb"
   },
+  "textures/landmarks/Stucco_lm_diff.jpg": {
+   "size": 183659,
+   "sha256": "8d5c2876ff88afab9c583bf6889ceaf3900dabe4f4fd1bc3b4a608681d5781d7"
+  },
+  "textures/landmarks/Stucco_lm_nor.jpg": {
+   "size": 422756,
+   "sha256": "78aef95179ef6bd6db66a1e3dce4687db3a952786d6790cdc1258a2bb1d2a631"
+  },
+  "textures/landmarks/Stucco_lm_rough.jpg": {
+   "size": 170177,
+   "sha256": "e028d23167537a7e9c8deb5a6f41b70202d13672cc5c61a06de3d25f57f71e5e"
+  },
   "textures/landmarks/Tiles101_diff.jpg": {
    "size": 1596504,
    "sha256": "bafbea30559cb9b6eb50077515bfd5655d141b3b1d01dc38b68a07e4b4c1e7ca"
@@ -2280,6 +2344,90 @@
   "textures/landmarks/Tiles101_nor.jpg": {
    "size": 971954,
    "sha256": "c939f49fb801d49824d4716c891fe9662e363d62aa62e1b831ce89eb04391e9a"
+  },
+  "textures/landmarks/src/PaintedPlaster015/PaintedPlaster015_1K-JPG_AmbientOcclusion.jpg": {
+   "size": 646091,
+   "sha256": "bbe74a1814c302c8af62d2dca027a2d64135c39a50c3511ecdf76afabf5bbafa"
+  },
+  "textures/landmarks/src/PaintedPlaster015/PaintedPlaster015_1K-JPG_Color.jpg": {
+   "size": 1085828,
+   "sha256": "f6f3cbf0b8d65380d06784d26b2cc296414cbe7b5dda53dcd30ca56780633df1"
+  },
+  "textures/landmarks/src/PaintedPlaster015/PaintedPlaster015_1K-JPG_NormalGL.jpg": {
+   "size": 2000961,
+   "sha256": "49a70082a732d8cc810017c26564dc08c66bdeda427dd633abc75492a7a51147"
+  },
+  "textures/landmarks/src/PaintedPlaster015/PaintedPlaster015_1K-JPG_Roughness.jpg": {
+   "size": 599546,
+   "sha256": "6d0b480e2b5ea3edd50405a4b0df4b3bc0c6c585dc205e7adf2f81904214d45f"
+  },
+  "textures/landmarks/src/PaintedPlaster016/PaintedPlaster016_1K-JPG_AmbientOcclusion.jpg": {
+   "size": 759839,
+   "sha256": "636d66195a8f53313593601862511bdc827b42dde182f8b320d88608a3c9559b"
+  },
+  "textures/landmarks/src/PaintedPlaster016/PaintedPlaster016_1K-JPG_Color.jpg": {
+   "size": 1183233,
+   "sha256": "90036ce402221a4abdd0e2ea81146349fa44714f732107973dac9ae895e0db95"
+  },
+  "textures/landmarks/src/PaintedPlaster016/PaintedPlaster016_1K-JPG_NormalGL.jpg": {
+   "size": 2318542,
+   "sha256": "d6522f7ea4c94a7f37ce41bb936ac8543199fd24fc747b6a196a94e329224a02"
+  },
+  "textures/landmarks/src/PaintedPlaster016/PaintedPlaster016_1K-JPG_Roughness.jpg": {
+   "size": 677423,
+   "sha256": "e6ff83aad8ac294e964c0d1eea9a9d62fd02e28db04d5e6d10ab9bb3a242d8d2"
+  },
+  "textures/landmarks/src/PaintedPlaster017/PaintedPlaster017_1K-JPG_Color.jpg": {
+   "size": 378542,
+   "sha256": "ed8a69a6437de9d41d2cf380f7e6a216232fc4754f256c3405985c857547ffef"
+  },
+  "textures/landmarks/src/PaintedPlaster017/PaintedPlaster017_1K-JPG_NormalGL.jpg": {
+   "size": 1115299,
+   "sha256": "1bef1887c10e1ce104be1a557e4dbd7634ef6d5ece6e3b4237dab2d0962f57fa"
+  },
+  "textures/landmarks/src/PaintedPlaster017/PaintedPlaster017_1K-JPG_Roughness.jpg": {
+   "size": 193304,
+   "sha256": "a83ecc2ba5b9d80bb9a27381f3389ccdb20c77ef6358b92f3d11455403d651d8"
+  },
+  "textures/landmarks/src/Plaster001/Plaster001_1K-JPG_Color.jpg": {
+   "size": 828790,
+   "sha256": "d3fe43282859ab7293ad41f2fa3c29f02df077e5bc326cf90a65cc588a4ac5a4"
+  },
+  "textures/landmarks/src/Plaster001/Plaster001_1K-JPG_NormalGL.jpg": {
+   "size": 2091491,
+   "sha256": "ea293c335a0b9243f0a825573b81304b8f99e60b2c067e493d0792adf96dfc72"
+  },
+  "textures/landmarks/src/Plaster001/Plaster001_1K-JPG_Roughness.jpg": {
+   "size": 367391,
+   "sha256": "6028dbe3cb2ea250eacf3fb87d2c4e5ae8c2a7ff10ecad7883c27d721f2f8e88"
+  },
+  "textures/landmarks/src/Plaster006/Plaster006_1K-JPG_Color.jpg": {
+   "size": 937794,
+   "sha256": "92790effbe1fc40b6a38f3cf9e14eccbdb196b00a3196c5ea7eebc53629cb5b3"
+  },
+  "textures/landmarks/src/Plaster006/Plaster006_1K-JPG_NormalGL.jpg": {
+   "size": 2152356,
+   "sha256": "3345d450a1f4cb03b75422881a43fc9f0cd89d45d108a7425daa146cfe4ebb99"
+  },
+  "textures/landmarks/src/Plaster006/Plaster006_1K-JPG_Roughness.jpg": {
+   "size": 589914,
+   "sha256": "e68d6382051689ee0d532b8dcea8a3d83f0f510c141a0d0aecb196d9080657cb"
+  },
+  "textures/landmarks/src/Plaster007/Plaster007_1K-JPG_AmbientOcclusion.jpg": {
+   "size": 660056,
+   "sha256": "25e7a8f1bf929fd356a38bc5c8540b5bde17c4dd9db4c9b0d2d66e98d60ca55c"
+  },
+  "textures/landmarks/src/Plaster007/Plaster007_1K-JPG_Color.jpg": {
+   "size": 1164937,
+   "sha256": "bef928e219791fc7b5df99b9896b526375f999bb6358b9a008f1e4b2abce844f"
+  },
+  "textures/landmarks/src/Plaster007/Plaster007_1K-JPG_NormalGL.jpg": {
+   "size": 1810633,
+   "sha256": "dad06a54a13b75de7876cc24dd48eb85d34b98565f2819feb8be4cc9438ecf78"
+  },
+  "textures/landmarks/src/Plaster007/Plaster007_1K-JPG_Roughness.jpg": {
+   "size": 738576,
+   "sha256": "7bc92fc916b9b0876595acf5f7db582f50508b62a70cac3d659d1833178be218"
   },
   "textures/landmarks/thaprua/face1E_v1.jpg": {
    "size": 279314,
@@ -2293,6 +2441,10 @@
    "size": 207434,
    "sha256": "6c919ed8487b997c99f781a0731065800f39c8cfeea5a94d6d8d125ce37ad8e7"
   },
+  "textures/landmarks/thaprua/face1E_v4.jpg": {
+   "size": 228295,
+   "sha256": "9a8b2561ebe479ddf8c1723e37a51c6c99bf6991d87846d521e61fb012d8d748"
+  },
   "textures/landmarks/thaprua/face1N_v1.jpg": {
    "size": 199656,
    "sha256": "affd74bf7a0d672a7ebcfaa06b5b1ca63edc14f23cb86d2ac2700cbf71000c2f"
@@ -2304,6 +2456,10 @@
   "textures/landmarks/thaprua/face1N_v3.jpg": {
    "size": 153406,
    "sha256": "519d6332e707007a4ba8710a80f6635f7c8575a5c5bdac847402b06966230908"
+  },
+  "textures/landmarks/thaprua/face1N_v4.jpg": {
+   "size": 169021,
+   "sha256": "14c9ffa51e8f39e6bdc543e92988e5a8d298d9662b862c4d555e8d7d394e419a"
   },
   "textures/landmarks/thaprua/face1S_v1.jpg": {
    "size": 195038,
@@ -2317,6 +2473,10 @@
    "size": 151450,
    "sha256": "cf89b059fbcdfc0d0b5ccf74d1e244dfe96b1e1be8464ff1267c82118bed17df"
   },
+  "textures/landmarks/thaprua/face1S_v4.jpg": {
+   "size": 165073,
+   "sha256": "f6e716686878a145518e9348c4ec217317333463ad7e3642a05680236785f16f"
+  },
   "textures/landmarks/thaprua/face1W_v1.jpg": {
    "size": 272855,
    "sha256": "7466473afd183041ac752c5e6c0ead84bf9192aacc5d214ffb510f62993faf24"
@@ -2328,6 +2488,10 @@
   "textures/landmarks/thaprua/face1W_v3.jpg": {
    "size": 208675,
    "sha256": "c21f038aba58b880ed441727a7060f28a2a6f51d0d13acb6110902df12d73424"
+  },
+  "textures/landmarks/thaprua/face1W_v4.jpg": {
+   "size": 227875,
+   "sha256": "5d69cef1b01bceea7b6a4ae20f2fdf0ff1bfd1dbe324435c7d2bbf13373ce560"
   },
   "textures/landmarks/thaprua/face2E_v1.jpg": {
    "size": 182013,
@@ -2341,6 +2505,10 @@
    "size": 185212,
    "sha256": "a9aa0e840852a33515aa4a5b165e0b093aeab68bbb573c009c82a1cb63468d6a"
   },
+  "textures/landmarks/thaprua/face2E_v4.jpg": {
+   "size": 198212,
+   "sha256": "edf18aa911596e2354bf6314ea74ae8a451d47387f1d41e13f51aa0f4ec735f8"
+  },
   "textures/landmarks/thaprua/face2N_v1.jpg": {
    "size": 127395,
    "sha256": "692a2e2cc3018cceaac2d4e9eef389db1619e2b2fe13ef186d25b90cc37587d6"
@@ -2352,6 +2520,10 @@
   "textures/landmarks/thaprua/face2N_v3.jpg": {
    "size": 133977,
    "sha256": "7f7bf8fa05a95dc0d529257eb7f4f7df4e622e810c4d9c7cffe0775494a79647"
+  },
+  "textures/landmarks/thaprua/face2N_v4.jpg": {
+   "size": 143170,
+   "sha256": "62c3df73cd48caf07f125059535a7fc2822396c3a2a2d58812782ea2d9d1c7ea"
   },
   "textures/landmarks/thaprua/face2S_v1.jpg": {
    "size": 127473,
@@ -2365,6 +2537,10 @@
    "size": 135999,
    "sha256": "915ed97684c8022927f25789b4faa9f51f93fe530bce008a57a80312b7215c3d"
   },
+  "textures/landmarks/thaprua/face2S_v4.jpg": {
+   "size": 142302,
+   "sha256": "49f28dd5006a841af0a1da34d0ee53b38a2b2baa6f6c0ad5122d1567fda0dca2"
+  },
   "textures/landmarks/thaprua/face2W_v1.jpg": {
    "size": 177701,
    "sha256": "186a2b8152bce0a3857aa3481e0c9a286db2af90bdffce23c8947ff69e48d90a"
@@ -2376,6 +2552,10 @@
   "textures/landmarks/thaprua/face2W_v3.jpg": {
    "size": 182839,
    "sha256": "50e898711c46bd5d08af17c1d068354ab4cd6b7344c0af8df67ee3d966ce9f93"
+  },
+  "textures/landmarks/thaprua/face2W_v4.jpg": {
+   "size": 196871,
+   "sha256": "f23e18929bfd9fb56fb96e795033047676ba9c7b5b09c35e233b8fde1d05190c"
   },
   "textures/landmarks/thaprua/face3E_v1.jpg": {
    "size": 70469,
@@ -2389,6 +2569,10 @@
    "size": 73966,
    "sha256": "a8d70cf46913d0b81d98d4e2afdb7177ddecbc99a7f088e8323f425031502cf9"
   },
+  "textures/landmarks/thaprua/face3E_v4.jpg": {
+   "size": 76120,
+   "sha256": "277bd2a15ef2f8a89fe3dc0ca6bcd2a7407321112e2e2bbaa5092fdef2d64072"
+  },
   "textures/landmarks/thaprua/face3N_v1.jpg": {
    "size": 50189,
    "sha256": "a0d78df6325f918459cb59dc3fec19329e9511e1b751be477f23226a275356ea"
@@ -2400,6 +2584,10 @@
   "textures/landmarks/thaprua/face3N_v3.jpg": {
    "size": 51710,
    "sha256": "88d87ab638621bb75c37fc3d9a193a69bf6995b9e52024bb3952fecc43e4cd59"
+  },
+  "textures/landmarks/thaprua/face3N_v4.jpg": {
+   "size": 51613,
+   "sha256": "72e57f1a5bcc958d813b9ce4ef03e92450bfc37bae6f50b14aca9b60303c33f7"
   },
   "textures/landmarks/thaprua/face3S_v1.jpg": {
    "size": 49659,
@@ -2413,6 +2601,10 @@
    "size": 49225,
    "sha256": "d9419fc98b24af4677d9426e7f76dc84ff077dc1fde195bf2a31b381e9b0fdc2"
   },
+  "textures/landmarks/thaprua/face3S_v4.jpg": {
+   "size": 51448,
+   "sha256": "a11ed675f027b5e2dd26387c79473d645df2c17465804fd60c678a77a855b734"
+  },
   "textures/landmarks/thaprua/face3W_v1.jpg": {
    "size": 72171,
    "sha256": "06df914d1903fd0b0dd2710962c886b377eb3c6b70e3dddf4f89b1ae00ef1db2"
@@ -2424,6 +2616,10 @@
   "textures/landmarks/thaprua/face3W_v3.jpg": {
    "size": 73059,
    "sha256": "c2da0d6d0b6a394a53f4eb819b4996c3f3ab5a5b922a5abca726042f6a1203cc"
+  },
+  "textures/landmarks/thaprua/face3W_v4.jpg": {
+   "size": 76473,
+   "sha256": "a356ab7a7e06f8eb964da9a6dfe057b83b3066f3fb10f701b499b1e8dea28252"
   },
   "textures/landmarks/thaprua/face4E_v1.jpg": {
    "size": 31444,
@@ -2437,6 +2633,10 @@
    "size": 32034,
    "sha256": "9f937e18d4f9abb6d589cd688294eb2843cef4dbc94875196c445241958f51fa"
   },
+  "textures/landmarks/thaprua/face4E_v4.jpg": {
+   "size": 30238,
+   "sha256": "68f1107a345e47a4263e73eef5d19dd0cb0926adc80676b3ccf3cef33ba61401"
+  },
   "textures/landmarks/thaprua/face4N_v1.jpg": {
    "size": 21332,
    "sha256": "b9d0a07354c86342d56fbbcd0d837f85e1277467c09059c2476d8f3e1653a979"
@@ -2448,6 +2648,10 @@
   "textures/landmarks/thaprua/face4N_v3.jpg": {
    "size": 23040,
    "sha256": "d2d3f5e0b8df11e4896c9c9c19b7777438331e4a66c6e262092d9824979560b8"
+  },
+  "textures/landmarks/thaprua/face4N_v4.jpg": {
+   "size": 22166,
+   "sha256": "ef4d75f74a2bd35501aad548721b8b5b713cc1a17c1bf4539d2bdc7a0a7cb1e0"
   },
   "textures/landmarks/thaprua/face4S_v1.jpg": {
    "size": 21324,
@@ -2461,6 +2665,10 @@
    "size": 22831,
    "sha256": "790883b547f950a6cd438fb7657b10dd4c256c735443197c04ba583379e95bbd"
   },
+  "textures/landmarks/thaprua/face4S_v4.jpg": {
+   "size": 22630,
+   "sha256": "d6e612c274b7096eae0aa0cd23ae0e10f0d88521443f9f63ad23825f264bb0dc"
+  },
   "textures/landmarks/thaprua/face4W_v1.jpg": {
    "size": 31568,
    "sha256": "5c5f8dffe90a7d867686b1e98716cc1f35d3fc5c4f2b85036a7a55d98e268766"
@@ -2472,6 +2680,10 @@
   "textures/landmarks/thaprua/face4W_v3.jpg": {
    "size": 31251,
    "sha256": "47a35f4d217d2745fda494ee2a0ddedc11a6a7c95ed348a7f1e12e1e5fe06acf"
+  },
+  "textures/landmarks/thaprua/face4W_v4.jpg": {
+   "size": 30797,
+   "sha256": "0813d8fbb8561241418ec7d85eb7def004afec1de1badb5ef3efcba572dc6699"
   },
   "textures/landmarks/thaprua/inner_v1.jpg": {
    "size": 241482,
@@ -2485,6 +2697,10 @@
    "size": 178762,
    "sha256": "48de4caefcdd507636a782e66dd9afe97ac2f53ccfb345214f3878fd002f7815"
   },
+  "textures/landmarks/thaprua/inner_v4.jpg": {
+   "size": 208911,
+   "sha256": "3b59709546b72677aed8214e328ca8748fac3ac3694bedd67c25389227c79f50"
+  },
   "textures/landmarks/thaprua/plain_v1.jpg": {
    "size": 300439,
    "sha256": "9ff918b4dd4bdb88c1350db8612e8854f8ae3b27da7949e64260c1d15534ffc8"
@@ -2496,6 +2712,10 @@
   "textures/landmarks/thaprua/plain_v3.jpg": {
    "size": 263100,
    "sha256": "fc2645b7726c6911b3ecd650250f9554337e6d8ad09bbf2b7d1233732b4eb13b"
+  },
+  "textures/landmarks/thaprua/plain_v4.jpg": {
+   "size": 298663,
+   "sha256": "404e1a0f8c54212f05054d9d06066659a9db5380125afffce2707f8e1f46c3b2"
   },
   "textures/landmarks/thaprua/reed_v1.png": {
    "size": 26124,
@@ -3057,6 +3277,22 @@
    "size": 28392,
    "sha256": "55a875f840a89762518e37fd0eace878d65c45b9599b1d110b1bb24a4b53aef6"
   },
+  "textures/landmarks/tinted/Concrete034_141312_256.jpg": {
+   "size": 3441,
+   "sha256": "ee3e71a027b0e5d757633b70552b41c0ff1f18cdb972acbdded7b847f0199191"
+  },
+  "textures/landmarks/tinted/Concrete034_1b1b1c_256.jpg": {
+   "size": 4204,
+   "sha256": "f9e831eabcde6c5ded1b84b6334b5e5e89796b2336ab63f60b9e60ce654272cd"
+  },
+  "textures/landmarks/tinted/Concrete034_1e1e1f_256.jpg": {
+   "size": 4663,
+   "sha256": "fc821f03fdfcc1f17ec7ea6691b222fc141557e743c2cb2bed1387d69cdf881a"
+  },
+  "textures/landmarks/tinted/Concrete034_24221f_256.jpg": {
+   "size": 5185,
+   "sha256": "cabf2a4edd0cc07de3ba6d3cd3086d79c9d3c08331a80a3d07d98b750cda267e"
+  },
   "textures/landmarks/tinted/Concrete034_2a2622_256.jpg": {
    "size": 5686,
    "sha256": "8e962573579f6a32d55aa41f7bc18837375db583f27206789e06b1f16adec390"
@@ -3064,6 +3300,14 @@
   "textures/landmarks/tinted/Concrete034_2a2622_512.jpg": {
    "size": 22874,
    "sha256": "5b85eec2fd52a82ed1e098ab74939594fb367cdac7fb5f4e44909309998649f4"
+  },
+  "textures/landmarks/tinted/Concrete034_2c2c2d_256.jpg": {
+   "size": 5911,
+   "sha256": "3113add6121bc65084ee339ab00d163a694f0088f570aaeffc796d5218014201"
+  },
+  "textures/landmarks/tinted/Concrete034_2d2a26_256.jpg": {
+   "size": 5811,
+   "sha256": "2926917a5f72e2d6c47462f2c1ffc61fe71271584b9a2febf39313cdae6e4d7e"
   },
   "textures/landmarks/tinted/Concrete034_322f2d_256.jpg": {
    "size": 6053,
@@ -3077,6 +3321,10 @@
    "size": 24974,
    "sha256": "968db20745fed191ea558492290311c4b288ed66121beac6f7de1f84c5d77222"
   },
+  "textures/landmarks/tinted/Concrete034_37332e_256.jpg": {
+   "size": 6452,
+   "sha256": "eaec95d8435e7367bc7083fa5c89dcb1e9254f919daee2137899775806aefadf"
+  },
   "textures/landmarks/tinted/Concrete034_373735_256.jpg": {
    "size": 6853,
    "sha256": "6e51cf8e02e11f28ab70ecbc5f3c41acf60e3f09ab5724e84982c75d1b65d8a1"
@@ -3085,9 +3333,37 @@
    "size": 28502,
    "sha256": "d6519e5a546d387b93c330cbae9396ee993d7afda4fd22c4b8aa5818d38739c0"
   },
+  "textures/landmarks/tinted/Concrete034_39393a_256.jpg": {
+   "size": 7032,
+   "sha256": "809ccbbda08f63f584a337c5413d2fbd161a765f43103981507f5cc12639eeb3"
+  },
   "textures/landmarks/tinted/Concrete034_3e403e_1024.jpg": {
    "size": 65184,
    "sha256": "7b01e1cd1e4914cc70f1e3b5404b2f121a72177894421b6e6f5c46e9543bde04"
+  },
+  "textures/landmarks/tinted/Concrete034_423e37_256.jpg": {
+   "size": 7255,
+   "sha256": "1c2b707ad6b0ff6476ffaa36c7d2513695235054711427f7f02ea2f27bb221c3"
+  },
+  "textures/landmarks/tinted/Concrete034_424242_256.jpg": {
+   "size": 7672,
+   "sha256": "49f811aa6400d336b7087ad4ca1abbb4a28964110b184a948018fdf206e55b2a"
+  },
+  "textures/landmarks/tinted/Concrete034_483c30_256.jpg": {
+   "size": 7314,
+   "sha256": "98718b833d50917dbace92ce90259eef954414f1837ef8dae0cc7e8cf94a36a5"
+  },
+  "textures/landmarks/tinted/Concrete034_4c4841_256.jpg": {
+   "size": 8114,
+   "sha256": "8dbf94086fbdc9df778116ebb71cd37b90e4819f36d2df405efee254c74ce694"
+  },
+  "textures/landmarks/tinted/Concrete034_504638_256.jpg": {
+   "size": 8250,
+   "sha256": "749d8b67e83a703dac3ffdba4cfb1da11f38c4e85246a83e47ac9a7ff7080cc8"
+  },
+  "textures/landmarks/tinted/Concrete034_504f4c_256.jpg": {
+   "size": 8635,
+   "sha256": "7def16b5db8ab419db3a854ec717fd97a4c891813ec7b2776cb7b4cd6c2c48d7"
   },
   "textures/landmarks/tinted/Concrete034_52504c_256.jpg": {
    "size": 8715,
@@ -3096,6 +3372,10 @@
   "textures/landmarks/tinted/Concrete034_52504c_512.jpg": {
    "size": 36981,
    "sha256": "ab594d910c4f54ac99cea1a3db8d4dab865a445363d4d1acf89ef0966bdd2c88"
+  },
+  "textures/landmarks/tinted/Concrete034_565552_256.jpg": {
+   "size": 9058,
+   "sha256": "ebbfc0ffd054f6717523a29c74690c8ff5d705dd34bd44cfdc777df72101a787"
   },
   "textures/landmarks/tinted/Concrete034_565650_1024.jpg": {
    "size": 80845,
@@ -3117,6 +3397,10 @@
    "size": 40451,
    "sha256": "9a7b502eeeb943a036cc7bcdd9bb3210d83efcd4b54d56c6ef2239b4e585f1c5"
   },
+  "textures/landmarks/tinted/Concrete034_64615c_256.jpg": {
+   "size": 10029,
+   "sha256": "441e84129cc387198abc2afbe6aedb547afd8375345b81e5c607ac3ca0e7ba0d"
+  },
   "textures/landmarks/tinted/Concrete034_6e6e6c_256.jpg": {
    "size": 10665,
    "sha256": "75408e01a852d273a5c664a017582de58c2be689f4fdad37f00340d886923342"
@@ -3133,6 +3417,10 @@
    "size": 62656,
    "sha256": "5ebbfae6d25cc883b30ab507970bdcf247efecd8a5e83ccaf7f798394f9991e5"
   },
+  "textures/landmarks/tinted/Grass004_4b553c_256.jpg": {
+   "size": 26466,
+   "sha256": "c45407347880d017243e49f531941d1c9a7c8ba07aca99f14188e9091061d920"
+  },
   "textures/landmarks/tinted/Grass004_512.jpg": {
    "size": 127463,
    "sha256": "58312b27d9c20cee42703bf20b1c0bf6c4d36bde700a55bef16b742c263292d7"
@@ -3148,6 +3436,14 @@
   "textures/landmarks/tinted/Grass004_968e55_512.jpg": {
    "size": 155795,
    "sha256": "65ade2f75f9cf03aa466ce679cdbd9daa0ae0cc89381780f69ec8cc3bc237cc7"
+  },
+  "textures/landmarks/tinted/Grass004_m101e0a_256.jpg": {
+   "size": 19287,
+   "sha256": "fb0a4be4cf95558808cbf503224a2276fe1d9fc3dbd150ddbb9ee398adb34d1c"
+  },
+  "textures/landmarks/tinted/Grass004_m283116_512.jpg": {
+   "size": 113730,
+   "sha256": "c3eaa6b2ffeb782549e6f1561eab237b34e9cf0559123921f66c338e78e83ec2"
   },
   "textures/landmarks/tinted/Grass004_nor_256.jpg": {
    "size": 24031,
@@ -3168,6 +3464,10 @@
   "textures/landmarks/tinted/Planks012_141a17_512.jpg": {
    "size": 28274,
    "sha256": "a08232cb19817149a5a7865d9dc13913657a27b4934fb3fa6a8b80756616818b"
+  },
+  "textures/landmarks/tinted/Planks012_1e1611_256.jpg": {
+   "size": 7378,
+   "sha256": "e1a5933f6678c212666e18400ac55ff2411baa1fe3b6d51b78cb29db073706b6"
   },
   "textures/landmarks/tinted/Planks012_203928_256.jpg": {
    "size": 10689,
@@ -3192,6 +3492,14 @@
   "textures/landmarks/tinted/Planks012_aa110c_1024.jpg": {
    "size": 254221,
    "sha256": "1d39d175b5a84c2aa33392be5fbf9138d71bb2589e502e4845315464eb910b2e"
+  },
+  "textures/landmarks/tinted/Planks012_m142d1e_256.jpg": {
+   "size": 16415,
+   "sha256": "2a86dbf6d4c4f8efdd52c00fe37420fb46f1cd74431c986186cdeb9a9fc095e7"
+  },
+  "textures/landmarks/tinted/Planks012_m1b211e_256.jpg": {
+   "size": 14477,
+   "sha256": "0cd39804a9c3c2bf3935d3178548e9e4798689c2e0381ebb648d815817eb557e"
   },
   "textures/landmarks/tinted/Planks012_nor_256.jpg": {
    "size": 20647,
@@ -3241,9 +3549,17 @@
    "size": 373500,
    "sha256": "d8bd572af3cff28a83c63b32e6930b2f3e5e2e5712324e058c00ba02d480f889"
   },
+  "textures/landmarks/tinted/Plaster003_504f4c_256.jpg": {
+   "size": 16968,
+   "sha256": "f9daa088ec0b12c48de51dd3266f343f5526b5dfbfd86455a0e7499cd8be787a"
+  },
   "textures/landmarks/tinted/Plaster003_534c33_256.jpg": {
    "size": 16613,
    "sha256": "ffe02b86a2a0e0444c4c139bc420d9052bcb8fe1218dc616d62b1061c51b996b"
+  },
+  "textures/landmarks/tinted/Plaster003_56342d_256.jpg": {
+   "size": 14277,
+   "sha256": "f47e4e1b7fc4ee84ec70eb25392814ebba18f5e1b1affbab803bdc39cb8a079b"
   },
   "textures/landmarks/tinted/Plaster003_563c2e_256.jpg": {
    "size": 15114,
@@ -3273,6 +3589,10 @@
    "size": 93318,
    "sha256": "86341a25a9233f1d864c018b57215d44105cfdbccef1bc2f33a9a75386648c01"
   },
+  "textures/landmarks/tinted/Plaster003_605d55_256.jpg": {
+   "size": 19021,
+   "sha256": "cec4e884bfd943df02cf63304876863f3256aa85f09ff18620740d9206599f06"
+  },
   "textures/landmarks/tinted/Plaster003_605f5b_256.jpg": {
    "size": 19121,
    "sha256": "0d42988bec0dcaae14b075b3e7e878ac0d08b62c5ba973840ede86e905223d6c"
@@ -3297,6 +3617,10 @@
    "size": 95788,
    "sha256": "373ca92496ce8ad009eca353bd66336a1455ab7046eabdc1e8b61135fb6b2ab1"
   },
+  "textures/landmarks/tinted/Plaster003_645639_256.jpg": {
+   "size": 18246,
+   "sha256": "7e695a59b81b3c9667aad39feec4655a1d94f895a6321a4b984b90172ecd43f1"
+  },
   "textures/landmarks/tinted/Plaster003_64593c_256.jpg": {
    "size": 18523,
    "sha256": "53e13242046dc677880516c6d795198b8b0a774cbaa4b7b55c16a340a9b8253c"
@@ -3312,6 +3636,18 @@
   "textures/landmarks/tinted/Plaster003_66502a_512.jpg": {
    "size": 92785,
    "sha256": "960f1c9973e64787b400ce4e15ff479e9a6bf9f6da7a4119d35227e334c18656"
+  },
+  "textures/landmarks/tinted/Plaster003_665f50_256.jpg": {
+   "size": 19248,
+   "sha256": "3a60473d5a20ca163189a26bcde9fa630bfcf21a69befc26cf8a04b1267fbd86"
+  },
+  "textures/landmarks/tinted/Plaster003_67593c_256.jpg": {
+   "size": 18831,
+   "sha256": "7574329f413ff3c3fcbf8bb0a29653572a9aa0a9ebde09dacbfc84d2ec60dc9d"
+  },
+  "textures/landmarks/tinted/Plaster003_676560_256.jpg": {
+   "size": 20071,
+   "sha256": "520d4eaeb6021da7912071f47cb4ff60654a665c8b0028ca97c57d6ce1112097"
   },
   "textures/landmarks/tinted/Plaster003_686661_256.jpg": {
    "size": 20163,
@@ -3336,6 +3672,46 @@
   "textures/landmarks/tinted/Rock030_nor_512.jpg": {
    "size": 158676,
    "sha256": "81b98390bfb94b2fce2871a4a268b741b8382248142abcb07abb1d13b1969dd1"
+  },
+  "textures/landmarks/tinted/RoofTilesVar_2c261a_256.jpg": {
+   "size": 5909,
+   "sha256": "b912ca8d3e0457fb95c0e9fd3b78565410d0c77151ba06414a7051698b131c07"
+  },
+  "textures/landmarks/tinted/RoofTilesVar_3e322e_1024.jpg": {
+   "size": 79682,
+   "sha256": "1f3845c2500ab3c69a23aac8da677e106fa21cdefeb7790f08d9753ed99e5996"
+  },
+  "textures/landmarks/tinted/RoofTilesVar_563226_256.jpg": {
+   "size": 8254,
+   "sha256": "f28b5f809eed0b2d3ae92340df2e6d07b284a8c1d58146841552a5b9d8bb2915"
+  },
+  "textures/landmarks/tinted/RoofTilesVar_5e3627_256.jpg": {
+   "size": 8715,
+   "sha256": "3d30b2a9e2d2c62ede067a4d74c74c7396cb5adc136e4ba7c7476d0f6917e8ea"
+  },
+  "textures/landmarks/tinted/RoofTilesVar_m211e1c_256.jpg": {
+   "size": 8515,
+   "sha256": "00a503fcaa5beab8bb874f0be67d2a58e61d53b01e7de6f13be285a28fd372a3"
+  },
+  "textures/landmarks/tinted/RoofTilesVar_m252526_256.jpg": {
+   "size": 9246,
+   "sha256": "79edd835ba365a3e8c1b8e0bd07face51c02fbe32902c78ff62fc2b33922bcb5"
+  },
+  "textures/landmarks/tinted/RoofTilesVar_m281f1a_1024.jpg": {
+   "size": 92225,
+   "sha256": "556e4cc1d375e19cfe04fa79223df497a4e53d4ab882ede01440e432d7e680a0"
+  },
+  "textures/landmarks/tinted/RoofTilesVar_m2e2d2a_1024.jpg": {
+   "size": 100561,
+   "sha256": "7108a780b55de21823fc13e43408127d82c7725f9faf598439a216b6c2feb211"
+  },
+  "textures/landmarks/tinted/RoofTilesVar_nor_256.jpg": {
+   "size": 17535,
+   "sha256": "a3de3ee561ed4c5c7fc492139da05bfdabf87e49c58a139e47e94686e9ec8ef4"
+  },
+  "textures/landmarks/tinted/RoofTilesVar_nor_512.jpg": {
+   "size": 62111,
+   "sha256": "a44949426274f9e2f3ea8a524076f77a018842d736814c46311b24d8704dc3c2"
   },
   "textures/landmarks/tinted/RoofingTiles006_1e2024_256.jpg": {
    "size": 4460,
@@ -3393,6 +3769,30 @@
    "size": 7318,
    "sha256": "0f1ae3ed021dbbf3a1e3af537ba8e325613ed0cefd87e29db7d16c8f41f0a11d"
   },
+  "textures/landmarks/tinted/RoofingTiles006_m211e1c_256.jpg": {
+   "size": 6896,
+   "sha256": "effdc5a00442cadf8c63089c698035b98810e051d400c6edcabd70b792f6ae01"
+  },
+  "textures/landmarks/tinted/RoofingTiles006_m242629_256.jpg": {
+   "size": 7763,
+   "sha256": "c34ea4a3058da015b8fea6e9b1a40dbd7558df4d2d865f13bfd4a54c1faac323"
+  },
+  "textures/landmarks/tinted/RoofingTiles006_m252526_256.jpg": {
+   "size": 7606,
+   "sha256": "52590f3435a216444833944e7bf5277911816816ddca030baa86e6fff42f65f4"
+  },
+  "textures/landmarks/tinted/RoofingTiles006_m281f1a_1024.jpg": {
+   "size": 71491,
+   "sha256": "22a658f01382c21b45bd73da6089b04ec0a58e375a04915860485c942881a62b"
+  },
+  "textures/landmarks/tinted/RoofingTiles006_m2c2f35_256.jpg": {
+   "size": 8683,
+   "sha256": "481f69232b57f92fcc2c0eab0e888bdd1ba93e627b3a729142b2f8ed10c24188"
+  },
+  "textures/landmarks/tinted/RoofingTiles006_m2e2d2a_1024.jpg": {
+   "size": 85424,
+   "sha256": "9abd5e502619fbd35a345f6748608f88e0eede64e0328a90e11d78bdd4653b99"
+  },
   "textures/landmarks/tinted/RoofingTiles006_nor_256.jpg": {
    "size": 16876,
    "sha256": "b7d9b3a1c6e4f4a62029c9f1edb6a095919f1593db683f5ba844919c945d3de1"
@@ -3404,6 +3804,10 @@
   "textures/landmarks/tinted/leafcard.png": {
    "size": 10438,
    "sha256": "0b505074da68595030cbcc2857bafee130018dc7bb4999fd7f3e9049e48f5c0a"
+  },
+  "textures/landmarks/tinted/leafcardlit.png": {
+   "size": 10498,
+   "sha256": "331a7bd644e977ab9ffa9630e82399fc110d6f5e6eb4f5e01c2df8808ec560b9"
   },
   "textures/pavement/diff.jpg": {
    "size": 1814783,

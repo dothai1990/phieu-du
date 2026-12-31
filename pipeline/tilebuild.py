@@ -119,6 +119,7 @@ def use_style(rc):
     """Bind the region style (pipeline/styles/<rc.style>.py) in every module that reads one."""
     BG.use_style(rc.style)
     T.use_style(rc.style)
+    W.use_style(rc.style)
 
 
 def set_osm(rc, t):
@@ -195,7 +196,7 @@ def step_cells(rc, t, wd):
         S = C.Soup(); D = C.Soup(); NS = C.Soup(); KS = C.Soup(); props = []     # KS: D31 facade clutter (clutter.py)
         for l in ll:
             if l["whole"]:
-                C.gen_building(S, l["b"], D)
+                C.gen_building(S, l["b"], D, l)         # lot= like build_city.step_cells: data colour + shopfront spec (2026-12-29)
             else:
                 BG.gen_lot(S, l, grid, rg)
                 ND.lot_detail(NS, l, grid, rg)
@@ -261,11 +262,17 @@ def step_wires(rc, t, wd):
     P = load_prep(wd)
     cdir = cells_dir(wd)
     clean(cdir, r"^(Wire_|Side_|Near_.*_ClutW\.npz$)")                # D31 clutter: Near_<cell>_ClutW too
+    use_style(rc)
     Z.configure(rc)
     x0, y0, x1, y1 = rect_b(t)
-    spans = []
+    spans, lamps = [], []
     nw = {}                                          # D31 clutter: pole tangles / extra cables (near layer)
-    bk, sd = W.build(P["roads"], P["buildings"], (x0 - WIRE_PAD, y0 - WIRE_PAD, x1 + WIRE_PAD, y1 + WIRE_PAD), P["lake"], own=TL.rect_of(t), spans_out=spans, near_out=nw)
+    clip = None
+    if rc.id == "ha-noi":                            # 2026-12-30: v1 exists only inside geo.BBOX; Old Quarter poles / lamps beyond it would break check_tiles (Detail)
+        import geo as GEO
+        cx0, cy0 = GEO.to_blender(GEO.BBOX[0], GEO.BBOX[1])[:2]; cx1, cy1 = GEO.to_blender(GEO.BBOX[2], GEO.BBOX[3])[:2]
+        clip = (cx0, cy0, cx1, cy1)
+    bk, sd = W.build(P["roads"], P["buildings"], (x0 - WIRE_PAD, y0 - WIRE_PAD, x1 + WIRE_PAD, y1 + WIRE_PAD), P["lake"], own=TL.rect_of(t), spans_out=spans, near_out=nw, lamps_out=lamps, clip=clip)
     mine = tile_cells(t)
     sd = clip_soups(sd, (x0, y0, x1, y1), t)          # sidewalks of every facade in the window, cut at the rect (not kept by facade midpoint)
     n = 0
@@ -273,6 +280,7 @@ def step_wires(rc, t, wd):
         for c, S in sorted(d.items()):
             if c in mine:                            # poles / drop cables / spans already are (own=rect); parked bikes by position; sidewalks already cut (clip_soups)
                 S.save(os.path.join(cdir, (G.cell_name("Near", c) + "_ClutW" if pre == "NearW" else G.cell_name(pre, c)) + ".npz")); n += S.n_tris()   # D31 clutter: Near_<cell>_ClutW
+    TL.write_atomic(os.path.join(wd, "lamps_debug.json"), TL.dump_json([[round(l["x"], 3), round(l["y"], 3), l["kind"]] for l in lamps]))      # bikes_place obstacles
     TL.write_atomic(os.path.join(wd, "wires_debug.json"), TL.dump_json(sorted(spans)))      # (road id, sample index, start x, y, end x, y) of every span this tile wrote
     log(TL.tkey(t), "wires/sidewalk tris", n, "spans", len(spans))
 
@@ -281,8 +289,9 @@ def trees_gen():
     """Id of the tree recipe (sources that shape the trees + the style file): neighbours' trees are trusted as `occupied` only when built with the same recipe."""
     import hashlib
     h = hashlib.sha256()
-    for f in ("trees.py", "roadmask.py", "osmdata.py", "groundgen.py", os.path.join("styles", "hanoi.py")):
-        h.update(f.encode()); h.update(open(os.path.join(HERE, f), "rb").read())
+    for f in ("trees.py", "treelow.py", "tree_lowfoliage.json", "roadmask.py", "osmdata.py", "groundgen.py", "wires.py", "lamps.py", "zone.py", os.path.join("styles", "hanoi.py"), os.path.join("..", "data", "raw", "landmarks", "ha-noi", "road_clear.json")):
+        if os.path.exists(os.path.join(HERE, f)):             # road_clear.json may be absent (deleting it = old roads)
+            h.update(f.encode()); h.update(open(os.path.join(HERE, f), "rb").read())
     return h.hexdigest()[:8]
 
 

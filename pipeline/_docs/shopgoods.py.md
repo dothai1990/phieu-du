@@ -5,3 +5,4 @@ Nội thất cửa hàng cho lớp near-detail: thay dải tối trống bằng 
 - Bảng màu: SILK, CARTON, PLASTIC, FOOD, PAPER, JEWEL (`PALS`). Ngân sách ~120-260 tam giác / cửa hàng mở.
 - Gọi từ: `signage._edge_life`. Dùng: `prim`, `propmodels`. Loại hàng chọn ở `facadestyle.goods_for` (theo tên phố).
 - Trong `GEN_FILES` của build_city.py.
+- 2026-12-30: bảng màu hàng bạc bớt (`_fade`), quần áo treo thành hình áo (vai hẹp, gấu rộng, chân sẫm), nan cửa cuốn bẩn dần về chân.

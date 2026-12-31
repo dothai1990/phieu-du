@@ -14,6 +14,7 @@ Mã game (ES modules, không build step). Tài liệu từng file: `_docs/<file>
 | `maxfx.js` | Hiệu ứng riêng mức Tối đa (tia nắng, DOF) |
 | `nearfx.js` | Lắp bóng tiếp xúc + TAA vào chuỗi hậu kỳ theo mức (Cao/Tối đa) |
 | `contactshadow.js` | Pass bóng tiếp xúc trên màn hình (tia ngắn về phía nắng trong depth) |
+| `prof.js` | Bảng đo tải `?prof=1`: GPU ms từng lượt vẽ, lượt vẽ, tam giác, nút Chép |
 | `taa.js` | Pass khử răng cưa theo thời gian (lệch camera, chiếu ngược, kẹp láng giềng) |
 | `assets.js` | Đọc manifest, nạp glb, gộp tile, tách lưới va chạm |
 | `world.js` | BVH va chạm, raycast lưới 64 m; `addMesh/addTile/removeTile` cho tile |
@@ -39,6 +40,7 @@ Mã game (ES modules, không build step). Tài liệu từng file: `_docs/<file>
 | `glass.js` | Nhà hiện đại mặt kính (chuỗi GLSL cho buildingmat.js): tường kính liền / dải cửa / cửa lỗ, kính màu, khung, rèm, bụi, phòng sau kính (khe xa của interior.js), phản chiếu nhà bên kia đường; `?glass=0` mã cũ ([_docs/glass.js.md](_docs/glass.js.md)) |
 | `frenchfacade.js` | Bộ mặt tiền Pháp (trụ, gờ, đầu vòm, lan can, tầng trệt dãy vòm) + nhà ống hiện đại (ốp gạch/tấm nhôm, cửa nhôm kính, ban công kính, biển) cho buildingmat.js; mã `_BA.y` 6/7; `?fkit=0` mã cũ ([_docs/frenchfacade.js.md](_docs/frenchfacade.js.md)) |
 | `walldetail.js` | Chi tiết ảnh nhìn gần cho tường + vỉa hè/nhựa đường (mảng texture ambientCG, lát lục giác), kính hiện đại có tấm/đố |
+| `wallwear.js` | Ố bẩn, vết dán, chống lặp cho tường/mái nhà thường (2026-12-30, mặc định tắt, `?wallx=1` bật) |
 | `water.js` | Mặt hồ, phản chiếu |
 | `ui.js` | Giao diện (menu, chất lượng, phím, nguồn dữ liệu, gợi ý biên) |
 | `selftest.js` | Bài tự kiểm tra (`?selftest=1`) |

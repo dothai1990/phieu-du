@@ -27,7 +27,9 @@ import { NearDetail } from './neardetail.js';
 import { initFacadeAtlas, useAtlasOnNear } from './facadeatlas.js';
 import { RoofProps } from './props.js';
 import { Bikes } from './bikes.js';
+import { patchLandmarkGlass } from './glass.js'; // 2026-12-30 t1230: GLASS2 look on landmark M_IcoGlass (?lmglass=0 = old)
 import { chooseStart, skipStart, wireWhereLink } from './startscreen.js'; // D29 start screen
+import { Places } from './places.js'; import { Gallery } from './gallery.js'; import { LeaveGuard } from './leaveguard.js'; // D32
 
 const params = new URLSearchParams(location.search);
 if (params.has('selftest')) performance.setResourceTimingBufferSize(4000); // selftest lists the fetched files (the default buffer holds 250)
@@ -52,6 +54,8 @@ app.stage = stage;
   const ext = gl.getExtension('WEBGL_debug_renderer_info');
   app.glRenderer = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'unknown';
 }
+// 2026-12-31 maxperf: ?prof=1 = per-pass GPU ms overlay + copy button (prof.js, loaded only then)
+if (params.get('prof') === '1') import('./prof.js').then((m) => m.installProf(app)).catch((e) => console.warn('prof:', e?.message || e));
 
 // perf A/B switches: refl=0 (no mirror pass), shadow=0, dpr=<n>
 if (params.get('refl') === '0') for (const k in CFG.quality) CFG.quality[k].reflection = false;
@@ -64,6 +68,9 @@ ui.onQuality = (q) => { quality = q; localStorage.setItem('hoguom.quality', q); 
 
 const world = new World();
 const input = new Input(canvas);
+const places = new Places(), gallery = new Gallery(places); // D32: place names + photo gallery (gallery open = flight holds)
+const guard = new LeaveGuard({ playing: () => state === 'play' || state === 'pause' }); // D32: Ctrl+W guard
+app.places = places; app.gallery = gallery;
 const pigeon = new Pigeon();
 let characters = null, charId = null, charBusy = false;
 let grassOn = false;
@@ -146,6 +153,8 @@ async function init() {
     landmarks = (feats?.landmarks || assets.landmarks).scene;
     app.landmarkLods = landmarkLods(landmarks, +(params.get('lmlod') || 180)); // before prepareStatic (matrices freeze there)
     prepareStatic(landmarks, { castAll: true });
+    patchLandmarkGlass(landmarks);
+    quantizeVertexColors(landmarks); // baked weathering colours: Float32 RGBA -> Uint8 normalized (~4x less GPU memory)
     scenery.add(landmarks);
   }
   let treeGroup = null;
@@ -213,7 +222,8 @@ async function init() {
     list = world.collect(cr, (m) => !isNoCol(m));
   } else {
     // *_NoCol = small detail meshes (wires, AC units, signs, plants): drawn, never collided
-    list = world.collect(scenery, (m) => !m.userData.renderOnly && !isNoCol(m) && !/^water/i.test(m.name) && !/^Tree/.test(m.name) && !/^Lake/.test(m.name));
+    // instanced templates (tree impostors 'lieu_v0_bark', grass) sit at the origin: as colliders they made invisible walls in the lake (flybot 12-31)
+    list = world.collect(scenery, (m) => !m.userData.renderOnly && !isNoCol(m) && !m.geometry?.isInstancedBufferGeometry && !/^water/i.test(m.name) && !/^Tree/.test(m.name) && !/^Lake/.test(m.name));
   }
   await world.register(list, (p) => ui.setProgress(0.72 + p * 0.25));
 
@@ -231,7 +241,7 @@ async function init() {
     if (assets.props && params.get('props') !== '0') {
       roofProps = new RoofProps(assets.props, null);
       stage.scene.add(roofProps.root);
-      stage.onQuality((q) => { roofProps.setQuality(q); setRoofProps(true, ...roofProps.paintRange()); });
+      stage.onQuality((q) => { roofProps.setQuality(q); if (CFG.quality[q]?.propsFar && params.get('propfar') !== '0') roofProps.far = CFG.quality[q].propsFar; setRoofProps(true, ...roofProps.paintRange()); });
       setRoofProps(true, ...roofProps.paintRange());
       lake?.reflectionHide.push(roofProps.root);
     }
@@ -346,8 +356,10 @@ async function init() {
     let b = rg ? new TileMaskBounds(rg.tiles, rg.tile || 200, CFG.bounds.inset, clip) : boundsFromManifest(assets.manifest);
     if (!b) { const bb = new THREE.Box3().setFromObject(scenery), i = CFG.bounds.inset; if (!bb.isEmpty()) b = { x0: bb.min.x + i, x1: bb.max.x - i, z0: bb.min.z + i, z1: bb.max.z - i }; }
     player.setBounds(b);
+    if (clip) stage.setRegionEdge(clip); // 2026-12-29: fog toward the data rim + fog-coloured ground skirt (stage.js; ?edge=0 off)
   }
   app.player = player; app.lake = lake;
+  places.load(regionInfo?.id || params.get('region') || 'ha-noi'); // D32 (silent when the region has no places.json)
 
   stage.setQuality(quality);
 
@@ -598,15 +610,21 @@ function start() {
 function pause() {
   if (state !== 'play') return;
   state = 'pause';
+  gallery.close(); places.reset();
   input.enabled = false;
   input.keys.clear();
   ui.mode('pause');
 }
 
-input.onLockLost = () => pause();
+places.onChange = (p) => gallery.setNear(p);
+gallery.onOpen = () => { input.keys.clear(); input.consume(); input.unlock(); };
+gallery.onClose = () => { input.keys.clear(); input.consume(); if (state === 'play') input.lock(); };
+input.onLockLost = () => { if (!gallery.open) pause(); };
 document.getElementById('btnResume').addEventListener('click', start);
 input.onKeyPress = (code) => {
   if (code === 'KeyH') ui.panel('hints');
+  else if (code === 'KeyP' && state === 'play') gallery.show();
+  else if (code === 'KeyF') guard.toggleFullscreen();
   else if (code === 'KeyR' && state === 'play') placePlayerDefault();
   else if (code === 'Escape' && state === 'play' && !input.locked) pause();
 };
@@ -645,7 +663,7 @@ function tick(now) {
   const held = !!stream && state === 'play' && !stream.isReady(player.pos.x, player.pos.z);
   app.streamHeld = held;
   if (state === 'play' && !frozenCam) {
-    if (!held) { player.update(dt); }
+    if (!held && !gallery.open) { player.update(dt); places.update(player.pos.x, player.pos.z); }
     player.updateCamera(dt);
     stage.updateShadow(player.pos, player.pos.y);
     ui.setAlt(player.altitude);
@@ -707,3 +725,18 @@ init().then(async () => {
   window.__errors.push(String(e?.stack || e));
   ui.showError('Không tải được. Tải lại trang để thử lại.');
 });
+
+// 2026-12-30 t1230: the landmark glb bakes weathering into COLOR_0; the loader decodes it as Float32 (16 B/vertex for RGBA).
+// 8-bit normalized is plenty for dirt/mould tints and cuts ~15 MB of GPU memory to ~4 MB. ?vcq=0 keeps Float32.
+function quantizeVertexColors(root) {
+  if (new URLSearchParams(location.search).get('vcq') === '0') return;
+  const seen = new Set();
+  root.traverse((o) => {
+    const g = o.isMesh && o.geometry, a = g && g.attributes.color;
+    if (!a || seen.has(a) || !(a.array instanceof Float32Array) || a.isInterleavedBufferAttribute) return;
+    seen.add(a);
+    const src = a.array, dst = new Uint8Array(src.length);
+    for (let i = 0; i < src.length; i++) dst[i] = Math.round(Math.min(1, Math.max(0, src[i])) * 255);
+    g.setAttribute('color', new THREE.BufferAttribute(dst, a.itemSize, true));
+  });
+}

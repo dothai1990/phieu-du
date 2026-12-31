@@ -1,6 +1,6 @@
 # main.js
 
-Cập nhật: 2026-12-21 (vòng 1–4: AO, near detail, props)
+Cập nhật: 2026-12-31 (vòng 1–4: AO, near detail, props)
 
 Khởi động game: tạo Stage, nạp asset hoặc cảnh tạm, dựng hồ + va chạm + bồ câu, chạy vòng lặp, xử lý màn hình bắt đầu/tạm dừng và tham số debug.
 
@@ -70,3 +70,18 @@ Cập nhật: 2026-12-21 — `?batch=N` đặt `CFG.stream.batch`; `cam=street` 
 ## Landmark chỉ vẽ khi ô có mặt (2026-12-28)
 - `init()`: ngay sau khối `stream.onAttach/onDetach` (trước `stream.prime`) gọi `app.lmCull = installLandmarkCull(landmarks, stream)` (landmarkcull.js). `?lmcull=0` tắt (so sánh A/B). `?stream=0` (v1): `stream` null, không gọi, landmark luôn hiện.
 - `landmarkLods()` không đổi.
+
+## Tên địa điểm + bộ ảnh + chống Ctrl+W (D32, 2026-12-29)
+- Nối bằng `data/work/places_1228/patch_main.py` (7 chỗ): import `Places`/`Gallery`/`LeaveGuard`; `places.load(region)` sau khi có player; `pause()` đóng bộ ảnh + xoá tên; `places.onChange -> gallery.setNear`; mở bộ ảnh = nhả con trỏ, đóng = khoá lại khi đang bay; `onLockLost` không dừng game khi bộ ảnh đang mở; phím P (chỉ khi `state === play`) mở, F toàn màn hình; vòng khung: chim đứng yên khi `gallery.open`, `places.update(x, z)` khi bay.
+- `app.places`, `app.gallery` cho kiểm thử (`data/work/places_1228/test/gal_open.js`).
+
+## 2026-12-29
+- Sau `player.setBounds(b)`: `if (clip) stage.setRegionEdge(clip)` (sương rìa vùng + váy đất, xem stage.js.md).
+
+## 2026-12-30 (perfweb)
+- Đồ trên mái (`?stream=1`): sau `roofProps.setQuality(q)` đặt `roofProps.far = CFG.quality[q].propsFar` (Cao 300; `?propfar=0` = 400 của props.js).
+- 2026-12-30 (main, t1230): landmarks get patchLandmarkGlass (?lmglass=0 = old) and quantizeVertexColors (baked weathering COLOR_0 Float32 -> Uint8 normalized, ?vcq=0 = keep Float32).
+
+## 2026-12-31 maxperf
+- Sau khối `app.glRenderer`: `?prof=1` → `import('./prof.js')` rồi `installProf(app)` (bảng đo tải). Không cờ thì không nạp gì.
+- 2026-12-31 main: World.collect bỏ mesh InstancedBufferGeometry (mẫu cây/cỏ ở gốc tọa độ thành va chạm vô hình giữa hồ — flybot tìm ra, Opus xác nhận). Bak: data/work/t1231_flybot/bak/main.js.before_treefix.

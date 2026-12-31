@@ -1,6 +1,6 @@
 # build_city.py
 
-Cập nhật: 2026-12-23
+Cập nhật: 2026-12-31
 
 `--force <bước>` cũng vô hiệu hóa marker/đầu ra của mọi bước SAU nó (cells: xóa Bldg_/Ground_/Detail_/Wire_/Side_*.npz; trees: xóa TreeModel_*.npz), để lần chạy sau không dùng dữ liệu cũ. Thứ tự bước: tex → **ptex** → prep → base → cells → **wires** → trees → export (+ preview).
 
@@ -71,3 +71,22 @@ Hook D29 số 1+2: `tile_main` gọi `TL.build_region(rid, attribution=rc.attrib
 `C.gen_building(S, l["b"], D, l)` (lô `whole` mang `dcol` + spec); `GEN_FILES` thêm `shopgoods.py`.
 
 - 2026-12-28: GEN_FILES thêm `frenchdepth.py`.
+
+- 2026-12-29 (main): GEN_FILES += treelow.py, tree_lowfoliage.json (crown fit of trees.py reads them; a change there alone must make tiles stale).
+- 2026-12-30: `GEN_FILES` thêm `lamps.py`.
+
+## Mái thật (2026-12-31)
+`GEN_FILES` có `roofobs.py`; `_gen_id` băm thêm sidecar khi `ROOFCOL` bật.
+
+## ROOFCOL: chặn ship + dựng lại (2026-12-31, hàm trong roofobs.py)
+- `tile_main`: `guard(rid, stage)` trước khi tạo thư mục; `roofs_changed(t)` (dấu `roofcol.json` của work dir hoặc stage ≠ cờ hiện tại) → `unmark` mọi bước của ô và dựng lại, kể cả khi có `tile.done`; tắt cờ + ô chưa đánh dấu = bỏ qua như cũ (đã thử ô 0_-1: tắt→skip→bật (dựng)→skip→tắt (dựng)→skip).
+- v1: `roof_guard()` đầu `step_trees/export/near/props/tiles` (props bỏ qua khi có `PROPS_OUT`); `step_cells`/`step_nearcells` đánh dấu `data/work/cells`; `main` thấy cells lệch cờ → force từ `cells`.
+- `gen` trong tile.json không được so sánh (đổi mã pipeline vẫn không tự dựng lại ở đường này).
+
+## 1231
+`_gen_id` băm thêm `data/raw/landmarks/<vùng>/road_clear.json` -> đổi đường né công trình thì tile dựng lại.
+
+## 2026-12-31 t1231_bake (ánh sáng nướng v2, mặc định TẮT)
+`soup_to_object`: khi `gi.FINE` (`BAKE_GI2=1 BAKE_FINE=1`) chia mịn Bldg_ bằng `bakefine.refine` trước khi khử trùng đỉnh. Vân tay city/near dùng `GI.tag()` (tắt cờ = chuỗi cũ), `_gen_id` thêm `GI.tag()` khi `BAKE_GI2=1`; GEN_FILES thêm `bakefine.py`. Chi tiết: data/work/t1231_bake/README.md.
+
+- 2026-12-31: `neardepth.py` thêm vào `GEN_FILES`; env `NDEPTH=1` được băm vào `_gen_id` (bật / tắt = tile `gen` khác). <!-- depth-1231 -->

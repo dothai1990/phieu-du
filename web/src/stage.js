@@ -25,7 +25,10 @@ export function sunDirection() {
 
 // Fog that warms toward the sun, like real haze: patched into three's fog chunks once, constants baked in
 // (no per-material uniforms needed). Must run before any material compiles.
-function patchFog(sunDir, warm, power) {
+// 2026-12-29 region edge: shared uniform by reference (like look.js cloudU): x,y = centre (m, world xz) of the data rectangle, z,w = half size; z <= 0 = off.
+// The fog chunk reads it: a fragment near / beyond the rectangle edge gets fog up to `strength` (setRegionEdge below).
+export const edgeU = { x: 0, y: 0, z: 0, w: 0 };
+function patchFog(sunDir, warm, power, edge = null) {
   const v = (c) => `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`;
   const C = THREE.ShaderChunk;
   if (C.fog_fragment.includes('vFogDir')) return;
@@ -33,6 +36,11 @@ function patchFog(sunDir, warm, power) {
   C.fog_pars_vertex = C.fog_pars_vertex.replace('varying float vFogDepth;', 'varying float vFogDepth;' + NL + 'varying vec3 vFogDir;');
   C.fog_vertex = C.fog_vertex.replace('vFogDepth = - mvPosition.z;', 'vFogDepth = - mvPosition.z;' + NL + 'vFogDir = transpose( mat3( viewMatrix ) ) * mvPosition.xyz;');
   C.fog_pars_fragment = C.fog_pars_fragment.replace('varying float vFogDepth;', 'varying float vFogDepth;' + NL + 'varying vec3 vFogDir;');
+  if (edge) {
+    C.fog_pars_fragment += ['', '#ifdef USE_FOG', 'uniform vec4 edgeP;', '#endif', ''].join('\n');
+    for (const k of ['basic', 'standard', 'physical', 'lambert', 'phong', 'toon']) if (THREE.ShaderLib[k]) THREE.ShaderLib[k].uniforms.edgeP = { value: edgeU };
+    THREE.UniformsLib.fog.edgeP = { value: edgeU };
+  }
   // D22 height fog: a negative fogDensity switches it on (low/high keep a positive one, so they fog exactly as before).
   // World height of the fragment = cameraPosition.y + vFogDir.y; the fog thickness along the ray is averaged analytically.
   const hf = CFG.quality.max.hfog;
@@ -43,7 +51,11 @@ function patchFog(sunDir, warm, power) {
 			float avg = abs( dy ) > 0.01 ? H * ( exp( - yc / H ) - exp( - ( yc + dy ) / H ) ) / dy : exp( - yc / H );
 			fogD *= 1.0 + ${hf.boost.toFixed(3)} * clamp( avg, 0.0, 1.0 );
 		}
-		float fogFactor = 1.0 - exp( - fogDensity * fogDensity * fogD * fogD );`);
+		float fogFactor = 1.0 - exp( - fogDensity * fogDensity * fogD * fogD );${edge ? `
+		if ( edgeP.z > 0.0 ) { // region edge: extra fog by the fragment's distance to the data rectangle, not to the camera; near things stay crisp
+			vec2 edq = abs( cameraPosition.xz + vFogDir.xz - edgeP.xy ) - edgeP.zw;
+			fogFactor = max( fogFactor, ${edge.strength.toFixed(3)} * smoothstep( -${edge.width.toFixed(1)}, 40.0, max( edq.x, edq.y ) ) * smoothstep( 30.0, 150.0, fogD ) );
+		}` : ''}`);
   // D24 aerial perspective: far things lose colour and lean blue-grey (the fog colour itself matches the HDRI horizon)
   C.fog_fragment = C.fog_fragment.replace('gl_FragColor.rgb = mix( gl_FragColor.rgb,',
     'gl_FragColor.rgb = mix( gl_FragColor.rgb, vec3( dot( gl_FragColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) ) * vec3( 0.93, 0.985, 1.07 ), clamp( fogFactor * 0.62, 0.0, 1.0 ) );\n\t\tgl_FragColor.rgb = mix( gl_FragColor.rgb,');
@@ -60,7 +72,7 @@ function patchFog(sunDir, warm, power) {
 // 200-235, b/r 1.03-1.12) while the clear HDRI blows out toward the sun (240-253) and is a deep saturated blue away from it (lakeN b/r 2.1).
 // Blend toward one measured haze colour (linear, after backgroundIntensity), full near the horizon, gone by `top` degrees of elevation,
 // a bit more in the anti-sun half (`anti`) where the HDRI is bluest. One target pulls both the blown and the too-deep parts to the photos.
-function patchSky(sat, tint, fade = [0.3, 0.6], haze = null, sunDir = null, knee = null) {
+function patchSky(sat, tint, fade = [0.3, 0.6], haze = null, sunDir = null, knee = null, horizon = null) {
   const L = THREE.ShaderLib.backgroundCube;
   if (L.fragmentShader.includes('skySat')) return;
   const f = (v) => Number(v).toFixed(4);
@@ -79,6 +91,14 @@ function patchSky(sat, tint, fade = [0.3, 0.6], haze = null, sunDir = null, knee
 	float skyAnti = 0.5 - 0.5 * dot( normalize( skyD.xz + vec2( 1e-5 ) ), normalize( vec2( ${f(sunDir.x)}, ${f(sunDir.z)} ) ) );
 	float skyH = ${f(haze.amount)} * ( 1.0 + ${f(haze.anti || 0)} * skyAnti ) * ( 1.0 - smoothstep( -0.02, sin( radians( ${f(haze.top)} ) ), skyD.y ) );
 	texColor.rgb = mix( texColor.rgb, vec3( ${f(haze.r)}, ${f(haze.g)}, ${f(haze.b)} ), clamp( skyH, 0.0, 1.0 ) ); // skyHaze` : '';
+  // 2026-12-30: the far ground fades to CFG.fogColor (warm toward the sun) but the sky above it was brighter: a hard line at the horizon. The visible
+  // sky now takes the same colour at the horizon and leaves it by `top` degrees (CFG.skyHorizon, ?hz=0 = old).
+  const col = (c) => `vec3( ${f(c.r)}, ${f(c.g)}, ${f(c.b)} )`;
+  const hor = horizon && sunDir ? `
+    { vec3 hD = normalize( vWorldDirection );
+    float hW = ${f(horizon.amount)} * ( 1.0 - smoothstep( 0.0, sin( radians( ${f(horizon.top)} ) ), hD.y ) );
+    vec3 hC = mix( ${col(horizon.fog)}, ${col(horizon.warm)}, pow( max( dot( hD, vec3( ${f(sunDir.x)}, ${f(sunDir.y)}, ${f(sunDir.z)} ) ), 0.0 ), ${f(horizon.power)} ) );
+    texColor.rgb = mix( texColor.rgb, hC, hW ); }` : '';
   L.fragmentShader = L.fragmentShader.replace('texColor.rgb *= backgroundIntensity;',
     `texColor.rgb *= backgroundIntensity;${kn}
 	float skyL = dot( texColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ); // skySat
@@ -86,7 +106,7 @@ function patchSky(sat, tint, fade = [0.3, 0.6], haze = null, sunDir = null, knee
 	float skyC = ( skyMx - min( min( texColor.r, texColor.g ), texColor.b ) ) / skyMx;
 	float skyS = mix( ${sat.toFixed(3)}, 1.0, smoothstep( ${fade[0].toFixed(3)}, ${fade[1].toFixed(3)}, skyC ) );
 	texColor.rgb = max( mix( vec3( skyL ), texColor.rgb, skyS ), 0.0 );${hz}
-	texColor.rgb *= vec3( ${tint.map((t) => t.toFixed(3)).join(', ')} );`);
+	texColor.rgb *= vec3( ${tint.map((t) => t.toFixed(3)).join(', ')} );${hor}`);
 }
 
 const TONE = { aces:THREE.ACESFilmicToneMapping, agx: THREE.AgXToneMapping, neutral: THREE.NeutralToneMapping };
@@ -109,6 +129,30 @@ const GRADE_BODY = `
   float g = fract(sin(dot(gl_FragCoord.xy + fract(uTime * 0.37) * 211.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;   // film grain: changes every frame, strongest in the mid-tones
   gl_FragColor.rgb = c + (n - 0.5) / 255.0 + g * uGrain * (1.0 - 0.6 * abs(l * 2.0 - 1.0));
 `;
+
+// 2026-12-31 maxperf: GPU time of a whole frame (EXT_disjoint_timer_query_webgl2), read a few frames late; ms = last result, null if none.
+// Only one timer query may run at a time: prof.js (?prof=1) pauses this one and fills `ms` itself.
+class GpuFrameTimer {
+  constructor(renderer) {
+    this.gl = renderer.getContext(); this.ext = this.gl.getExtension('EXT_disjoint_timer_query_webgl2');
+    this.q = []; this.free = []; this.ms = null; this.paused = false; this.on = false;
+  }
+  begin() {
+    if (!this.ext || this.paused || this.on) return;
+    this.poll();
+    if (this.q.length > 5) return;
+    this.cur = this.free.pop() || this.gl.createQuery(); this.gl.beginQuery(this.ext.TIME_ELAPSED_EXT, this.cur); this.on = true;
+  }
+  end() { if (!this.on) return; this.gl.endQuery(this.ext.TIME_ELAPSED_EXT); this.q.push(this.cur); this.on = false; }
+  poll() {
+    const gl = this.gl, dis = gl.getParameter(this.ext.GPU_DISJOINT_EXT);
+    while (this.q.length && gl.getQueryParameter(this.q[0], gl.QUERY_RESULT_AVAILABLE)) {
+      const q = this.q.shift(), ns = gl.getQueryParameter(q, gl.QUERY_RESULT);
+      if (!dis) this.ms = ns / 1e6;
+      this.free.push(q);
+    }
+  }
+}
 
 export class Stage {
   constructor(canvas) {
@@ -138,8 +182,12 @@ export class Stage {
     this.scene.fog = new THREE.FogExp2(CFG.fogColor, CFG.fogDensity);
     this.camera = new THREE.PerspectiveCamera(CFG.camFov, 1, CFG.camNear, CFG.camFar);
     this.sunDir = sunDirection();
-    patchFog(this.sunDir, new THREE.Color(CFG.fogSunColor), CFG.fogSunPower);
-    if (params.get('skyfix') !== '0') patchSky(CFG.skySaturation, CFG.skyTint, CFG.skySatFade, params.get('haze') === '0' ? null : CFG.skyHaze, this.sunDir, params.get('knee') === '0' ? null : CFG.skyKnee); // ?haze=0 = no haze; ?skyfix=0 = the sky before 2026-12-24 (A/B)
+    const edgeQ = params.has('edge') ? parseFloat(params.get('edge')) : 1;           // ?edge=0 = no region-edge fog / skirt (old look)
+    this._edgeOn = edgeQ > 0;
+    patchFog(this.sunDir, new THREE.Color(CFG.fogSunColor), CFG.fogSunPower, this._edgeOn ? { strength: CFG.regionEdge.strength * Math.min(edgeQ, 1), width: CFG.regionEdge.width } : null);
+    this._shfix = params.get('shfix') !== '0';                                       // ?shfix=0 = shadow intensity 0.85, hemi 0.12 (before 2026-12-29)
+    if (params.get('skyfix') !== '0') patchSky(CFG.skySaturation, CFG.skyTint, CFG.skySatFade, params.get('haze') === '0' ? null : params.get('skyhz') === '0' ? CFG.skyHazeOld : CFG.skyHaze, this.sunDir, params.get('knee') === '0' ? null : CFG.skyKnee,
+      params.get('hz') === '0' ? null : { ...CFG.skyHorizon, fog: new THREE.Color(CFG.fogColor), warm: new THREE.Color(CFG.fogSunColor), power: CFG.fogSunPower }); // ?haze=0 = no haze; ?skyfix=0 = the sky before 2026-12-24 (A/B)
     else CFG.skyBackgroundIntensity = 2.6;
     this.look =params.get('look') !== '0'; // D31 look (exposure, grade, clouds, lake); ?look=0 = the look before 2026-12-23 for A/B
     CFG.lookOn = this.look;
@@ -176,16 +224,19 @@ export class Stage {
     this.sun.shadow.radius = 2.5;
     // 2026-12-28 review: shadows were ink black (no direct light at all, shade only had the HDRI). shadow.intensity < 1 leaves a share of the sun
     // in shadow = sky/bounce fill + softer canopy shadows. ?shi=1 / ?shr=2.5 = old.
-    this.sun.shadow.intensity = params.has('shi') ? parseFloat(params.get('shi')) : (CFG.shadowIntensity ?? 1);
+    this.sun.shadow.intensity = params.has('shi') ? parseFloat(params.get('shi')) : (this._shfix ? (CFG.shadowIntensity ?? 1) : 0.85);
     if (params.has('shr')) this.sun.shadow.radius = parseFloat(params.get('shr')); else if (CFG.shadowRadius) this.sun.shadow.radius = CFG.shadowRadius;
     this.sun.shadow.camera.near = 1;
     this.sun.shadow.camera.far = 900;
     this.scene.add(this.sun, this.sun.target);
     // small sky/ground fill; the HDRI already supplies most of the ambient light
-    this.hemi = new THREE.HemisphereLight(0xa8c4ee, 0x6d5d48, CFG.hemiIntensity);
+    this.hemi = new THREE.HemisphereLight(0xa8c4ee, 0x6d5d48, this._shfix ? CFG.hemiIntensity : 0.12);
     this.scene.add(this.hemi);
 
     this.quality = 'low';
+    this.frameNo = 0; this._shEvery = 1; // 2026-12-30 perf cadences (water.js mirror: even frames, shadow map: odd frames)
+    this._shfit = params.get('shfit') !== '0'; // ?shfit=0 = shadow box centred on the bird, fixed blur/bias (old)
+    this._fwd = new THREE.Vector3(); this._fit = new THREE.Vector3();
     this.shadowExtent = 60;
     this._tmp = new THREE.Vector3();
     this._uv = new THREE.Vector2();
@@ -302,6 +353,30 @@ export class Stage {
     for (const fn of this.envListeners || []) fn(rt.texture);
   }
 
+  // 2026-12-29: the data rectangle { x0, x1, z0, z1 } (m, world): fog toward its rim (edgeU, read by the fog chunk) + a ground skirt: a ring of fog colour
+  // just under the ground, from the rim outwards (CFG.regionEdge.skirt m), so the straight cut of the ground and the void beyond it are not seen.
+  // Two draws' worth of cost (8 triangles, basic material); no-op with ?edge=0.
+  setRegionEdge(r) {
+    if (!this._edgeOn || !r || !(r.x1 > r.x0) || !(r.z1 > r.z0)) return;
+    edgeU.x = (r.x0 + r.x1) / 2; edgeU.y = (r.z0 + r.z1) / 2; edgeU.z = (r.x1 - r.x0) / 2; edgeU.w = (r.z1 - r.z0) / 2;
+    if (this.edgeSkirt) { this.scene.remove(this.edgeSkirt); this.edgeSkirt.geometry.dispose(); }
+    // three concentric rectangles: 3 m under the rim, rim + solid m (opaque), rim + skirt m (transparent): the sky haze shows through toward the
+    // horizon, so there is no hard line between the flat fog colour and the (brighter) sky.
+    const y = -0.06, rings = [[-3, 1], [CFG.regionEdge.solid, 1], [CFG.regionEdge.skirt, 0]], pos = [], col = [], idx = [];
+    for (const [o, a] of rings) {
+      for (const [x, z] of [[r.x0 - o, r.z0 - o], [r.x1 + o, r.z0 - o], [r.x1 + o, r.z1 + o], [r.x0 - o, r.z1 + o]]) { pos.push(x, y, z); col.push(1, 1, 1, a); }
+    }
+    for (let k = 0; k < rings.length - 1; k++) for (let c = 0; c < 4; c++) {
+      const a = k * 4 + c, b = k * 4 + (c + 1) % 4;
+      idx.push(a, b, b + 4, a, b + 4, a + 4);
+    }
+    const g = new THREE.BufferGeometry(); g.setIndex(idx);
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: CFG.fogColor, fog: true, side: THREE.DoubleSide, vertexColors: true, transparent: true, depthWrite: false }));
+    m.name = 'EdgeSkirt'; m.frustumCulled = false; m.castShadow = false; m.receiveShadow = false;
+    this.edgeSkirt = m; this.scene.add(m);
+  }
+
   // D27: 0..1 = how close the camera is to the flight edge; thickens the fog (uniform only, no recompile)
   setEdgeFog(k) {
     if (Math.abs(k - (this._edgeFog || 0)) < 1e-3 || !this._fogBase) return;
@@ -318,6 +393,7 @@ export class Stage {
     const P = this.params;
     this._dprLevels = [cfg.pixelRatio, 1, 0.85].filter((v, i) => i === 0 || v < cfg.pixelRatio);
     this._dprLevel = 0; this._dprAcc = 0; this._dprN = 0;
+    this._dynReset();
     this._applyDpr();
     const dpr = this.renderer.getPixelRatio();
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
@@ -334,6 +410,9 @@ export class Stage {
         if (sh.map) { sh.map.dispose(); sh.map = null; }
       }
     }
+    // shadow map every n-th frame (cfg.shadowEvery): the old map keeps its own matrix, so only moving casters lag one frame. ?shcad=1 = every frame (old)
+    this._shEvery = P.has('shcad') ? Math.max(1, parseInt(P.get('shcad'), 10) || 1) : (cfg.shadowEvery || 1);
+    this.renderer.shadowMap.needsUpdate = true;
     // height fog is on while fogDensity < 0 (see patchFog)
     const hf = cfg.hfog && (this.look || this.quality === 'max') ? cfg.hfog : null; // D31: Cao gets the height fog too
     this._fogBase = hf?.on && P.get('hfog') !== '0' ? -CFG.fogDensity * hf.base : CFG.fogDensity;
@@ -380,8 +459,16 @@ export class Stage {
     if (GROUND.tex && GROUND.wantHi !== want) loadGroundTextures(new URL('../assets/', import.meta.url).href, want);
   }
 
+  // 2026-12-31 maxperf: pixel ratio = min(DPR, level) x pixel cap (cfg.maxPixels: a 4K / 150 % screen at max is 2-4x the pixels of 1440p) x dynamic scale
+  _wantPr() {
+    let pr = Math.min(window.devicePixelRatio || 1, this._dprLevels?.[this._dprLevel] ?? 1);
+    const mp = this.cfg?.maxPixels, a = Math.max(1, window.innerWidth * window.innerHeight);
+    if (mp) pr = Math.min(pr, Math.sqrt(mp / a));
+    return Math.max(0.25, pr * (this._dyn ? this._dynS : 1));
+  }
+
   _applyDpr() {
-    const dpr = Math.min(window.devicePixelRatio || 1, this._dprLevels[this._dprLevel]);
+    const dpr = this._wantPr();
     if (this.renderer.getPixelRatio() === dpr && this._dprApplied) return;
     this._dprApplied = true;
     this.renderer.setPixelRatio(dpr);
@@ -392,6 +479,7 @@ export class Stage {
   // Adaptive resolution (call once per frame while playing, ms = frame interval): one step down when the average is
   // above ~33 ms for 2 s, one step up when it stays under ~22 ms for 5 s (and not shortly after a drop). Only levels <= quality DPR.
   adaptDpr(ms, now) {
+    if (this._dyn) { this._dynStep(ms, now); return; }
     if (!this.adaptiveDpr || this._dprLevels.length < 2) return;
     this._dprAcc += Math.min(ms, 100); this._dprN++;
     if (!this._dprT0) this._dprT0 = now;
@@ -406,11 +494,46 @@ export class Stage {
     this._dprAcc = 0; this._dprN = 0; this._dprT0 = now;
   }
 
+  // 2026-12-31 maxperf dynamic resolution (cfg.dynres, max only; ?dynres=0 off): every ~1 s the average frame cost L (GPU ms from a timer
+  // query when the browser has one, else the frame interval) moves the scale one step: down when L > down (2 steps when far over; not when
+  // the GPU is idle = CPU-bound), up after 2 (GPU) / 4 (interval) calm windows under `up`. Without a GPU timer a 60 Hz vsync hides the
+  // headroom, so going up is a probe: a probe that drops straight back locks going up for 8 s, doubling to 60 s. TAA keeps its history.
+  _dynStep(ms, now) {
+    const D = this.cfg.dynres;
+    if (now < this._dynT0) return;
+    this._dynAcc += Math.min(ms, 100); this._dynN++;
+    const t = this._gpuT;
+    if (t?.ms != null) { this._dynG += t.ms; this._dynGN++; t.ms = null; }
+    if (!this._dynW0) this._dynW0 = now;
+    if (now - this._dynW0 < 1000 || this._dynN < 10) return;
+    const fi = this._dynAcc / this._dynN, g = this._dynGN >= this._dynN / 2 ? this._dynG / this._dynGN : null;
+    this._dynAcc = 0; this._dynN = 0; this._dynG = 0; this._dynGN = 0; this._dynW0 = now;
+    const L = g ?? fi, s0 = this._dynS, cpuBound = g != null && g < fi * 0.7;
+    this.dynInfo = { fi: +fi.toFixed(1), gpu: g == null ? null : +g.toFixed(1), s: s0 };
+    let s = s0;
+    if (L > D.down && !cpuBound && s0 > D.min) {
+      s = s0 - D.step * (L > D.target * 1.35 ? 2 : 1); this._dynGood = 0;
+      if (g == null && now - this._dynProbe < 3500) { this._dynLock = now + this._dynBack; this._dynBack = Math.min(60000, this._dynBack * 2); }
+    } else if ((g != null ? g < D.up : fi < D.target + 0.9) && s0 < 1) {
+      if (++this._dynGood >= (g != null ? 2 : 4) && now > this._dynLock) { s = s0 + D.step; this._dynGood = 0; this._dynProbe = now; }
+    } else this._dynGood = 0;
+    s = Math.min(1, Math.max(D.min, Math.round(s / D.step) * D.step));
+    if (s !== s0) { this._dynS = s; this._applyDpr(); this._dynT0 = now + 400; this._dynW0 = 0; } // skip the realloc hitch
+  }
+
+  _dynReset() {
+    this._dyn = !!this.cfg?.dynres && this.adaptiveDpr && !!this.composer;
+    this._dynS = 1; this._dynAcc = 0; this._dynN = 0; this._dynG = 0; this._dynGN = 0; this._dynW0 = 0; this._dynT0 = 0;
+    this._dynGood = 0; this._dynLock = 0; this._dynBack = 8000; this._dynProbe = -1e9; this.dynInfo = null;
+    if (this._dyn && !this._gpuT) this._gpuT = new GpuFrameTimer(this.renderer);
+  }
+
   onQuality(fn) { this.listeners.push(fn); fn(this.quality, this.cfg || CFG.quality.low); }
   onEnvironment(fn) { (this.envListeners ||= []).push(fn); }
 
   resize() {
     const w = window.innerWidth, h = window.innerHeight;
+    if (this._dprApplied) { const pr = this._wantPr(); if (this.renderer.getPixelRatio() !== pr) this.renderer.setPixelRatio(pr); } // pixel cap follows the window size
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
@@ -436,8 +559,17 @@ export class Stage {
   // Keep the single shadow map fitted around the player; snap to texels to avoid shimmer.
   updateShadow(center, altitude) {
     if (this.csmSun.csm) return; // cascades follow the camera on their own (CascadedSun.update in render)
-    const ext = THREE.MathUtils.clamp(CFG.shadowNear + Math.max(0, altitude) * 0.9, CFG.shadowNear, 150);
-    const cam = this.sun.shadow.camera;
+    let ext = THREE.MathUtils.clamp(CFG.shadowNear + Math.max(0, altitude) * 0.9, CFG.shadowNear, 150);
+    const sh = this.sun.shadow, cam = sh.camera;
+    if (this._shfit) { // 2026-12-30: high up, the box follows what the camera sees (pushed forward along the view), is larger (in steps, less shimmer),
+      const A = CFG.shadowFit, a = Math.max(0, altitude); // and its blur / normal bias stay about constant in metres instead of in texels
+      ext = Math.min(A.maxExt, CFG.shadowNear + Math.ceil(a * A.grow / A.step) * A.step);
+      this.camera.getWorldDirection(this._fwd).setY(0);
+      if (this._fwd.lengthSq() > 1e-4) center = this._fit.copy(center).addScaledVector(this._fwd.normalize(), ext * A.shift * THREE.MathUtils.smoothstep(a, A.from, A.full));
+      this._shR0 ??= sh.radius; this._shN0 ??= sh.normalBias;
+      sh.radius = Math.max(Math.min(A.minRadius, this._shR0), this._shR0 * CFG.shadowNear / ext);
+      sh.normalBias = this._shN0 * Math.max(1, ext / 60);
+    }
     if (Math.abs(cam.right - ext) > 0.5) {
       cam.left = -ext; cam.right = ext; cam.top = ext; cam.bottom = -ext;
       cam.updateProjectionMatrix();
@@ -479,12 +611,17 @@ export class Stage {
     updateClouds(dt, this.look && this.cfg?.clouds && this.params.get('clouds') !== '0' ? this.cfg.clouds : null);
     this.csmSun.update();
     if (this.godrays?.enabled) this._aimGodRays();
+    const sm = this.renderer.shadowMap, cad = this._shEvery > 1 && !this.csmSun.csm;
+    this.frameNo++;
+    if (cad) { sm.autoUpdate = false; if (this.frameNo % this._shEvery === 1 || !this.sun.shadow.map) sm.needsUpdate = true; }
     if (this.composer) {
-      this.output.uniforms.uTime.value = performance.now() * 0.001; this.composer.render();
+      const gt = this._dyn ? this._gpuT : null; // dynres: GPU time of the frame (?dynres=0 / other levels: no query)
+      this.output.uniforms.uTime.value = performance.now() * 0.001; gt?.begin(); this.composer.render(); gt?.end();
       // GTAO / god rays / DOF read the depth texture of renderTarget2 only; the scene must land in renderTarget2 EVERY frame. An odd number of
       // swapping passes (AO + output + AA = 3) otherwise sends it to renderTarget1 on every other frame and the AO flips each frame (whole-screen flicker).
       if (this.composer.readBuffer !== this.composer.renderTarget2 && this.params.get('parity') !== '0') this.composer.swapBuffers(); // ?parity=0: old behaviour (A/B)
     }
     else this.renderer.render(this.scene, this.camera);
+    if (cad) sm.autoUpdate = true; // renders outside this loop (warm-up, impostor bake) keep their own rule
   }
 }

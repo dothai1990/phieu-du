@@ -1,6 +1,6 @@
 # thaprua_tex.py
 
-Cập nhật: 2026-12-19
+Cập nhật: 2026-12-29 (lm_1229c)
 
 Texture vữa vôi cũ vẽ bằng numpy (chạy trong Blender, lưu bằng bpy) vào `data/raw/textures/landmarks/thaprua/*_v3.jpg|png` (cache; đổi `VER` để vẽ lại). Màu lấy mẫu từ ảnh Commons, **không dùng điểm ảnh ảnh thật** → không cần ghi công ảnh.
 
@@ -12,3 +12,4 @@ Texture vữa vôi cũ vẽ bằng numpy (chạy trong Blender, lưu bằng bpy)
 
 ## Được dùng bởi
 - `thaprua.build`.
+- 2026-12-29 (lm_1229c): `VER` v4; sáng màu (BASE 0,63/0,61/0,565 → 0,79/0,765/0,70, OCHRE sáng hơn) và giảm vệt đen/ẩm/loang: trong game tháp đọc gần đen, ảnh thật xám kem nhạt.

@@ -121,6 +121,12 @@ def fit_seed(seed, want):
     return seed
 
 
+def oq_age(c):
+    """2026-12-30 Old Quarter: a mapped / surveyed house colour as old paint (a little darker, greyer, warmer)."""
+    g = 0.30 * c[0] + 0.59 * c[1] + 0.11 * c[2]
+    return tuple(max(0, min(255, int((g + (v - g) * 0.9) * k))) for v, k in zip(c[:3], (0.90, 0.87, 0.83)))
+
+
 def finish_lot(lot):
     if lot.get("whole"):
         return lot

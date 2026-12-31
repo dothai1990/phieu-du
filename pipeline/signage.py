@@ -13,7 +13,7 @@ import facadestyle as FS
 import shopgoods as SHOP
 
 OLD = os.environ.get("ND_OLD_PROPS") == "1"     # 1 = old flat sign rims/brackets/pots/hood (A/B compare)
-from groundgen import ROADS
+from groundgen import ROADS, road_w
 
 HALF = {}          # street name -> largest half carriageway width (m); filled by set_roads (build_city), else no pavement plants
 
@@ -22,7 +22,7 @@ def set_roads(roads):
     HALF.clear()
     for r in roads:
         if r["hw"] in ROADS and r["name"]:                  # unnamed roads get no entry (no shared None key)
-            HALF[r["name"]] = max(HALF.get(r["name"], 0.0), ROADS[r["hw"]][0] / 2)
+            HALF[r["name"]] = max(HALF.get(r["name"], 0.0), road_w(r) / 2)
 
 
 def mute(c, s=0.5, v=0.9):
@@ -30,16 +30,31 @@ def mute(c, s=0.5, v=0.9):
     return tuple(max(0, min(255, int((g + (x - g) * s) * v))) for x in c[:3])
 
 
-# 2026-12-28 lively Old Quarter: boards are the typical painted-sign colours (red, yellow, blue, white, green, orange; duplicates = weight). Still colour blocks
-# only (marks() draws bands / blocks, never lettering - D25). Data colour (sign_colour of the facade file) wins for the main board.
-BOARD = [(200, 38, 40), (200, 38, 40), (200, 38, 40), (176, 30, 48), (240, 200, 40), (240, 200, 40), (44, 96, 176), (44, 96, 176), (30, 72, 142),
-         (236, 234, 226), (236, 234, 226), (34, 128, 78), (232, 112, 32), (46, 46, 50)]
-ACCENT = [(236, 234, 226), (240, 200, 40), (200, 38, 40), (44, 96, 176)]
+# 2026-12-30 weathered signs: sun-faded paint / old decals (was saturated colour blocks, the biggest "fake" tell in the Old Quarter). Duplicates = weight.
+# Still no lettering (D25): boards get a frame, a bleached-top / dirty-bottom gradient, drip streaks and rows of small abstract chips.
+BOARD = [(164, 52, 44), (164, 52, 44), (150, 66, 50), (112, 42, 46), (202, 166, 72), (214, 194, 138), (60, 92, 136), (44, 60, 92),
+         (146, 168, 180), (212, 208, 196), (212, 208, 196), (216, 204, 176), (216, 204, 176), (58, 104, 82), (108, 112, 80), (184, 108, 56),
+         (62, 112, 110), (86, 62, 46), (54, 54, 56), (140, 142, 138)]
+ACCENT = [(212, 208, 196), (202, 166, 72), (156, 50, 42), (58, 90, 132)]
+TRIM = [(170, 172, 168), (170, 172, 168), (62, 60, 58), (108, 76, 56), (206, 202, 192)]   # aluminium / dark iron / rust / white frames
+BLEACH = (228, 222, 204)
+DIRT = (84, 72, 58)
 RUST = [mute(c, 0.55, 0.95) for c in ((110, 66, 44), (92, 52, 40), (60, 58, 56), (120, 84, 56), (74, 84, 78))]
-CANVAS = [mute(c, 0.4, 0.92) for c in ((176, 168, 148), (130, 146, 150), (186, 180, 168))] + [mute(c, 0.8, 0.96) for c in ((44, 96, 176), (200, 60, 50), (232, 190, 50), (60, 130, 90), (232, 120, 40))]   # canvas + coloured tarps
-POT = [mute(c, 0.5, 0.95) for c in ((150, 92, 70), (150, 148, 142), (200, 196, 186), (90, 112, 130), (60, 76, 66), (176, 120, 80))]
-GREEN = [(72, 108, 60), (90, 124, 68), (60, 94, 56), (108, 136, 74), (80, 116, 84), (96, 120, 62), (66, 100, 70)]
-BLOOM = [mute(c, 0.6, 0.95) for c in ((200, 120, 140), (210, 180, 120), (220, 214, 200))]
+CANVAS = [mute(c, 0.4, 0.92) for c in ((176, 168, 148), (130, 146, 150), (186, 180, 168))] + [mute(c, 0.62, 0.9) for c in ((44, 96, 176), (200, 60, 50), (232, 190, 50), (60, 130, 90), (232, 120, 40))]   # canvas + faded tarps
+POT = [mute(c, 0.6, 0.95) for c in ((168, 94, 66), (168, 94, 66), (150, 148, 142), (206, 202, 192), (62, 96, 132), (46, 46, 46), (176, 120, 80))]
+GREEN = [(62, 96, 44), (80, 114, 50), (98, 126, 58), (50, 82, 40), (112, 134, 64), (70, 104, 58), (56, 90, 36)]
+BLOOM = [mute(c, 0.8, 0.95) for c in ((206, 84, 120), (214, 70, 58), (232, 190, 70), (224, 214, 206))]
+
+
+def mix(a, b, k):
+    return tuple(int(a[i] + (b[i] - a[i]) * k) for i in range(3))
+
+
+def fade(c, rs):
+    """Sun / dust fade of one board colour (data colours come in saturated)."""
+    g = 0.30 * c[0] + 0.59 * c[1] + 0.11 * c[2]
+    s = rs.uniform(0.68, 0.86)
+    return tuple(max(0, min(255, int((g + (x - g) * s) * 0.92 + 8))) for x in c[:3])
 
 
 def _q8(c):
@@ -84,43 +99,93 @@ def board(N, f, u0, u1, v0, v1, w, th, col, yaw=0.0):
     return wf
 
 
+def lum(c):
+    return 0.30 * c[0] + 0.59 * c[1] + 0.11 * c[2]
+
+
 def contrast(col, rs):
-    """Accent colour that reads on `col`: light on dark boards, red / blue on light ones (colour blocks only)."""
-    lum = 0.30 * col[0] + 0.59 * col[1] + 0.11 * col[2]
-    if lum < 150:
-        return (236, 234, 226) if rs.random() < 0.65 else (240, 200, 40)
-    return (200, 38, 40) if rs.random() < 0.6 else (44, 96, 176)
+    """Faded ink that reads on `col`: cream / mustard on dark boards, red / navy / green on light ones."""
+    if lum(col) < 140:
+        return (214, 206, 180) if rs.random() < 0.68 else (208, 176, 88)
+    return pick(rs, ((150, 44, 38), (150, 44, 38), (44, 62, 100), (40, 84, 62)))
+
+
+def chips(N, f, wf, u0, u1, v, ch, ink, rs, e=0.02):
+    """A row of small irregular chips grouped like words (never letter shapes): reads as sign writing from the street, says nothing."""
+    u, k, word = u0, 0, rs.randint(2, 4)
+    while u < u1 - ch * 0.4:
+        cw = min(ch * rs.uniform(0.5, 1.05), u1 - u)
+        top = v + ch * rs.uniform(0.82, 1.0)
+        sl = cw * rs.uniform(-0.12, 0.18)
+        c = col4(shade(ink, rs.uniform(0.92, 1.06)))
+        N.quad("paint", f.P(u, wf(u) + e, v), f.P(u + cw, wf(u + cw) + e, v), f.P(u + cw + sl, wf(u + cw) + e, top), f.P(u + sl, wf(u) + e, top), f.dir(0, 1), None, c)
+        k += 1
+        u += cw + ch * (0.55 if k % word == 0 else 0.2)
 
 
 def marks(N, f, wf, u0, u1, v0, v1, col, rs):
-    """Abstract colour blocks on a board face (no lettering): an inset frame, or a logo-like square + stripe, or top / bottom stripes, or a two-tone
-    split; sometimes one small extra block. Replaces the soft diamond blotches of the grey slabs (2026-12-28)."""
-    e = 0.012
+    """Abstract sign layout on a panel: headline chips + a thin second line, or a logo diamond + chips, or a coloured foot band. No lettering (D25)."""
     h, w = v1 - v0, u1 - u0
-    ac = contrast(col, rs)
+    ink = mix(contrast(col, rs), col, rs.uniform(0.12, 0.36))      # worn paint: never a crisp contrast
 
-    def blk(a0, a1, b0, b1, c):
+    def blk(a0, a1, b0, b1, c, e=0.02):
         N.quad("paint", f.P(a0, wf(a0) + e, b0), f.P(a1, wf(a1) + e, b0), f.P(a1, wf(a1) + e, b1), f.P(a0, wf(a0) + e, b1), f.dir(0, 1), None, col4(c))
     if h < 0.28 or w < 0.6:
-        blk(u0 + 0.03, u1 - 0.03, v0 + 0.03, v0 + 0.03 + min(0.07, h * 0.3), ac)
+        chips(N, f, wf, u0 + w * 0.14, u1 - w * 0.14, v0 + h * 0.3, h * 0.38, ink, rs)
         return
-    m = min(0.05, h * 0.12); b = min(0.04, h * 0.1)
-    mode = rs.randrange(4)
-    if mode == 0:                                             # inset frame
-        blk(u0 + m, u1 - m, v0 + m, v0 + m + b, ac); blk(u0 + m, u1 - m, v1 - m - b, v1 - m, ac)
-        blk(u0 + m, u0 + m + b, v0 + m + b, v1 - m - b, ac); blk(u1 - m - b, u1 - m, v0 + m + b, v1 - m - b, ac)
-    elif mode == 1:                                           # logo square on the left + a stripe under it
-        sq = min(h * 0.62, w * 0.3)
-        blk(u0 + 0.1, u0 + 0.1 + sq, v0 + (h - sq) / 2, v0 + (h - sq) / 2 + sq, ac)
-        blk(u0 + 0.1 + sq + 0.08, u1 - 0.1, v0 + h * 0.18, v0 + h * 0.18 + b, ac)
-    elif mode == 2:                                           # top + bottom stripes
-        blk(u0 + m, u1 - m, v0 + m, v0 + m + b * 1.4, ac); blk(u0 + m, u1 - m, v1 - m - b * 1.4, v1 - m, ac)
-    else:                                                     # two-tone split
-        c2 = pick(rs, BOARD)
-        blk(u0 + w * 0.62, u1, v0, v1, c2)
-    if rs.random() < 0.35:
-        c3 = pick(rs, ACCENT); a = rs.uniform(u0 + 0.25, u1 - 0.55)
-        blk(a, a + rs.uniform(0.2, 0.4), v0 + h * 0.3, v0 + h * 0.3 + min(0.16, h * 0.35), c3)
+    mode = rs.choices((0, 1, 2, 3), (45, 27, 18, 10))[0]
+    a, b = u0 + w * 0.1, u1 - w * 0.1
+    if mode == 1:                                             # logo diamond on the left, writing to its right
+        r = min(h * 0.3, w * 0.12); cu, cv = u0 + 0.06 + r, v0 + h / 2
+        c = col4(mix(pick(rs, ACCENT), col, 0.15))
+        N.quad("paint", f.P(cu - r, wf(cu) + 0.02, cv), f.P(cu, wf(cu) + 0.02, cv - r), f.P(cu + r, wf(cu) + 0.02, cv), f.P(cu, wf(cu) + 0.02, cv + r), f.dir(0, 1), None, c)
+        a = cu + r + 0.08
+    elif mode == 2:                                           # coloured foot band with a thin light line on it
+        band = mix(pick(rs, ACCENT), DIRT, 0.12)
+        blk(u0 + 0.02, u1 - 0.02, v0 + 0.02, v0 + h * 0.27, band, 0.017)
+        blk(u0 + w * rs.uniform(0.15, 0.3), u1 - w * rs.uniform(0.15, 0.35), v0 + h * 0.11, v0 + h * 0.16, mix(band, contrast(band, rs), 0.8), 0.024)
+    if mode == 3:                                             # two plain lines
+        for bv in (0.58, 0.28):
+            x = a + w * rs.uniform(0.0, 0.2)
+            blk(x, b - w * rs.uniform(0.0, 0.2), v0 + h * bv, v0 + h * (bv + 0.1), mix(ink, col, 0.1))
+        return
+    ch = min(h * rs.uniform(0.24, 0.38), 0.24)
+    span = min((b - a) * rs.uniform(0.7, 0.98), ch * rs.uniform(11.0, 15.0))     # long fascias: the writing stops short
+    s0 = a + (b - a - span) * 0.5
+    vh = v0 + h * (0.46 if mode != 2 else 0.42)
+    chips(N, f, wf, s0, s0 + span, vh, ch, ink, rs)
+    if h >= 0.45 and mode != 2:                               # second line: thin broken bar
+        x, end, vs = s0 + span * rs.uniform(0.0, 0.15), s0 + span * rs.uniform(0.75, 1.0), v0 + h * 0.2
+        c = mix(ink, col, 0.22)
+        for _ in range(rs.randint(2, 3)):
+            seg = (end - x) * rs.uniform(0.35, 0.6)
+            blk(x, x + seg, vs, vs + h * 0.075, c)
+            x += seg + 0.05
+
+
+def dress(N, f, wf, u0, u1, v0, v1, col, rs, lightbox=False, writing=True):
+    """The printed face of a board over its frame (which is the board itself): inset panel with a bleached top and dirty foot (vertex colours, no extra
+    triangles), abstract writing, sometimes rain / rust drip streaks."""
+    h, w = v1 - v0, u1 - u0
+    m = min(0.07 if lightbox else rs.uniform(0.02, 0.055), h * 0.14)
+    if lightbox:                                              # backlit plastic face: milky, yellowed
+        col = mix((226, 220, 200), col, rs.uniform(0.0, 0.14))
+    top = [mix(col, BLEACH, rs.uniform(0.06, 0.3)) for _ in range(2)]
+    foot = [mix(col, DIRT, rs.uniform(0.12, 0.42)) for _ in range(2)]
+    a0, a1, b0, b1 = u0 + m, u1 - m, v0 + m, v1 - m
+    N.quad("paint", f.P(a0, wf(a0) + 0.01, b0), f.P(a1, wf(a1) + 0.01, b0), f.P(a1, wf(a1) + 0.01, b1), f.P(a0, wf(a0) + 0.01, b1), f.dir(0, 1), None,
+           [col4(foot[0]), col4(foot[1]), col4(top[1]), col4(top[0])])
+    if writing:
+        if lightbox:                                          # writing on a lightbox is in the board's own colour
+            marks(N, f, lambda uu: wf(uu) + 0.004, a0, a1, b0, b1, (220, 214, 196), rs)
+        else:
+            marks(N, f, wf, a0, a1, b0, b1, col, rs)
+    if rs.random() < 0.55 and w > 0.5:                        # drip streaks from the top edge
+        for _ in range(rs.choice((1, 1, 2, 3))):
+            x = rs.uniform(a0, a1 - 0.06); wd = rs.uniform(0.015, 0.045); ln = h * rs.uniform(0.3, 0.8)
+            c = col4(mix(col, DIRT, rs.uniform(0.22, 0.45)))
+            N.tri_hint("paint", [f.P(x, wf(x) + 0.026, v1 - m), f.P(x + wd, wf(x) + 0.026, v1 - m), f.P(x + wd * 0.6, wf(x) + 0.026, v1 - m - ln)],
+                       [(0, 0)] * 3, [c, c, col4(mix(col, DIRT, 0.12))], f.dir(0, 1))
 
 
 def rim(N, f, u0, u1, v0, v1, w, th, col, yaw=0.0):
@@ -134,6 +199,13 @@ def rim(N, f, u0, u1, v0, v1, w, th, col, yaw=0.0):
 def brackets(N, f, us, v, w, col):
     for u in us[:1]:
         strip(N, "iron", f.P(u, 0.0, v), f.P(u, w, v), 0.035, col, (0, 0, 1))
+
+
+def struts(N, f, us, v, w, col):
+    """Flat-bar arm + diagonal under a board (8 triangles for two; the modelled L-brackets were ~70 and hardly seen)."""
+    for u in us:
+        strip(N, "iron", f.P(u, 0.0, v), f.P(u, w, v), 0.035, col, f.dir(1, 0))
+        strip(N, "iron", f.P(u, 0.0, v - 0.3), f.P(u, w * 0.8, v - 0.01), 0.025, col, f.dir(1, 0))
 
 
 def sign_stack(N, f, ua, ub, gh, clamp, rs, col_set, kind="board"):
@@ -156,30 +228,25 @@ def sign_stack(N, f, ua, ub, gh, clamp, rs, col_set, kind="board"):
             d = v1 - top_max; v0 -= d; v1 -= d
         if v0 < 2.45 or u1 - u0 < 0.5:
             return
-        col = shade(col_set[0] if first[0] else pick(rs, col_set), rs.uniform(0.9, 1.06))
-        lb = kind == "lightbox" and first[0] and yaw == 0.0
+        dr = random.Random(rs.getrandbits(32))              # weathering stream of this board (keeps the layout stream short)
+        col = fade(col_set[0] if first[0] else pick(rs, col_set), dr)
+        lb = yaw == 0.0 and h >= 0.45 and ((kind == "lightbox" and first[0]) or dr.random() < 0.14)
         first[0] = False
         if lb:
             th = max(th, 0.17); frame = False
-        if frame:
-            rc = pick(rs, RUST)
-            if OLD or yaw:
-                rim(N, f, u0, u1, v0, v1, w, th, rc, yaw)
-        wf = board(N, f, u0, u1, v0, v1, w, th, col, yaw)
-        if frame and not (OLD or yaw):                        # real edge frame standing proud of the face (was a flat quad behind)
-            PM.sign_frame(N, f, u0, u1, v0, v1, wf, rc)
-        if lb:                                                # light box: light face inside a coloured border, then colour blocks on the face
-            m = 0.05
-            N.quad("paint", f.P(u0 + m, wf(u0 + m) + 0.01, v0 + m), f.P(u1 - m, wf(u1 - m) + 0.01, v0 + m), f.P(u1 - m, wf(u1 - m) + 0.01, v1 - m),
-                   f.P(u0 + m, wf(u0 + m) + 0.01, v1 - m), f.dir(0, 1), None, col4((250, 246, 226)))
-            marks(N, f, lambda uu: wf(uu) + 0.01, u0 + m, u1 - m, v0 + m, v1 - m, (250, 246, 226), rs)
-        elif mk:
-            marks(N, f, wf, u0, u1, v0, v1, col, rs)
+        trim = pick(dr, TRIM) if (frame or lb or dr.random() < 0.45) else shade(col, 0.66)
+        if OLD:
+            trim = col
+        wf = board(N, f, u0, u1, v0, v1, w, th, trim, yaw)
+        dress(N, f, wf, u0, u1, v0, v1, col, dr, lightbox=lb, writing=mk or dr.random() < 0.5)
+        if frame and not (OLD or yaw):                        # projecting top cap: a small rain lip that throws a shadow on the face
+            X = PG.Xf.wall(f, 0.0, 0.0, 0.0)
+            PG.bbox(N, X, "paint", u0 - 0.035, u1 + 0.035, min(wf(u0), wf(u1)) - 0.05, max(wf(u0), wf(u1)) + 0.075, v1, v1 + 0.035, shade(trim, 0.9), skip=("-y", "-z"))
         if w >= 0.3:
             if OLD or yaw:
                 brackets(N, f, (u0 + 0.18, u1 - 0.18), v1 - 0.06, w, (60, 58, 56))
             else:
-                PM.sign_brackets(N, f, (u0 + 0.18, u1 - 0.18), v0 + 0.06, w, (60, 58, 56))
+                struts(N, f, (u0 + 0.18, u1 - 0.18), v0 + 0.06, w, (60, 58, 56))
         if hang > 0:                                          # two chains from the board above
             for u in (u0 + 0.1, u1 - 0.1):
                 strip(N, "iron", f.P(u, w + th * 0.5, v1), f.P(u, w + th * 0.5, v1 + hang), 0.02, (70, 68, 66), f.dir(1, 0))
@@ -216,28 +283,37 @@ def blade(N, f, u, v1, hb, p0, p1, th, col, rs, accent=False):
     if v1 - v0 < 0.6:
         return
     ua, ub = u - th / 2, u + th / 2
-    c, cs = col4(col), col4(shade(col, 0.85))
+    dr = random.Random(rs.getrandbits(32))
+    col = fade(col, dr)
+    trim = pick(dr, TRIM) if dr.random() < 0.7 else shade(col, 0.66)
+    c, cs = col4(trim), col4(shade(trim, 0.85))
     squad(N, f, "paint", p0, p1, v0, v1, ua, c, -1.0)
     squad(N, f, "paint", p0, p1, v0, v1, ub, cs, 1.0)
     N.quad("paint", f.P(ua, p1, v0), f.P(ub, p1, v0), f.P(ub, p1, v1), f.P(ua, p1, v1), f.dir(0, 1), None, cs)
-    hquad(N, f, "paint", ua, ub, p0, p1, v1, shade(col, 1.12), True)
-    if accent:                                                  # vertical Hanoi sign: contrasting blocks on both faces (a tall panel + a lower block), no lettering
-        ac = contrast(col, rs); m = 0.06; hh = v1 - v0
-        for uu, sg in ((ua - 0.008, -1.0), (ub + 0.008, 1.0)):
-            squad(N, f, "paint", p0 + m, p1 - m, v0 + hh * 0.34, v1 - 0.12, uu, ac, sg)
-            squad(N, f, "paint", p0 + m, p1 - m, v0 + 0.1, v0 + hh * 0.24, uu, shade(ac, 0.9) if rs.random() < 0.5 else pick(rs, ACCENT), sg)
-    elif rs.random() < 0.25:                                    # lighter panel on both faces (layered look, no lettering)
-        k = rs.choice((0.88, 1.12)); m = 0.07
-        for uu, sg in ((ua - 0.008, -1.0), (ub + 0.008, 1.0)):
-            squad(N, f, "paint", p0 + m, p1 - m, v0 + 0.15, v1 - 0.15, uu, shade(col, k), sg)
+    hquad(N, f, "paint", ua, ub, p0, p1, v1, shade(trim, 1.12), True)
+    m, hh = 0.04, v1 - v0
+    top, foot = mix(col, BLEACH, dr.uniform(0.08, 0.3)), mix(col, DIRT, dr.uniform(0.15, 0.4))
+    ink = contrast(col, dr)
+    q0, q1 = p0 + m, p1 - m
+    n = max(2, min(5, int(hh / max(0.24, (q1 - q0) * 0.8))))            # one column of chips, top to bottom (vertical Hanoi sign)
+    step = (hh - 0.24) / n
+    rows = [(v1 - 0.12 - (k + 1) * step + step * 0.18, step * dr.uniform(0.55, 0.78), (q1 - q0) * dr.uniform(0.42, 0.7)) for k in range(n)]
+    for uu, sg in ((ua - 0.008, -1.0), (ub + 0.008, 1.0)):
+        worn = mix(ink, col, 0.1 if accent else 0.32)
+        N.quad("paint", f.P(uu, q0, v0 + m), f.P(uu, q1, v0 + m), f.P(uu, q1, v1 - m), f.P(uu, q0, v1 - m), f.dir(sg, 0), None,
+               [col4(foot), col4(foot), col4(top), col4(top)])
+        x = uu + sg * 0.008
+        for b0, bh, bw in rows:
+            a0 = (q0 + q1 - bw) / 2 + dr.uniform(-0.02, 0.02)
+            N.quad("paint", f.P(x, a0, b0), f.P(x, a0 + bw, b0), f.P(x, a0 + bw * dr.uniform(0.85, 1.08), b0 + bh), f.P(x, a0, b0 + bh * dr.uniform(0.85, 1.05)),
+                   f.dir(sg, 0), None, col4(worn))
     ac = pick(rs, RUST)
     if OLD:
         strip(N, "iron", f.P(u, 0.0, v1 + 0.5), f.P(u, p1 - 0.05, v1 + 0.04), 0.035, ac, f.dir(1, 0))
-    else:                                                       # arm with a real section + top/bottom wall plates
-        X = PG.Xf.wall(f, 0.0, 0.0, 0.0)
-        PM.beam(N, X, "paint", (u, 0.005, v1 + 0.5), (u, p1 - 0.05, v1 + 0.04), 0.022, 0.022, ac)
-        PG.bbox(N, X, "paint", u - 0.025, u + 0.025, 0.0, p0 + 0.01, v1 - 0.05, v1 - 0.01, ac)
-        PG.bbox(N, X, "paint", u - 0.025, u + 0.025, 0.0, p0 + 0.01, v0 + 0.05, v0 + 0.09, ac)
+    else:                                                       # stay wire from the wall + two flat arms into the sign
+        strip(N, "iron", f.P(u, 0.0, v1 + 0.5), f.P(u, p1 - 0.05, v1 + 0.02), 0.03, ac, f.dir(1, 0))
+        for v in (v1 - 0.03, v0 + 0.07):
+            strip(N, "iron", f.P(u, 0.0, v), f.P(u, p0 + 0.01, v), 0.045, ac, f.dir(1, 0))
     return v0
 
 
@@ -246,8 +322,8 @@ def tarp(N, f, u0, u1, vtop, dep, drop, col, rs, poles):
     um = (u0 + u1) / 2
     sag = rs.uniform(0.06, 0.16)
     c = shade(col, rs.uniform(0.9, 1.05)); c2 = shade(col, rs.uniform(0.82, 0.95))
-    N.quad("cloth", f.P(u0, 0, vtop), f.P(um, 0, vtop), f.P(um, dep, vtop - drop - sag), f.P(u0, dep, vtop - drop), (0, 0, 1), None, col4(c))
-    N.quad("cloth", f.P(um, 0, vtop), f.P(u1, 0, vtop), f.P(u1, dep, vtop - drop), f.P(um, dep, vtop - drop - sag), (0, 0, 1), None, col4(c2))
+    N.quad("cloth", f.P(u0, 0, vtop), f.P(um, 0, vtop), f.P(um, dep, vtop - drop - sag), f.P(u0, dep, vtop - drop), (0, 0, 1), None, [col4(c), col4(c), col4(mix(c, DIRT, 0.3)), col4(mix(c, DIRT, 0.18))])
+    N.quad("cloth", f.P(um, 0, vtop), f.P(u1, 0, vtop), f.P(u1, dep, vtop - drop), f.P(um, dep, vtop - drop - sag), (0, 0, 1), None, [col4(c2), col4(c2), col4(mix(c2, DIRT, 0.14)), col4(mix(c2, DIRT, 0.32))])
     ed = 0.16
     N.quad("cloth", f.P(u0, dep, vtop - drop), f.P(um, dep, vtop - drop - sag), f.P(um, dep, vtop - drop - sag - ed), f.P(u0, dep, vtop - drop - ed), f.dir(0, 1), None, col4(shade(col, 0.75)))
     N.quad("cloth", f.P(um, dep, vtop - drop - sag), f.P(u1, dep, vtop - drop), f.P(u1, dep, vtop - drop - ed), f.P(um, dep, vtop - drop - sag - ed), f.dir(0, 1), None, col4(shade(col, 0.75)))
@@ -274,51 +350,116 @@ def flap(N, f, u0, u1, vtop, ln, col, rs):
 
 
 # ------------------------------------------------------------------ plants
-def foliage(N, x, y, z0, r, h, rs, bloom=False, n=6, rings=2):
-    col = pick(rs, BLOOM) if bloom else pick(rs, GREEN)
-    dome(N, "cloth", x, y, z0, r, h, n, shade(col, rs.uniform(0.85, 1.05)), rings)
+def leaves(N, x, y, z, rx, rz, n, size, rs, col=None, bloom=False, soil=None):
+    """A crown of separate pointed leaves (one diamond each, 2 triangles, double-sided cloth) on an ellipsoid shell around a small dark core:
+    ragged silhouette with gaps, light on top, dark inside. Replaces the green cone / dome "toy" foliage (2026-12-30)."""
+    col = col or pick(rs, GREEN)
+    bl = pick(rs, BLOOM) if bloom else None
+    a0 = rs.uniform(0.0, 6.28)
+    if soil is not None:                                       # three woody stems from the soil into the crown (no floating bush)
+        for j in range(3):
+            a = a0 + j * 2.1
+            strip(N, "cloth", (x + math.cos(a) * 0.02, y + math.sin(a) * 0.02, soil), (x + math.cos(a) * rx * 0.5, y + math.sin(a) * rx * 0.5, z + rz * 0.15),
+                  0.018, (88, 74, 52), (-math.sin(a), math.cos(a), 0))
+    core = max(5, n // 3)                                      # broad dark leaves inside (volume without a solid shape)
+    for j in range(n + core):
+        inner = j >= n
+        k, m = (j - n, core) if inner else (j, n)
+        a = a0 + j * 2.39996 + rs.uniform(-0.3, 0.3)
+        t = 1.0 - 1.55 * (k + 0.5) / m                          # +1 top .. -0.55 bottom
+        ring = math.sqrt(max(0.0, 1.0 - t * t))
+        rr = rs.uniform(0.2, 0.55) if inner else rs.uniform(0.6, 1.08)
+        dx, dy = math.cos(a) * ring, math.sin(a) * ring
+        px, py, pz = x + dx * rx * rr, y + dy * rx * rr, z + t * rz * rr
+        ax, ay, az = dx + rs.uniform(-0.5, 0.5), dy + rs.uniform(-0.5, 0.5), rs.uniform(-0.55, 0.75)     # leaf axis
+        L = math.sqrt(ax * ax + ay * ay + az * az) or 1.0
+        ln = size * rs.uniform(0.75, 1.3) * (1.3 if inner else 1.0) / L
+        ax, ay, az = ax * ln, ay * ln, az * ln
+        sx, sy = -ay, ax
+        sl = math.sqrt(sx * sx + sy * sy) or 1.0
+        wd = size * (0.55 if inner else 0.4)
+        sx, sy, sz = sx / sl * wd, sy / sl * wd, rs.uniform(-0.6, 0.6) * wd
+        if bl and not inner and k < n * 0.6 and rs.random() < 0.3:
+            c = bl
+        elif inner:
+            c = shade(col, rs.uniform(0.5, 0.7))
+        else:
+            c = shade(col, 0.72 + 0.42 * max(0.0, t) + rs.uniform(-0.1, 0.16))
+        N.quad("cloth", (px - ax * 0.5, py - ay * 0.5, pz - az * 0.5), (px + sx, py + sy, pz + sz), (px + ax * 0.5, py + ay * 0.5, pz + az * 0.5),
+               (px - sx, py - sy, pz - sz), (dx, dy, 0.6), None, col4(c))
+
+
+def blades(N, x, y, z, n, ln, rs):
+    """Strap leaves arching out of the soil (snake plant / dracaena look): 2 triangles per leaf."""
+    col = pick(rs, GREEN)
+    a0 = rs.uniform(0.0, 6.28)
+    for k in range(n):
+        a = a0 + k * 2.39996
+        lk = ln * rs.uniform(0.6, 1.15); out = rs.uniform(0.15, 0.7)
+        dx, dy = math.cos(a), math.sin(a)
+        mx, my, mz = x + dx * lk * out * 0.45, y + dy * lk * out * 0.45, z + lk * 0.62
+        tip = (x + dx * lk * out, y + dy * lk * out, z + lk * (1.0 - out * 0.45))
+        sx, sy = -dy * 0.028, dx * 0.028
+        c = col4(shade(col, rs.uniform(0.85, 1.25)))
+        N.quad("cloth", (x, y, z), (mx + sx, my + sy, mz), tip, (mx - sx, my - sy, mz), (dx, dy, 0.5), None, c)
 
 
 def pot(N, x, y, z0, r, h, col, n=6):
-    """Tapered pot with a rolled lip and soil (was an open cone)."""
+    """Tapered pot with a rim and soil."""
     if OLD:
         cyl(N, "paint", x, y, z0, r, h, n, col, r_top=r * 1.18, cap=False)
         return
     X = PG.Xf((x, y, z0))
     rt = r * 1.18
-    PG.lathe(N, X, "paint", [(r, 0.0), (rt, h - 0.04), (rt + 0.02, h - 0.03), (rt + 0.02, h), (rt - 0.01, h)], n,
-             [shade(col, 0.8), col, shade(col, 1.08), shade(col, 1.08), shade(col, 0.9)])
-    PG.disc(N, X, "paint", 0, 0, h - 0.04, rt - 0.01, n, (66, 50, 38))
+    PG.lathe(N, X, "paint", [(r, 0.0), (rt + 0.012, h), (rt - 0.02, h)], n, [shade(col, 0.66), shade(col, 1.04), shade(col, 1.12)])
+    PG.disc(N, X, "paint", 0, 0, h - 0.035, rt - 0.015, n, (66, 50, 38))
 
 
 def plant(N, f, u, w, rs, kind=None):
-    """One pavement plant at wall frame (u, w): potted bush / small tree in a tub / planter box with 3 shrubs."""
+    """One pavement plant at wall frame (u, w): potted bush / strap-leaf pot / small tree in a tub / planter or foam box with shrubs."""
     x, y, _ = f.P(u, w, 0.0)
     z0 = 0.02
-    k = kind or rs.choices(["pot", "tub", "box"], [55, 25, 20])[0]
+    k = kind or rs.choices(["pot", "strap", "tub", "box"], [42, 18, 22, 18])[0]
     if k == "pot":
-        r = rs.uniform(0.14, 0.26); h = rs.uniform(0.28, 0.55)
+        r = rs.uniform(0.13, 0.22); h = rs.uniform(0.26, 0.5)
         pot(N, x, y, z0, r, h, pick(rs, POT))
-        foliage(N, x, y, z0 + h - 0.04, r * rs.uniform(1.5, 2.2), rs.uniform(0.35, 0.65), rs, rs.random() < 0.12, n=6, rings=1)
+        cr = r * rs.uniform(1.4, 2.0); ch = rs.uniform(0.18, 0.34)
+        leaves(N, x, y, z0 + h + ch * 0.4, cr, ch, 32, 0.15, rs, bloom=rs.random() < 0.14, soil=z0 + h - 0.05)
+    elif k == "strap":
+        r = rs.uniform(0.12, 0.2); h = rs.uniform(0.25, 0.45)
+        pot(N, x, y, z0, r, h, pick(rs, POT))
+        blades(N, x, y, z0 + h - 0.05, rs.randint(14, 18), rs.uniform(0.4, 0.75), rs)
     elif k == "tub":
-        r = rs.uniform(0.26, 0.38); h = rs.uniform(0.4, 0.6)
+        r = rs.uniform(0.24, 0.34); h = rs.uniform(0.36, 0.55)
         pot(N, x, y, z0, r, h, pick(rs, POT))
-        th = rs.uniform(0.7, 1.3)
-        strip(N, "iron", (x, y, z0 + h - 0.04), (x, y, z0 + h + th - 0.1), 0.05, (84, 70, 56), (1, 0, 0))
-        foliage(N, x, y, z0 + h + th - 0.1, rs.uniform(0.38, 0.6), rs.uniform(0.4, 0.65), rs, rs.random() < 0.15)
+        th = rs.uniform(0.6, 1.2)
+        col = pick(rs, GREEN)
+        lean = rs.uniform(-0.1, 0.1)
+        strip(N, "iron", (x, y, z0 + h - 0.04), (x + lean, y, z0 + h + th), 0.045, (92, 76, 58), (1, 0, 0))
+        strip(N, "iron", (x, y, z0 + h - 0.04), (x + lean, y, z0 + h + th), 0.045, (92, 76, 58), (0, 1, 0))
+        cr = rs.uniform(0.3, 0.46); ch = rs.uniform(0.24, 0.38)
+        leaves(N, x + lean, y, z0 + h + th + ch * 0.2, cr, ch, 34, 0.17, rs, col, rs.random() < 0.15)
+        leaves(N, x + lean * 0.5 + rs.uniform(-0.15, 0.15), y + rs.uniform(-0.1, 0.1), z0 + h + th * 0.55, cr * 0.6, ch * 0.6, 12, 0.14, rs, col)
     else:
-        ln = rs.uniform(0.9, 1.7); d = 0.3; hh = 0.34
-        c = pick(rs, POT)
+        ln = rs.uniform(0.8, 1.5); d = 0.3; hh = rs.uniform(0.24, 0.34)
+        foam = rs.random() < 0.45                             # white styrofoam box, a Hanoi pavement garden
+        c = (214, 214, 206) if foam else pick(rs, POT)
         u0, u1 = u - ln / 2, u + ln / 2
-        N.quad("paint", f.P(u0, w + d / 2, z0), f.P(u1, w + d / 2, z0), f.P(u1, w + d / 2, z0 + hh), f.P(u0, w + d / 2, z0 + hh), f.dir(0, 1), None, col4(c))
-        N.quad("paint", f.P(u0, w - d / 2, z0 + hh), f.P(u1, w - d / 2, z0 + hh), f.P(u1, w + d / 2, z0 + hh), f.P(u0, w + d / 2, z0 + hh), (0, 0, 1), None, col4(shade(c, 0.7)))
+        low = shade(c, 0.66)
+        N.quad("paint", f.P(u0, w + d / 2, z0), f.P(u1, w + d / 2, z0), f.P(u1, w + d / 2, z0 + hh), f.P(u0, w + d / 2, z0 + hh), f.dir(0, 1), None,
+               [col4(low), col4(low), col4(c), col4(c)])
+        N.quad("paint", f.P(u0, w - d / 2, z0 + hh), f.P(u1, w - d / 2, z0 + hh), f.P(u1, w + d / 2, z0 + hh), f.P(u0, w + d / 2, z0 + hh), (0, 0, 1), None, col4((66, 50, 38)))
         for e in (u0, u1):
             N.quad("paint", f.P(e, w - d / 2, z0), f.P(e, w + d / 2, z0), f.P(e, w + d / 2, z0 + hh), f.P(e, w - d / 2, z0 + hh), f.dir(1 if e == u1 else -1, 0), None, col4(shade(c, 0.85)))
-        nb = max(2, int(ln / 0.4))
+        nb = max(2, int(ln / 0.42))
         for k2 in range(nb):
-            ux = u0 + ln * (k2 + 0.5) / nb
+            ux = u0 + ln * (k2 + 0.5) / nb + rs.uniform(-0.05, 0.05)
             px, py, _ = f.P(ux, w, 0.0)
-            foliage(N, px, py, z0 + hh - 0.02, rs.uniform(0.2, 0.3), rs.uniform(0.3, 0.55), rs, rs.random() < 0.15, n=5, rings=1)
+            if rs.random() < 0.3:
+                blades(N, px, py, z0 + hh - 0.02, 7, rs.uniform(0.25, 0.45), rs)
+            else:
+                ch = rs.uniform(0.1, 0.24)
+                leaves(N, px, py, z0 + hh + ch * 0.35, rs.uniform(0.15, 0.24), ch, 16, 0.125, rs, bloom=rs.random() < 0.15)
 
 
 def pavement_plants(N, f, ua, ub, wmax, rs):
@@ -354,11 +495,16 @@ def _balcony_plants(N, f, u0, u1, base, d, rs):
         x, y, _ = f.P(u, w, 0.0)
         r = rs.uniform(0.09, 0.15); h = rs.uniform(0.14, 0.26)
         pot(N, x, y, base + 0.1, r, h, pick(rs, POT), n=4)
-        foliage(N, x, y, base + 0.1 + h - 0.02, r * rs.uniform(1.6, 2.4), rs.uniform(0.2, 0.45), rs, rs.random() < 0.15, n=5, rings=1)
+        ch = rs.uniform(0.1, 0.22)
+        leaves(N, x, y, base + 0.1 + h + ch * 0.35, r * rs.uniform(1.4, 2.0), ch, 11, 0.11, rs, bloom=rs.random() < 0.15)
     for _ in range(rs.choice((0, 1, 2))):
         u = rs.uniform(u0 + 0.2, u1 - 0.2); top = base + 0.98; ln = rs.uniform(0.3, 0.8)
         col = shade(pick(rs, GREEN), rs.uniform(0.8, 1.0))
-        N.quad("cloth", f.P(u - 0.1, d + 0.03, top), f.P(u + 0.1, d + 0.03, top), f.P(u + 0.07, d + 0.05, top - ln), f.P(u - 0.07, d + 0.05, top - ln * 0.8), f.dir(0, 1), None, col4(col))
+        n2 = max(4, int(ln / 0.09))                            # hanging vine: small leaves zig-zagging down, not a flat strip
+        for k in range(n2):
+            uu = u + rs.uniform(-0.09, 0.09); v = top - ln * k / n2; sd = 1 if k % 2 else -1
+            N.quad("cloth", f.P(uu, d + 0.04, v), f.P(uu + sd * 0.05, d + 0.06, v - 0.03), f.P(uu + sd * 0.03, d + 0.05, v - 0.12), f.P(uu - sd * 0.025, d + 0.04, v - 0.055),
+                   f.dir(0, 1), None, col4(shade(col, rs.uniform(0.85, 1.3))))
 
 
 # ------------------------------------------------------------------ per front wall
@@ -386,6 +532,15 @@ def stool_stack(N, f, u, w, k, col):
         board(N, f, u - 0.16, u + 0.16, v0, v0 + 0.42, w, 0.3, col)
 
 
+def plain_board(N, f, u0, u1, v0, v1, w, th, col):
+    """Office / glass shopfront board: metal frame, weathered face, writing only as two thin lines."""
+    if v1 - v0 < 0.15 or u1 - u0 < 0.4:
+        return
+    dr = random.Random(int((u0 * 7.0 + v0 * 131.0 + (u1 - u0) * 977.0) * 1000))
+    wf = board(N, f, u0, u1, v0, v1, w, th, pick(dr, TRIM))
+    dress(N, f, wf, u0, u1, v0, v1, col, dr, writing=dr.random() < 0.6)
+
+
 def class_front(N, f, ua, ub, gh, clamp_top, rp, pc, H):
     """Near geometry for a POI-classed tube / tập thể ground floor between ua..ub (frame w = outward)."""
     top = gh - 0.95                                           # opening top (the painted shop band uses ~gh-0.95 .. gh-1.9)
@@ -394,7 +549,7 @@ def class_front(N, f, ua, ub, gh, clamp_top, rp, pc, H):
         wquad(N, f, "iron", ua, 2.12, ub, 2.2, 0.065, ALU)
         wquad(N, f, "glass", ua, 2.2, ub, top, 0.03, GLASS_C)
         wquad(N, f, "paint", ua, 0.0, ub, 0.3, 0.07, (74, 74, 76)); hquad(N, f, "paint", ua, ub, 0.0, 0.07, 0.3, (90, 90, 92))
-        board(N, f, ua + 0.05, ub - 0.05, top + 0.2, min(top + 0.75, gh - 0.1 if clamp_top is None else clamp_top - 0.1), 0.05, 0.08, pick(rp, NEUTRAL))
+        plain_board(N, f, ua + 0.05, ub - 0.05, top + 0.2, min(top + 0.75, gh - 0.1 if clamp_top is None else clamp_top - 0.1), 0.05, 0.08, pick(rp, NEUTRAL))
     elif pc == 2:                                             # roller shutter: hood box over the opening
         if OLD:
             board(N, f, ua + 0.05, ub - 0.05, top, top + 0.26, 0.02, 0.22, (128, 128, 124))
@@ -414,7 +569,7 @@ def class_front(N, f, ua, ub, gh, clamp_top, rp, pc, H):
         wquad(N, f, "glass", ua, 0.15, ub, top, 0.03, GLASS_C)
         mullions(N, f, ua, ub, 0.15, top, 1.1, ALU)
         wquad(N, f, "iron", ua, 0.1, ub, 0.15, 0.065, ALU)
-        board(N, f, ua + 0.05, ub - 0.05, top + 0.25, top + 0.62, 0.04, 0.08, pick(rp, NEUTRAL[:3]))
+        plain_board(N, f, ua + 0.05, ub - 0.05, top + 0.25, top + 0.62, 0.04, 0.08, pick(rp, NEUTRAL[:3]))
     elif pc == 5:                                             # hotel: glass entrance door, flat canopy on tie rods, tall blank blade sign
         cu = (ua + ub) / 2; dw = min(0.85, (ub - ua) / 2 - 0.1)
         wquad(N, f, "glass", cu - dw, 0.0, cu + dw, 2.4, 0.03, GLASS_C)

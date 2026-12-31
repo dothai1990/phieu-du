@@ -1,6 +1,6 @@
 # citygen.py
 
-Cập nhật: 2026-12-19
+Cập nhật: 2026-12-31
 
 **Mục đích**: Bộ dựng lưới 'triangle soup' (`Soup`, lưu .npz) + sinh nhà: khối + mái. Vòng 2 (D15): mọi tường nhà xa là **1 quad 2 tam giác** dán ô tường có cửa sổ (`far_wall`, vật liệu `wallwin_a/b`, ô 6,0 × 6,6 m, lệch ngẫu nhiên theo nhà); nhà vùng chi tiết gọi `kit.bay` cho từng gian (S = thân có va chạm, D = chi tiết NoCol) + `parapet` + mái `roofcl` + `kit.roof_kit`. Mái nhà xa: `roofcl` (bê tông + đồ vật, 16 m), `roof_tin` (tôn rỉ), `roof_tile` (ngói, mái dốc nhà nhỏ). `tube_module`/`roof_extras` cũ đã bỏ (chuyển sang kit.py).
 
@@ -26,3 +26,7 @@ groundgen.py, trees.py, kit.py, wires.py, build_city.py
 
 ## `gen_building(S, b, D, lot)` (2026-12-28) <!-- shopfront-1228 -->
 Tham số `lot` (lô `whole` của bldg): `lot["dcol"]` (màu dữ liệu facade hoặc OSM, trước đây bị bỏ) thành tint của cả nhà (lệch +-6 % theo gian, rng riêng), và `facadestyle.shop_spec(lot)` truyền xuống `kit.bay`. Không có `lot` = như cũ.
+- 2026-12-30: `gen_building` — lô nguyên khối trong phố cổ (`lot["oq"]`) không có màu dữ liệu → sơn cũ qua `facadestyle.oq_age`.
+
+## Mái thật (2026-12-31)
+`gen_building`: mái `roofcl` / `roof_tin` nhuộm theo quan sát qua `roofobs.tint` (mặc định tắt). Chóp ngói (nhà nhỏ, ngẫu nhiên) chỉ giữ khi không có quan sát hoặc quan sát đỏ (giữ màu texture, không nhuộm); xanh → tôn nhuộm, bê tông/trắng → mái phẳng nhuộm.

@@ -25,3 +25,5 @@ assets.js (`tameMaterial`), buildingmat.js, groundmat.js, stream.js, main.js.
 - Công tắc: `?gwrap=0` (hoặc `?bao=0`) tắt toàn bộ; `?bwrap=0` chỉ tắt phần nhà.
 - Lý do: `setupAO(root)` chỉ duyệt root của ô, mà trong root chỉ còn bản va chạm đã xoá `_ao`/`_gi`. Vì vậy mặt đất và nhà trong bóng chỉ nhận ánh trời xanh, và app.gi / app.ao không tác dụng. Agent đã đo bằng `__pmWrap()`.
 - Clone offset luôn đặt lại `aoWrapped: false` (dòng ~72), nên clone của một vật liệu đã bọc vẫn được bọc lại đúng.
+
+- 2026-12-30: `_patch` gọi thêm `patchWallTex` (wallwear.js) cho `M_wallbay` / `M_wallwin_*` / `M_roofcl` / `M_roof_tin*` để hết lặp ảnh (chỉ khi `?wallx=1`, mặc định tắt).

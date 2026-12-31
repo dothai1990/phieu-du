@@ -10,6 +10,11 @@ import { CFG } from './config.js';
 import { createGltfLoader, mergeTileSteps, disposeTree, prepareStatic } from './assets.js';
 import { TileBatcher } from './batch.js';
 
+// 2026-12-30 perf: the small detail meshes of a tile (*_NoCol: wires, AC units, plants, signs; one draw each, not merged) are hidden beyond
+// cfg.detailFar[quality] m, where they are under a pixel wide. ?detfar=0 = always drawn (old), ?detfar=<m>.
+const DETAIL_FAR_Q = (() => { try { const v = new URLSearchParams(location.search).get('detfar'); return v === null ? NaN : parseFloat(v); } catch (e) { return NaN; } })();
+const _dv = new THREE.Vector3();
+
 const now = () => performance.now();
 const _fwd = new THREE.Vector3();
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -139,6 +144,7 @@ export class TileStream {
     // over budget: evict least-recently-needed tiles that are not in the needed ring (want) - tiles already due to go first, then the oldest
     let held = this.gpuHeld();
     this.stats.peakGpuMB = Math.max(this.stats.peakGpuMB, +(held / 1048576).toFixed(1));
+    for (const tl of this.queue) if (tl.state === 'none') held += tl.gpu; // make room for what is about to be fetched, not after it arrived
     if (held > this.budget) {
       const cand = list.filter((tl) => !tl.want && (tl.state === 'attached' || tl.state === 'decoded'));
       cand.sort((a, b) => (a.keep - b.keep) || (a.lastWant - b.lastWant));
@@ -155,9 +161,14 @@ export class TileStream {
     let n = 0;
     for (const tl of this.tiles.values()) if (tl.state === 'fetching') n++;
     const max = this.q === 'phone' ? 2 : this.cfg.concurrent;
+    let held = this.gpuHeld();
     for (const tl of this.queue) {
       if (n >= max) break;
       if (tl.state !== 'none') continue;
+      // wait while the old tiles are still held (unloads wait for a running attach), else parallel fetches overshoot the budget by several heavy tiles.
+      // The ring under the bird always starts. No deadlock: everything wanted fits the budget, so what is in the way gets evicted.
+      if (!tl.pinned && !tl.needCol && held + tl.gpu > this.budget) break;
+      held += tl.gpu;
       tl.state = 'fetching'; n++;
       const t0 = now();
       const opt = (u, f) => (u ? f(u).catch((e) => { console.warn('stream: tile layer failed', u, e?.message || e); return null; }) : Promise.resolve(null)); // a failed layer never fails the tile
@@ -298,6 +309,23 @@ export class TileStream {
     this._runAttach(this.cfg.attachMs, unlimited);
     this._runCol(this.cfg.bvhMs, unlimited);
     this._unloadDue(t, false);
+    if (unlimited || t - (this._detT || 0) > this.cfg.planMs) { this._detT = t; this._cullDetail(camera.position); }
+  }
+
+  _cullDetail(p) {
+    const far = DETAIL_FAR_Q >= 0 ? DETAIL_FAR_Q : (this.cfg.detailFar?.[this.q] || 0);
+    if (!far) return;
+    for (const tl of this.tiles.values()) {
+      if (tl.state !== 'attached') continue;
+      for (const o of tl.other) {
+        const s = o.geometry?.boundingSphere;
+        if (!s || !/_NoCol/.test(o.name + ' ' + (o.parent?.name || ''))) continue;
+        // hide only after the first draw: a mesh hidden from attach uploads its geometry late (stream-no-leak saw Detail_* +2 on the second trip)
+        if (!o.userData.drawn) { if (!o.userData.drawHook) { o.userData.drawHook = true; o.onAfterRender = () => { o.userData.drawn = true; }; } continue; }
+        _dv.copy(s.center).applyMatrix4(o.matrixWorld);
+        o.visible = _dv.distanceTo(p) - s.radius < far;
+      }
+    }
   }
 
   // Loading screen: load everything within `radius` of (x, z) (and collision within CFG.stream.collideR), then resolve.

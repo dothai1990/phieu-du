@@ -1,6 +1,6 @@
 # water.js
 
-Cập nhật: 2026-12-19
+Cập nhật: 2026-12-31
 
 Mặt hồ Hoàn Kiếm (hồ phẳng lặng trong thành phố): vật liệu thường + phản chiếu bầu trời + gợn sóng nhỏ, chậm (Thấp) hoặc three Water phản chiếu cảnh (Cao). Bản đồ pháp tuyến sóng sinh bằng code.
 
@@ -50,3 +50,9 @@ Cập nhật: 2026-12-21
 ## 2026-12-28 màu hồ xanh xám (WEB NHANH vòng 2)
 - Hằng `LK_NEW` (`?lk=0` = màu cũ). Mới: waterColor 0x6a7a68 -> 0x648682, uTint (0.62,0.76,0.72) -> (0.78,0.86,0.88), uRefMax 0.45 -> 0.5, uBody 1.1 -> 1.05, sunColor 0xffe2b8 -> 0xfff4ea (trung tính hơn).
 - Đo (data/work/quick_1228/lakestats.py, ánh sáng B): lakeN khung nước game (163,170,161) b/r 0.99 -> (176,186,189) b/r 1.07; ảnh thật (164,178,176) b/r 1.07. Hồ hơi sáng/xanh dương hơn ảnh thật một chút.
+
+## 2026-12-30 gương vẽ cách khung (perfweb)
+- `cfg.water.every` (Cao 2, Tối đa 1): gương chỉ vẽ lại ở khung chẵn (`stage.frameNo`), giữ ảnh + `textureMatrix` cũ (điểm trên mặt nước vẫn khớp). `_mirrorDue` vẽ ngay khi máy ảnh dịch > 1,5 m, xoay > 2,5° hoặc đổi ống kính. Ống kính gương rộng hơn chút (`MIRROR_PAD` 0.92) để mép khung không hở khi xoay; lượt gương tắt `scene.matrixWorldAutoUpdate` (ma trận đã cập nhật trong khung). `?mirror=1` = cũ, `?mirror=<n>`.
+
+## 2026-12-31 maxperf (không sửa code)
+- Tối đa giờ: `waterRes` 1024 (gương đã mờ 8 px), `water.every` 2 (gương cách khung như Cao), `water.grass` false (cỏ không vẽ trong gương). Cờ cũ: `?mres=0`, `?mirror=1`, `?mgrass=1`.

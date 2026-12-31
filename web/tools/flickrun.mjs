@@ -1,7 +1,7 @@
 // flickrun.mjs: copy of shot.mjs for long evals (tools/flick2.js). Extra: --cdpt=<s> CDP call timeout (default 150),
 // --pngdir=<dir> saves eval result lines "PNG:<name>:<base64>" as <dir>/<name>.png. Usage as shot.mjs:
 // node tools/flickrun.mjs "<url>" "" --eval=@tools/flick2.js --fpscap --cdpt=1500 --pngdir=_shots/flicker/x
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -19,6 +19,18 @@ const CHROME = process.env.CHROME || [
   'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
   'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
 ].find((p) => fs.existsSync(p)) || 'chrome';
+// Killed runs (taskkill /F) skip the finally below and leak their Chrome profile: sweep hg-shot-*/hg-pm-* dirs older
+// than 3 h first. A dir is deleted only when it can be renamed (Windows refuses while a Chrome still holds files in it).
+for (const d of (() => { try { return fs.readdirSync(os.tmpdir()); } catch { return []; } })()) {
+  if (!/^hg-(shot|pm)-/.test(d)) continue;
+  const p = path.join(os.tmpdir(), d);
+  try {
+    if (Date.now() - fs.statSync(p).mtimeMs < 3 * 3600e3) continue;
+    const gone = d.endsWith('.del') ? p : p + '.del';
+    if (gone !== p) fs.renameSync(p, gone);
+    fs.rmSync(gone, { recursive: true, force: true });
+  } catch { /* in use or already gone */ }
+}
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'hg-shot-'));
 
 const chrome = spawn(CHROME, [
@@ -26,6 +38,9 @@ const chrome = spawn(CHROME, [
   ...(opt.soft ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : opt.fpscap ? ['--ignore-gpu-blocklist'] : ['--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit']),
   `--window-size=${W},${H}`, '--force-device-scale-factor=1', '--no-first-run', '--disable-extensions', 'about:blank',
 ], { stdio: 'ignore' });
+const dropProfile = () => { try { fs.rmSync(profile, { recursive: true, force: true }); } catch { /* ignore */ } };
+process.on('exit', dropProfile);
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { try { spawnSync('taskkill', ['/F', '/T', '/PID', String(chrome.pid)]); } catch { /* ignore */ } dropProfile(); process.exit(130); });
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const logs = [];

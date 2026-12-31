@@ -276,7 +276,7 @@ def surface_roots(T, rng, r0, count, lenk):
     """2026-12-24: roots that leave the flared base and run out along the ground, sinking into it (xà cừ / si on Hà Nội pavements)."""
     for k in range(count):
         a = 2 * math.pi * (k + rng.uniform(-0.3, 0.3)) / count
-        L = r0 * lenk * rng.uniform(0.55, 1.2)
+        L = r0 * lenk * rng.uniform(0.55, 1.2) * 0.75      # 2026-12-29: shorter, blunt roots (were spiky claws); applies at the next treegen run
         n = 7; pts = []; rads = []
         wob = rng.uniform(-0.25, 0.25)
         for i in range(n + 1):
@@ -284,7 +284,7 @@ def surface_roots(T, rng, r0, count, lenk):
             aa = a + wob * t + 0.12 * math.sin(t * 5 + k)
             rr = r0 * 0.55 + L * t
             pts.append(np.array([rr * math.cos(aa), r0 * 0.42 * (1 - t) ** 1.6 + 0.02 - 0.07 * t ** 2, rr * math.sin(aa)]))
-            rads.append(r0 * 0.3 * (1 - t) ** 1.3 + 0.02)
+            rads.append(r0 * 0.3 * (1 - t) ** 0.8 + 0.05)
         T.bark.tube(pts, rads, 5, col=0.82, uvr=0.7, windk=0.0)
 
 

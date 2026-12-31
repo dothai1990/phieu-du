@@ -11,6 +11,7 @@ Own rng streams (seed*1000 + 31xx, id*131 + k*7919 + 3101) so the older streams 
 MASS=0 (env) turns everything off (the 'before' images); output is deterministic under PYTHONHASHSEED=0."""
 import math, os, random
 import osmdata as O
+import roofobs as RO
 
 ON = os.environ.get("MASS", "1") != "0"
 SOFFIT = 0.55      # soffit colour = roof colour * this (underside in shade)
@@ -183,7 +184,7 @@ def tum(S, lot, H, rng, BG):
     wx = lot.get("_wx", 0.4)
     ex_trim = (seed, typ + 8 * BG.K_TRIM, exf[2], 0.0)
     if lean:
-        rc = BG.jit(BG.wch(rng, BG.TON_COLS), rng, 0.06)
+        rc = RO.col(lot, BG.jit(BG.wch(rng, BG.TON_COLS), rng, 0.06))
         tn = rise / td
         sb, sf = s0 - ob, s1 + of
         zb, zf = H + h + rise + 0.06 + ob * tn, H + h + 0.06 - of * tn
@@ -195,7 +196,7 @@ def tum(S, lot, H, rng, BG):
         S.quad("broof", *[(p[0], p[1], p[2] - 0.08) for p in pts], (0, 0, -1), uv, tuple(int(v * SOFFIT) for v in rc) + (255,), ex=(seed, BG.RT_TON, wx, 0.0))
         top, flat = zf, False
     else:
-        rc = BG.jit(BG.wch(rng, BG.FLAT_COLS), rng, 0.05)
+        rc = RO.col(lot, BG.jit(BG.wch(rng, BG.FLAT_COLS), rng, 0.05))
         _slab(S, P, s0 - ob, s1 + of, l0 - os_, l1 + os_, H + h, H + h + 0.12, col, rc, seed, BG.RT_FLAT, wx, f, t, ex_trim)
         top, flat = H + h + 0.12, True
     lot["room"] = {"cs": cs, "h": h, "u": t}

@@ -28,7 +28,14 @@ python pipeline/landmarks/verify_glb.py web/assets/landmarks.glb web/assets/pige
 | `inventory.py` | Kiểm kê chung mọi vùng (OSM + Wikidata, chấm điểm) → `data/raw/landmarks/<vùng>/inventory.json`, `footprints.json` |
 | `fetch_iconic_refs.py` | Ảnh tham chiếu Commons giấy phép tự do → `data/raw/landmarks/refs/iconic/` |
 | `iconic_points.py` | 4 mô hình tay cho mục là điểm OSM (tượng Lý Thái Tổ, Lê Thái Tổ, Nhà 48 Hàng Ngang, Chùa Lý Triều) |
+| `iconic_nhahatlon.py` | Nhà hát Lớn dựng lại theo ảnh Commons (2026-12-29): lầu góc vòm đá, hàng cột 5 nhịp, bậc thềm, vòm khán phòng; `iconic.BUILDERS['NhaHatLon']` gọi muộn |
+| `iconic_metropole.py` | Metropole dựng lại theo các khối `building:part` OSM (cánh cổ Ngô Quyền/Lê Phụng Hiểu, Opera Wing 7 tầng, khối sân), trắng chớp xanh mái đá (2026-12-29) |
+| `iconic_hilton.py` | Khách sạn Hilton Opera (2026-12-29): dải cong vàng nhạt 7 tầng, lầu cửa trán tam giác + vòm lớn + cột đôi ở mũi nhìn ra quảng trường; `iconic.BUILDERS['HiltonOpera']` gọi muộn |
+| `iconic_toathuongtham.py` | Tòa Thượng thẩm (Palais de Justice 1906, 2026-12-29): vàng, mansard đá, khối giữa hàng cột + bậc thềm mặt Lý Thường Kiệt; `iconic.BUILDERS['ToaThuongTham']` |
 | `iconic.py` | 12 công trình tay theo ảnh (Nhà Hát Lớn, Nhà thờ Lớn, Bưu điện, Tràng Tiền Plaza, UBND, Ngân hàng NN, Bắc Bộ Phủ, Metropole, Tháp Hòa Phong, Đền Bà Kiệu, Tòa án Tối cao, Bưu điện Lê Thạch) + bộ kit mặt tiền Pháp |
+| `iconic_nhatholon.py` | Nhà thờ Lớn dựng lại theo ảnh (2026-12-29): 3 phần mặt tiền bằng nhau, 2 tháp 31,5 m đỉnh bằng + lan can hở + chóp góc, trán nhọn + đồng hồ + hoa hồng nhỏ, đá xám có vệt mưa/mảng sáng, thân bên vữa sáng, mái đỏ nâu; hàm `faces` dùng chung |
+| `iconic_buudien.py` | Bưu điện Hà Nội (khối 1970s, Đinh Tiên Hoàng) dựng lại theo ảnh (2026-12-29): trắng ngà, lá đứng + gờ bậu, màn lưới ô vuông giữa, trệt kính sau trụ đá nâu, nhà tum + tấm biển trơn (D25) + tháp đồng hồ vuông |
+| `iconic_phocu.py` | 6 địa điểm gallery trước chỉ có khối tự động, dựng tay theo ảnh (2026-12-29): Hỏa Lò (cổng vòm + đá hộc), Rạp Công Nhân (kính xanh ngọc + ô quạt + mái hiên cong xanh), Bảo tàng Phụ nữ (ô kính màu), Chợ Hàng Da (mái đua đen + bậc), Nhà hát Hồng Hà (trán cong), Thủy Tạ (hiên trên mặt hồ) |
 | `procedural.py` | Tầng tự động: khối từ thẻ Simple 3D Buildings hoặc kit mặt tiền theo phong cách vùng |
 | `build_iconic.py` | Dựng riêng công trình (tay, `--proc` thêm tự động) → `data/work/landmarks/iconic.glb` + ảnh kiểm |
 | `iconic_cmp.py` | Ghép ảnh thật / ảnh dựng → `data/preview/landmark_<Node>_cmp.jpg`, `landmark_sheet.jpg` |
@@ -42,6 +49,7 @@ python pipeline/landmarks/verify_glb.py web/assets/landmarks.glb web/assets/pige
 | `build_iconic.py` | Dựng riêng iconic (+`--proc`) → `data/work/landmarks/*.glb` + ảnh `data/preview/landmark_<Node>.png` |
 | `iconic_cmp.py` | Ghép ảnh thật / ảnh dựng → `data/preview/landmark_<Node>_cmp.jpg`, `landmark_sheet.jpg` |
 | `preview.py` | Nhập lại glb vào Blender sạch, render ảnh kiểm (landmarks hoặc pigeon) |
+| `solid_cells.mjs` | ô đặc thấp của mô hình công trình -> `road_clear.py` |
 | `verify_glb.py` | Đọc glb bằng Python thuần: tên node, animation, bbox, tri, dung lượng |
 | `blend.sh` | Lệnh chạy Blender không giao diện |
 | `_docs/<file>.md` | Mô tả từng file |
@@ -112,3 +120,7 @@ Danh sách kiểm:
 
 ## Vòng 3 - đã ship (2026-12-25 14:47)
 Thử LOD (`data/work/landmarks/web_lod_test2.log`): 76 cặp `_LOD0/_LOD1`, cấp xa 70-72, tam giác mỗi khung 3,14-3,18 triệu (bản cũ 3,21 triệu), không lỗi trang → main đã chép `data/work/landmarks/landmarks.glb` (9,26 MB) vào `web/assets/landmarks.glb` và chạy `write_manifest`. Bản trước lưu ở `data/work/landmarks/landmarks_r2_shipped.glb`. `web/assets/regions/ha-noi/features/landmarks.glb` được `build_city.tile_features` chép lại khi dựng (so sha). Lần dựng lại ép toàn vùng chạy từ 14:48 (`data/work/rebuild_1224/run.sh`) sẽ chép file này và bỏ 2 hộp OSM (w704153598, w1510707032).
+
+## Nhà hát Lớn + Metropole (2026-12-29)
+- Metropole từng hiện là khối kính tối: kiểm kê vùng chỉ có id `site` (landuse `w1582903175`), nên `zone.py` giữ hộp tile `w37933426` (cả khối, Google cao 21 m) phủ mô hình tay. `inventory.py` nay mở rộng `site` thành mọi way nhà nằm trong (như `iconic_inventory.main()`); `data/raw/landmarks/ha-noi/inventory.json` đã chạy lại (chỉ Metropole đổi). Cần main dựng lại ô chứa khu Metropole.
+- Mô hình mới ở 2 file riêng (`iconic_nhahatlon.py`, `iconic_metropole.py`); dựng thử, ảnh so, số đo: `data/work/lm_opera_1229/README.md`.

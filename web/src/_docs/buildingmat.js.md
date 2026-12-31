@@ -99,3 +99,9 @@ Nhánh Pháp: hai đường cửa (ảnh `atPaint` / thủ tục) nay là `if/el
 - Lý do: ở mức 1, `wxDesat` kéo tường kem/vàng về xám, nhìn như "nhà tập thể cũ" (anh phàn nàn).
 - Đo ở web live, phơi sáng tự động bật (`web/_shots/light_1225/rawe`, `wallstats.py`): tường Tràng Tiền có độ bão hoà 0,18 → 0,27 và 0,20 → 0,30. Mặt đường không đổi.
 - Bản cũ của file: `data/work/light_1225/live_bak_wx/buildingmat.js`.
+
+## Cập nhật 2026-12-30: móc `?winsoft=1` / `?glass2=1`
+- `atRun` chèn `WS_DECL/WS_PRE/WS_PANEL/WS_OUTER/WS_WIN/G2_WIN` (web/src/glass.js); `?glass2=1` thay `GLASS_REFL` bằng `G2_FAR_REFL`. Mặc định tắt, shader không đổi.
+
+## Ố bẩn, vết dán, chống lặp (2026-12-30, `?wallx`)
+- 2026-12-30: móc `[wallx]` gọi `wallwear.js` (tường: `wxWall`/`wxBump`/`wxMacro`; mái: `wxRoof`; vật liệu texture: `patchWallTex`). `facade0` đặt vị trí bậu cửa/điều hòa cho vệt nước. Mặc định TẮT, `?wallx=1` bật. Khóa cache `-v8wx0/1`.

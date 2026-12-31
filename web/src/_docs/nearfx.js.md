@@ -1,6 +1,6 @@
 # nearfx.js
 
-Cập nhật: 2026-12-23
+Cập nhật: 2026-12-31
 
 Lắp bóng tiếp xúc + TAA ("nhìn gần không giả") vào chuỗi hậu kỳ của stage từ bên ngoài, theo mức chất lượng.
 
@@ -15,3 +15,6 @@ Lắp bóng tiếp xúc + TAA ("nhìn gần không giả") vào chuỗi hậu k�
 
 ## Được dùng bởi
 - stage.js (`installNearFx(this)` cuối `_buildComposer`) — trước khi móc vào stage, harness `web/_shots/postfx/harness.js` tự import và lắp.
+
+## 2026-12-31 maxperf
+- Tối đa: `quality.max.contactShadows.scale` 0,75 (config) đè `NEAR_DEFAULTS.max.scale` 1 (`?aoq=0` = cũ). TAA nhận `keepOnResize` (`?taakeep=0` = reset như cũ).

@@ -7,11 +7,11 @@ import bpy
 from bl_common import ROOT
 
 OUT = os.path.join(ROOT, "data", "raw", "textures", "landmarks", "thaprua")
-VER = "v3"
+VER = "v4"
 PPM = 230           # texture pixels per metre on wall faces
 
-BASE = np.array([0.63, 0.61, 0.565], np.float32)     # light warm grey lime plaster (sRGB)
-OCHRE = np.array([0.76, 0.69, 0.55], np.float32)
+BASE = np.array([0.79, 0.765, 0.70], np.float32)     # weathered pale grey-cream lime plaster (sRGB); 0.63 read near-black in game
+OCHRE = np.array([0.86, 0.79, 0.64], np.float32)
 DARK = np.array([0.20, 0.205, 0.17], np.float32)       # soot / algae streak
 MOSS = np.array([0.30, 0.34, 0.24], np.float32)
 PEEL = np.array([0.50, 0.465, 0.425], np.float32)      # exposed old lime under flaked paint
@@ -124,14 +124,14 @@ def face_texture(name, W, H, seed, arches=(), panels=(), top_dirt=0.8, damp=0.5,
     S = np.clip(S * (0.65 + 0.35 * np.clip(vn, -1.2, 1.6)), 0, 1)
     greenish = smooth(fbm(h, w, 2.6, rng), 0.0, 1.0)
     sc = lerp(np.broadcast_to(DARK, col.shape), np.broadcast_to(MOSS, col.shape), 0.55 * greenish)
-    col = lerp(col, sc, np.clip(S * 0.9, 0, 0.88))
+    col = lerp(col, sc, np.clip(S * 0.6, 0, 0.66))
     # damp / moss rising from the base, ragged edge
     colprof = np.convolve(rng.standard_normal(w), np.ones(61) / 61, "same").astype(np.float32)
     colprof = colprof / (colprof.std() + 1e-6)
     hd = damp * (0.7 + 0.3 * colprof)[None, :] + 0.15 * mid
     dm = smooth(hd - Z, 0.0, 0.35)
-    col = lerp(col, np.broadcast_to(np.array([0.33, 0.35, 0.29], np.float32), col.shape), 0.62 * dm * (0.7 + 0.3 * greenish))
-    col *= (1 - 0.38 * smooth(fbm(h, w, 3.0, rng), -0.2, 1.4) * (0.4 + 0.6 * np.clip(top_dirt, 0, 1)))[..., None]   # grime blotches
+    col = lerp(col, np.broadcast_to(np.array([0.33, 0.35, 0.29], np.float32), col.shape), 0.42 * dm * (0.7 + 0.3 * greenish))
+    col *= (1 - 0.18 * smooth(fbm(h, w, 3.0, rng), -0.2, 1.4) * (0.4 + 0.6 * np.clip(top_dirt, 0, 1)))[..., None]   # grime blotches
     # shadow band right under the cornice, grime near the ground line
     col *= (1 - 0.22 * np.exp(-(H - Z) / 0.10))[..., None]
     col *= (1 - 0.18 * np.exp(-Z / 0.07))[..., None]
@@ -169,7 +169,7 @@ def plain_texture(name, seed, size=1024, tint=1.0, streak=0.6):
     col = lerp(col, OCHRE[None, None, :] * np.ones_like(col), 0.4 * smooth(fbm(h, w, 3.4, rng), -0.2, 1.2))
     vs = fbm(h, w, 2.2, rng, sx=5.0, sy=0.6)
     g = smooth(vs, 0.6, 1.9) * streak
-    col = lerp(col, np.broadcast_to(DARK * 1.2, col.shape), 0.8 * g)
+    col = lerp(col, np.broadcast_to(DARK * 1.2, col.shape), 0.55 * g)
     col = lerp(col, np.broadcast_to(PEEL, col.shape), 0.5 * smooth(fbm(h, w, 2.8, rng), 1.2, 1.8))
     return save(np.clip(col, 0, 1), name)
 

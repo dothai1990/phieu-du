@@ -40,6 +40,7 @@ def staged(a):
     tiles = [t for t in rc.area_tiles() if TB.is_done(TL.work_dir(t, rid), "tile")] if sel == "all-built" else sorted({rc.parse_tkey(k) for k in sel.split(",") if k})
     errs, allt, owner = [], [], {}
     mind = {}
+    sight, n_sight = T.sight_zones() if rid == "ha-noi" else [], 0          # 2026-12-30: height caps in the landmark sightlines (trees.SIGHTS)
     for t in tiles:
         wd = TL.work_dir(t, rid)
         dp, pp = os.path.join(wd, "trees_debug.json"), os.path.join(wd, "prep.pkl")
@@ -49,6 +50,12 @@ def staged(a):
         d = json.load(open(dp, encoding="utf8"))
         rings = [b["ring"] for b in pickle.load(open(pp, "rb"))["buildings"]]
         x0, z0, x1, z1 = TL.rect_of(t)
+        with open(os.path.join(wd, "trees.json"), encoding="utf8") as f:
+            for tr in json.load(f)["trees"]:
+                cap = T.sight_cap(sight, tr["x"], -tr["z"])[0]
+                n_sight += cap is not None
+                if cap and tr["h"] > cap + 0.05:
+                    errs.append("tile %s: tree at (%.2f, %.2f) h %.1f hides a landmark (cap %.1f)" % (TL.tkey(t), tr["x"], tr["z"], tr["h"], cap))
         for tr in d:
             if not (x0 <= tr["x"] < x1 and z0 <= tr["z"] < z1):
                 errs.append("tile %s: trunk (%.2f, %.2f) outside its rect" % (TL.tkey(t), tr["x"], tr["z"]))
@@ -84,6 +91,7 @@ def staged(a):
                         errs.append("trees %s (%.2f, %.2f) and %s (%.2f, %.2f) are %.2f m apart (< %.1f)" % (p["src"], p["x"], p["z"], q["src"], q["x"], q["z"], d, need))
     print("trees: %d in %d tiles; near pairs checked %d, tightest margin to the spacing rule %+.2f m; min facade distance by category %s" % (
         len(allt), len(tiles), npair, worst, {k: round(v, 2) for k, v in sorted(mind.items())}))
+    print("landmark sightlines: %d trees inside the capped rings" % n_sight)
     for m in errs[:30]:
         print("FAIL:", m)
     return not errs

@@ -33,3 +33,5 @@ Từ khi tile dựng đường D31 + clutter + ánh sáng nướng, "bằng v1 t
 - Kiểm cây chuyển sang so theo khoảng cách: một cây của v1 tính là có trong ô nếu cách một cây của ô không quá `TREE_MOVE` = 5,1 m. Trước đây phải trùng toạ độ tới 1 cm.
 - Lý do: `trees.off_road()` (12-28) dời 48 cây OSM đang đứng trên lòng đường lên vỉa hè, xa nhất 5 m. Lần dựng lại 12-28 chỉ còn 74 % cây trùng toạ độ, dưới ngưỡng 75 %, nên kiểm báo FAIL oan.
 - Sau khi đổi: PASS. Phần ghép theo ô lưới nằm trong khối `trees.json` của `main()`.
+
+- 2026-12-30 (main): CLUT_SLACK comment: OQ poles + lamps are now clipped at v1 BOUNDS in tiles; only ClutW tangles are not.

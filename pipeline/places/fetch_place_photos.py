@@ -8,7 +8,7 @@ Source: Wikimedia Commons only, CC0 / CC BY / CC BY-SA. Per place: 1 exterior + 
 Rerunnable + resumable: API answers are cached in <cache>/api, chosen photos in <cache>/place_<id>.json, existing .webp are skipped.
 One thread, throttled (1.2 s between network calls, longer backoff on 429), generic User-Agent. TLS stays on (use urllib, not curl.exe).
 """
-import argparse, hashlib, html, io, json, os, re, sys, time, urllib.parse, urllib.request
+import argparse, hashlib, html, io, json, os, re, shutil, sys, time, urllib.parse, urllib.request
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -250,6 +250,26 @@ def wikitext_cam(api, title):
 
 
 def process(api, pl, inv, out_dir, cache, refresh):
+    """--refresh keeps the old photos in <id>.old until the new record is written; any failure puts them back."""
+    d = os.path.join(out_dir, pl["id"])
+    old = d + ".old"
+    if not refresh or not (os.path.isdir(d) or os.path.isdir(old)):
+        return _process(api, pl, inv, out_dir, cache, refresh)
+    if os.path.isdir(old):  # a killed run left it: it holds the good photos, the folder is partial
+        shutil.rmtree(d, ignore_errors=True)
+    else:
+        os.replace(d, old)
+    try:
+        res = _process(api, pl, inv, out_dir, cache, refresh)
+    except BaseException:
+        shutil.rmtree(d, ignore_errors=True)
+        os.replace(old, d)
+        raise
+    shutil.rmtree(old, ignore_errors=True)
+    return res
+
+
+def _process(api, pl, inv, out_dir, cache, refresh):
     pid = pl["id"]
     rpath = os.path.join(cache, "place_%s.json" % pid)
     res = json.load(open(rpath, encoding="utf8")) if os.path.exists(rpath) and not refresh else None
@@ -268,9 +288,17 @@ def process(api, pl, inv, out_dir, cache, refresh):
         ext = [c for c in pre if "int" not in c["flags"] and not INT_FN.search(c["title"])]
         intr = [c for c in pre if "int" in c["flags"] or INT_FN.search(c["title"])]
         ext.sort(key=score_ext, reverse=True)
-        pref = pl.get("exterior")
+        pref = pl.get("exterior")  # hand-picked exterior ("File:..."), may come from outside the candidates (geosearch)
         if pref:
-            ext = [c for c in pre if c["title"] == pref] + ext
+            pc = [c for c in pre if c["title"] == pref]
+            if not pc:
+                m = info(api, [pref])
+                pc = [c for c in [prep(pref, m[pref], {"pick"})] if c] if pref in m else []
+            if pc:
+                pc[0]["pick"] = True
+            ext = pc + [c for c in ext if c["title"] != pref]
+        drop = pl.get("int_drop", [])  # interior titles that are not this place's interior (checked by eye)
+        intr = [c for c in intr if not any(d in c["title"] for d in drop)] if drop != "all" else []
         intr.sort(key=score_int, reverse=True)
         picked_int, stems = [], set()
         for c in intr:
@@ -295,7 +323,7 @@ def process(api, pl, inv, out_dir, cache, refresh):
             chosen = c
             break
         img = fetch_image(c)
-        if brightness(img) < 85:
+        if brightness(img) < 85 and not c.get("pick"):
             print("  dark, skip", c["title"], flush=True)
             continue
         save_webp(img, p)
@@ -355,7 +383,7 @@ def main():
         it = inv.get(pl.get("node", pl["id"]), {})
         res = None
         try:
-            res = process(api, pl, inv, a.out, a.cache, pl["id"] in refresh) if not a.dry else None
+            res = process(api, pl, inv, a.out, a.cache, pl["id"] in refresh) if not a.dry and not pl.get("manual") else None  # "manual": never re-pick or delete
         except Exception as e:
             print("[%s] FAILED %s" % (pl["id"], e), flush=True)
         if res is None:
@@ -368,13 +396,14 @@ def main():
     final = []
     for pl in places:
         rp = os.path.join(a.cache, "place_%s.json" % pl["id"])
-        if not os.path.exists(rp):
+        man = pl.get("manual")  # hand-added photo entries for licences the picker rejects (public domain); files already under <out>/<id>/
+        if not man and not os.path.exists(rp):
             continue
-        res = json.load(open(rp, encoding="utf8"))
+        res = json.load(open(rp, encoding="utf8")) if os.path.exists(rp) else {}
         it = inv.get(pl.get("node", pl["id"]), {})
-        if res.get("done") and res.get("photos") or pl.get("skip"):  # "skip": the photos are not right yet (reason in the list): the name stays, the photos do not
+        if res.get("done") and res.get("photos") or pl.get("skip") or man:  # "skip": the photos are not right yet (reason in the list): the name stays, the photos do not
             final.append({"id": pl["id"], "name": res["name"] if res.get("name") else pl["name"], "position": {"x": pl.get("x", it.get("x")), "z": pl.get("z", it.get("z"))},
-                          "radius": round(pl.get("r0", it.get("radius") or 0) + 40), "wikidata": res.get("wikidata"), "photos": [] if pl.get("skip") else res["photos"]})
+                          "radius": round(pl.get("r0", it.get("radius") or 0) + 40), "wikidata": res.get("wikidata"), "photos": man or ([] if pl.get("skip") else res["photos"])})
     os.makedirs(a.out, exist_ok=True)
     with open(os.path.join(a.out, "places.json"), "w", encoding="utf8") as f:
         json.dump({"region": a.region, "places": final}, f, ensure_ascii=False, indent=1)

@@ -1,6 +1,6 @@
 # massing.py
 
-Cập nhật: 2026-12-23
+Cập nhật: 2026-12-31
 
 **Mục đích**: D31 "phá khối hộp" cho nhà vùng xa, vẽ thẳng vào lưới CITY (Bldg_) nên thấy được ở 50–300 m, không chỉ gần camera. Công tắc `MASS=0` (biến môi trường) tắt hết, dùng để dựng ảnh "trước".
 
@@ -21,3 +21,6 @@ bldg.py (gọi: `make_lots`, `lot_roof`, `tube_flat_roof`; truyền chính nó q
 
 ## Được dùng bởi
 bldg.py
+
+## Mái thật (2026-12-31)
+`tum`: màu nắp tum lấy màu quan sát khi lô có `_obs` (`roofobs.col`, mặc định tắt).

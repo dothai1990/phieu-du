@@ -16,3 +16,7 @@ Thông báo tên nơi + bộ ảnh thật. DOM tự dựng trong constructor (kh
 
 ## Lưu ý
 Chữ giao diện theo skill `tu-ngu-giao-dien`: "Xem ảnh", "Đóng", "Ảnh: ... · CC BY-SA 4.0". Phím trong bảng "Phím" (`index.html`): P Xem ảnh, F Toàn màn hình.
+
+## 2026-12-29 sửa phím (review_1229 mục UI)
+- `_key` bỏ qua `e.repeat` (giữ P > 0,5 s không còn mở rồi đóng ngay); không nuốt phím trình duyệt: có Ctrl/Meta/Alt hoặc `F1..F12` thì thoát sớm (F5, F12, Ctrl+R chạy bình thường).
+- `_escLock(on)`: khi toàn màn hình (Chromium) mở bộ ảnh thì `navigator.keyboard.lock(['KeyW','Escape'])`, đóng thì `lock(['KeyW'])` (leaveguard giữ KeyW). Nhấn Esc ngắn chỉ đóng bộ ảnh, không thoát toàn màn hình (giữ ~2 s vẫn thoát). `?galesc=0` = cũ (nuốt mọi phím, không khoá Esc).

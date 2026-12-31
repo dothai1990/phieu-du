@@ -89,3 +89,44 @@ Tầng tự động (procedural.py): họ kiến trúc lấy từ start_date / W
 - Đài tưởng niệm Lê Thái Tổ: KHÔNG tìm thấy ảnh tự do (tìm 7 cụm từ; tự động chỉ ra trang PDF → bỏ). Mô hình theo mô tả: tượng đồng chống kiếm ~3,4 m, bệ đá sáng ~2,9 m, sân cao 0,9 m có bậc — mọi số đo `verify`. OSM: điểm n4742507123 ở vườn bờ tây, có way bậc (steps) quanh điểm; Đình Nam Hương (w701882971) cách 4 m phía tây → sân dời 2 m về đông.
 - Nhà 48 Hàng Ngang: KHÔNG có ảnh tự do (Commons chỉ có ảnh chân dung ông Trịnh Văn Bô). Điểm n445345255 nằm trong lô ống w1510707032 (~42 × 3,3 m, mặt phố Hàng Ngang hướng ĐĐB) → lô vào kiểm kê. Nhà ống 2 tầng, cửa ván, ban công sắt, cửa chớp xanh, mái ngói — `verify`.
 - Chùa Lý Triều Quốc Sư: `ChuaLyTrieu.jpg` "Chùa Lý Triều Quốc Sư" — Nguyễn Thanh Quang, CC BY-SA 3.0; `_2.jpg`, `_3.jpg` "Lý Quốc Sư Pagoda 1/2" — Christophe95, CC BY-SA 4.0. Tam quan vàng sát phố (cửa vòm giữa, tầng trên + biển, mái ngói cong, 2 trụ biểu đầu búp sen), tường vàng mũ ngói; sân hẹp; chính điện vàng, cửa/cột son, mái ngói sẫm cong. Điểm n445345257 không nằm trong way nhà nào (way gần nhất 9 m) → không bỏ nhà; tim phố Lý Quốc Sư cách 11,8 m hướng ĐĐB (OSM highways) → cổng quay ra đó. Kích thước chính điện 9 × 8 m `verify`.
+
+## Nhóm B (2026-12-29): hồ + phố cổ + phía tây (lm_1229b B)
+
+Nguồn: ảnh gallery `web/assets/places/<id>/` (Commons, đã ghi giấy phép trong places.json) + ảnh Thủy Tạ Hồ Gươm CC0 ở `data/work/fix_1229/places/web/assets/places/NhaThuyTa/01.webp`; footprint + số tầng OSM trong `data/raw/landmarks/ha-noi/footprints.json`. Lượt này KHÔNG tải thêm ảnh Commons (hết ngân sách lượt); các ý dưới đây đọc từ ảnh gallery, chỗ nào đoán ghi `verify`. Hướng: mét footprint (+x đông, +y bắc); game x = fx, z = −fy; yaw 0 nhìn về −z game, 180 về +z, 90 về −x.
+
+- **Nhà thờ Lớn** (ảnh 01): đá xám nâu ấm, ám đen thành vệt dưới mọi gờ; tượng Đức Mẹ trắng trên bệ đá cao nhiều bậc giữa sân trước cửa chính, quanh là chậu bonsai + bồn hoa; cây lớn hai bên. Dựng: đá ấm hơn, tượng + bệ ~6,9 m ở 22 m trước mặt tiền, 4 chậu bonsai. Cây: groundgen (chưa sửa).
+- **Nhà tù Hỏa Lò** (01): OSM w340128580, 2 tầng, cạnh dài phía đông ~59 m (phố Hỏa Lò). Cổng: tường vàng, 2 mảng đá hộc xám nâu cao ~6,5 m hai bên, vòm tròn đen ~3,8 m, băng đen cong mang chữ "MAISON CENTRALE" (D25 → băng trơn), trụ kem, gờ + attic. Khối cổng rộng ~15 m (`verify` bề rộng).
+- **Rạp Công Nhân** (01): OSM w1582903215, 5 tầng, mặt bắc (Tràng Tiền) ~23 m. Mặt kem tân cổ điển, gian giữa: tường kính xanh ngọc + ô quạt bán nguyệt lớn trên cùng, mái hiên cong xanh đậm trên lối vào; hai bên cửa cao, trụ áp.
+- **Bảo tàng Phụ nữ VN** (01): khối trắng ~5–6 tầng, gian tháp giữa có lưới ô kính màu (đỏ/vàng/lam/lục/hồng), sảnh có mái phẳng + bậc rộng, sân trước có xe. Mặt chính chọn cạnh nam 44,8 m (`verify`: ảnh có thể chụp từ sân phía Lý Thường Kiệt hay Lý Thái Tổ).
+- **Chợ Hàng Da / Hàng Da Galleria** (01): OSM w28847036, cạnh đông ~51,6 m. Tấm mái đua đen rất lớn ở trên, băng trang trí đỏ + băng rôn ở trệt, lối vào giữa, bậc rộng ~6 bậc.
+- **Nhà hát Hồng Hà** (01): OSM w700853373, mặt tây (Đường Thành). Vàng kem kiểu Pháp, trệt cửa cuốn, tầng trên cửa cuốn cao, gian giữa có trán cong + cột cờ.
+- **Nhà hàng Thủy Tạ** (CC0): OSM w1117240270, 2 tầng, dải cong ~38 × 10 m bờ tây bắc. Hai tầng vàng kem, hiên/ban công nhìn ra hồ, sàn sát mặt nước. Mái: ngói thấp (`verify`, ảnh là ảnh đêm).
+- **Bưu điện, Tháp Rùa, Ngọc Sơn, Thê Húc, Tràng Tiền Plaza**: lượt này không sửa (Bưu điện vừa dựng lại sáng nay; Ngọc Sơn mái dùng `M_RoofTile` chung trong bl_common — không được sửa; Tháp Rùa tối do texture `thaprua_tex` → để lượt sau).
+
+## Khu phố Pháp: Hilton, Nhà hát Lớn, Metropole, UBND, Bắc Bộ Phủ, Tòa án, Hòa Phong (2026-12-29, lm_1229b A)
+
+Ảnh game trước/sau + ảnh thật: `web/_shots/lm_1229b/A/sheet.jpg`. Góc chụp `data/work/lm_1229b/A/views.json` (tạo bằng `mkviews.py`, góc cao 12–26 m cho khỏi bị cây che). Toạ độ dưới đây là mét game (x đông, z = −y OSM, nam là +z), lấy từ `data/raw/landmarks/iconic_osm.json`.
+
+### Khách sạn Hilton Opera (w37933051, 1999)
+- Ảnh Commons: `File:Hilton_Hanoi_Opera_hotel.JPG` (PD), `File:Khách_sạn_Hilton_Hanoi_Opera,_Hà_Nội_002.JPG` (CC BY-SA 4.0), `File:Bride&Bridegroom_at_HiltonHanoiOpera.PNG` (CC BY-SA 3.0), `File:Nhà_hát_Lớn_Hà_Nội_-_2022-09-02_03.jpg` (CC BY-SA 4.0, thấy Hilton cạnh Nhà hát từ quảng trường).
+- Chân nhà OSM: dải cong 27 điểm, khung x 505–614, z 578–646, sâu khoảng 20–25 m; mũi tây bắc (505–519, 578–587) nhìn ra quảng trường Cách mạng Tháng Tám, đầu đông (609–614, 612–635).
+- Dáng thật: sơn vàng bơ nhạt, gờ trắng, khoảng 7 tầng (trệt cao cửa vòm + 6 tầng), tầng mái xám. Lầu cửa ở mũi tây bắc cao hơn hai cánh: một vòm lớn khung trắng chạy qua nhiều tầng, hai cặp cột trắng khổng lồ, trán tam giác, chân đá granite đen (đài phun nước). Số tầng chính xác: `verify`.
+
+### Nhà hát Lớn
+- Mặt tây (quảng trường) trong game đúng kiểu sau đợt sửa mái đá: 3 vòm đá xám, khối vàng gờ trắng. Trong khuôn viên phía nam vẫn còn nhà tile tự sinh (nhà mái đỏ, cột nâu cao): lỗi kiểm kê (`inventory.py`, không thuộc phần mô hình).
+
+### Metropole
+- Ảnh `web/assets/places/Metropole/01.webp`: tường trắng, chớp xanh lá, ban công, mái hiên phẳng trắng trên cột tròn có chữ "Hotel Metropole" (không vẽ chữ, D25). Game sau sửa sáng nay đã có đủ chớp, ban công, mái hiên, mái đá có cửa mái.
+
+### UBND Hà Nội (79 Đinh Tiên Hoàng)
+- Chân nhà OSM là chữ U mở về phía hồ (tây): mặt giữa lùi vào ở x ≈ 166–176, z 31–81 (5 đoạn so le), hai cánh nhô ra tới x 151 (bắc) và 136 (nam). `front_edge` chọn nhầm đầu cánh bắc nên khối giữa nằm ở góc. Ảnh `UBNDHaNoi/01`: khối giữa ốp đá trắng xám, cao hơn hai cánh, hai dải đỏ nâu đứng ở hai mép, quốc huy gần đỉnh, cột cờ và hàng rào cây phía trước.
+
+### Bắc Bộ Phủ (12 Ngô Quyền)
+- Nhà quay mặt đông ra phố Ngô Quyền; phía tây là vườn trong khuôn viên tới phố Lý Thái Tổ (game: sân lát trống x 215–274). Ảnh `BacBoPhu/01`: hàng rào sắt chân trắng, trụ cổng, bồn cỏ, cây lớn, cờ.
+
+### Tòa án Nhân dân Tối cao + Tòa thượng thẩm
+- Ảnh gallery `ToaAnToiCao/01` là toà mới (vòm tròn, hàng cột, kem trắng) nhìn từ phố Hai Bà Trưng (bắc); qua hàng cột thấy toà vàng cũ phía sau. Game: toà mới `iconic.toa_an` đúng kiểu.
+- Toà cũ (Palais de Justice 1906, OSM w704134579, x −605…−522, z 399–447) ở phía nam, mặt chính ra phố Lý Thường Kiệt: vàng, trệt trên nền cao + 1 tầng, trụ trắng, mái mansard xám, khối giữa nhô có hàng cột lớn, bậc thềm rộng, trán tam giác. Trước đây là khối tự động.
+
+### Tháp Hòa Phong
+- Có trong game (x 82–87, z 270–276, gạch cũ + 2 tầng vữa cam hồng). Từ trên cao nhìn thấy đỉnh tháp giữa tán cây; từ phố và từ hồ bị cây ven hồ (lớp cây/đất, không thuộc mô hình) che gần hết.

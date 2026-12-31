@@ -12,6 +12,7 @@ from .core import (LIVE, PIPE, ROOT, BlenderLock, Cancelled, StepError, find_ble
                    newest, read_marker, run_cmd, stage_dir, state_dir, write_json_atomic, write_marker)
 
 import region as R  # noqa: E402  (core/hooks put pipeline/ on sys.path)
+import roofobs as RO  # noqa: E402
 import tiles as TL  # noqa: E402
 
 PY = sys.executable
@@ -63,18 +64,23 @@ def config_path(rc):
 
 
 def build_inputs(rc):
-    return gen_files() + [config_path(rc), heights_path(rc) or "", poi_path(rc)] + osm_files(rc)
+    # 2026-12-29: also the landmark inventory (zone.py drops its buildings) and the facade data (facadestyle): a change there alone
+    # left every tile 'built' (Metropole hotel boxes stayed, features/landmarks.glb was not re-copied).
+    lm = (getattr(rc, "landmarks", None) or {}).get("inventory")
+    data = [os.path.join(ROOT, lm) if lm else "", os.path.join(ROOT, "data", "raw", "facades", "%s.json" % rc.id)]
+    return gen_files() + [config_path(rc), heights_path(rc) or "", poi_path(rc)] + osm_files(rc) + [p for p in data if p and os.path.isfile(p)]
 
 
 def tile_state(rc):
-    """-> (fresh, old, missing) tile lists: tile.done newer than every input / older / absent."""
+    """-> (fresh, old, missing) tile lists: tile.done newer than every input and built with the active observed roofs
+    (ROOFCOL, roofobs.py) / older or other roofs / absent."""
     t_in = newest([p for p in build_inputs(rc) if p])
     fresh, old, miss = [], [], []
     for t in rc.area_tiles():
         d = os.path.join(TL.work_dir(t, rc.id), "tile.done")
         if not os.path.exists(d):
             miss.append(t)
-        elif os.path.getmtime(d) < t_in:
+        elif os.path.getmtime(d) < t_in or RO.stale(rc.id, TL.work_dir(t, rc.id)):
             old.append(t)
         else:
             fresh.append(t)

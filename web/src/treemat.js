@@ -100,6 +100,10 @@ const TRANS = `
     totalEmissiveRadiance += diffuseColor.rgb * vec3( 1.0, 0.95, 0.45 ) * ( uTrans * 2.2 * back * wrap );
   }`;
 
+// Mid-distance foliage (2026-12-30, default off; ?tfol=1 on, ?tfol=<0..1.5> = clump strength). Impostors only: ~0.6 m / 0.27 m leaf clumps in card
+// metres (ragged silhouette + gaps, light/dark clumps, broken-up normals), faded out before a clump gets smaller than ~3 px so it cannot sparkle.
+export const FOL = (() => { try { const q = new URLSearchParams(location.search).get('tfol'); if (q === null) return 0; const v = parseFloat(q); return v > 0 ? v : 0; } catch (e) { return 0; } })();
+
 // ?treeshcut=0.12 (debug, 2026-12-24): leaf shadow pass cuts plainly at that atlas alpha instead of the colour-pass rule, to check whether
 // gaps between leaflets thin the tree shadows. Measured on Đinh Tiên Hoàng: no change (the crown already covers the shadow map fully).
 const SHADOW_CUT = (() => { try { const v = parseFloat(new URLSearchParams(location.search).get('treeshcut')); return v > 0 ? v : 0; } catch (e) { return 0; } })();
@@ -169,7 +173,7 @@ export function impostorMaterial(alb, nor, quad, nViews) {
     sh.vertexShader = `
 attribute vec4 iA; attribute vec4 iB;
 uniform float uTime; uniform vec3 uWindDir; uniform vec3 uQuad;
-varying float vFade; varying float vTint; varying vec2 vQ; varying float vF0; varying float vT; varying float vYaw;
+varying float vFade; varying float vTint; varying vec2 vQ; varying float vF0; varying float vT; varying float vYaw;${FOL ? '\nvarying vec2 vM;' : ''}
 ` + sh.vertexShader.replace('#include <begin_vertex>', `
 vec3 centre = iA.xyz + vec3( 0.0, uQuad.z * iA.w, 0.0 );
 vec3 toCam = cameraPosition - centre;
@@ -179,12 +183,15 @@ vec3 transformed = centre + rightV * position.x * uQuad.x * iA.w + vec3( 0.0, 1.
 float sw = clamp( position.y + 0.5, 0.0, 1.0 );
 transformed.xz += uWindDir.xy * sw * sw * ( 0.18 + 0.3 * sin( uTime * 1.25 + iB.w * 6.2831853 ) ) * uWindDir.z * iA.w * 0.5;
 float fr = mod( ( atan( h.x, h.y ) - iB.x ) / 6.2831853 * ${nViews}.0, ${nViews}.0 );
-vF0 = floor( fr ); vT = fract( fr ); vQ = position.xy + 0.5; vYaw = iB.x; vFade = iB.y; vTint = iB.z;
+vF0 = floor( fr ); vT = fract( fr ); vQ = position.xy + 0.5; vYaw = iB.x; vFade = iB.y; vTint = iB.z;${FOL ? '\nvM = position.xy * uQuad.xy * iA.w + iB.w * vec2( 37.0, 19.0 );   // metres on the card, offset per tree' : ''}
 `);
     sh.fragmentShader = `
 uniform sampler2D tAlb; uniform sampler2D tNor; uniform float uLeafFx; uniform float uLeafCol;
 varying float vFade; varying float vTint; varying vec2 vQ; varying float vF0; varying float vT; varying float vYaw;
-float treeNoise() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); }
+float treeNoise() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); }${FOL ? `
+varying vec2 vM;
+float folH( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
+float folN( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( folH( i ), folH( i + vec2( 1.0, 0.0 ) ), f.x ), mix( folH( i + vec2( 0.0, 1.0 ) ), folH( i + vec2( 1.0, 1.0 ) ), f.x ), f.y ) - 0.5; }` : ''}
 ` + sh.fragmentShader
       .replace('#include <map_fragment>', `
   if ( treeNoise() <= vFade ) discard;
@@ -197,10 +204,18 @@ float treeNoise() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.
   if ( uLeafFx > 0.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( dot( diffuseColor.rgb, vec3( 0.299, 0.587, 0.114 ) ) ), diffuseColor.rgb, mix( 0.86, 0.92, uLeafCol ) ) * mix( vec3( 1.0, 1.015, 0.905 ), vec3( 1.19, 1.02, 0.66 ), uLeafCol ), uLeafFx );${MIP ? `
   { vec2 tp = uA * vec2( ${(alb.image?.width || nViews * 160).toFixed(1)}, ${(alb.image?.height || 160).toFixed(1)} );
     float mipL = max( 0.0, 0.5 * log2( max( dot( dFdx( tp ), dFdx( tp ) ), dot( dFdy( tp ), dFdy( tp ) ) ) ) );
-    diffuseColor.a *= 1.0 + 0.35 * mipL; }` : ''}
+    diffuseColor.a *= 1.0 + 0.35 * mipL; }` : ''}${FOL ? `
+  float folW = 0.0; vec2 folP = vM * 1.7;
+  { float mpp = max( fwidth( vM.x ), fwidth( vM.y ) );              // metres per pixel
+    folW = ( 1.0 - smoothstep( 0.18, 0.4, mpp ) ) * ${FOL.toFixed(2)};
+    float fine = 1.0 - smoothstep( 0.07, 0.15, mpp );
+    float n = folN( folP ) * 0.75 + folN( vM * 3.9 + 11.3 ) * 0.55 * fine;
+    diffuseColor.a += n * 0.85 * folW;                             // ragged outline, small gaps
+    diffuseColor.rgb *= max( 0.0, 1.0 + n * 0.8 * folW ) * mix( 1.0, mix( 0.8, 1.08, smoothstep( 0.3, 0.85, vQ.y ) ), min( folW, 1.0 ) ); }   // clumps + darker underside` : ''}
 `)
       .replace('#include <normal_fragment_begin>', `
-  vec3 nB = mix( texture2D( tNor, uA ).xyz, texture2D( tNor, uB ).xyz, vT ) * 2.0 - 1.0;
+  vec3 nB = mix( texture2D( tNor, uA ).xyz, texture2D( tNor, uB ).xyz, vT ) * 2.0 - 1.0;${FOL ? `
+  nB = normalize( nB + vec3( folN( folP + 5.2 ), folN( folP + 9.7 ), folN( folP + 13.1 ) ) * 1.7 * folW );   // each clump catches the light on its own side` : ''}
   float yc = cos( vYaw ), ys = sin( vYaw );
   vec3 nW = vec3( yc * nB.x + ys * nB.z, nB.y, -ys * nB.x + yc * nB.z );
   vec3 normal = normalize( ( viewMatrix * vec4( nW, 0.0 ) ).xyz );
@@ -208,7 +223,7 @@ float treeNoise() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.
 `)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * 0.07;');
   };
-  m.customProgramCacheKey = () => 'treeImp2_' + nViews + (MIP ? 'm' : '');
+  m.customProgramCacheKey = () => 'treeImp2_' + nViews + (MIP ? 'm' : '') + (FOL ? 'f' + FOL : '');
   return m;
 }
 

@@ -36,3 +36,4 @@ pipeline/facade_ref.py, pipeline/bldg.py (`make_lots`, `lot_walls`), web/src/fre
 - Không biết = mặc định theo kiểu nhà, rng riêng seed `id*977 + seed*256*31 + 5`: shop / awning / signage / goods luôn có giá trị; balcony / shutter / màu = None (giữ quy tắc `fvar` + bảng màu của renderer).
 - Người dùng: `signage.edge_life` (shop, biển, tarp), `neardetail.lot_detail` (mái hiên, ban công, cửa chớp), `citygen.gen_building` + `kit.bay` (nhà `whole` ven hồ).
 - Lỗi đã sửa cùng đợt: nhà `whole` mất màu dữ liệu (`cmap = None if whole`), xem bldg.py.md.
+- 2026-12-30: thêm `oq_age(rgb)` (màu nhà phố cổ: tối + xám + ấm hơn), dùng ở `bldg.make_lots`, `citygen.gen_building`.

@@ -1,5 +1,6 @@
 """Ground layer generators: road ribbons + kerbs, grass, lake water, stone embankment, ground base. Pure Python on top of citygen.Soup."""
 import math
+import re
 import osmdata as O
 from citygen import Soup, shade
 
@@ -11,6 +12,45 @@ ROADS = {"primary": (14, .14, "asphalt"), "primary_link": (7, .13, "asphalt"), "
          "living_street": (5, .10, "asphalt"), "service": (4, .10, "asphalt"), "pedestrian": (5, .09, "pavement"), "footway": (2.2, .07, "pavement"),
          "path": (1.8, .06, "pavement"), "steps": (2, .07, "pavement"), "cycleway": (2, .07, "pavement"), "track": (3, .06, "pavement")}
 KERBED = {"primary", "primary_link", "secondary", "secondary_link", "tertiary", "tertiary_link", "unclassified", "residential", "living_street", "service"}
+
+# D32 (2026-12-29): carriageway width of ONE way = single source of truth for the ribbon, kerbs, poles (wires), trees / bikes (roadmask, bikes_place, trees), signage, checks.
+# OSM `width` (sane 2.5-30 m) > `lanes` x 3.5 + 1.5 m > class default in ROADS; snapped to a width the asphalt shader's half-width table knows (MARK_HW x 2) so the shader's
+# gutter / paint hw equals the mesh half width exactly; clamped to [ROAD_MIN[class], ROADS[class] width]. One-way carriageways of a dual road (2 ways) are NOT doubled: each way gets
+# its own lanes-based width (Lê Thái Tổ: 9 m lanes=2 / 5 m lanes=1 instead of 11 m). Adjacent ways with different lanes step the kerb abruptly (no taper).
+ROAD_STEPS = (4.0, 5.0, 6.0, 6.5, 7.0, 9.0, 11.0, 14.0)
+ROAD_MIN = {"primary": 7.0, "primary_link": 4.0, "secondary": 5.0, "secondary_link": 4.0, "tertiary": 4.0, "tertiary_link": 4.0, "unclassified": 4.0, "residential": 4.0,
+            "living_street": 4.0, "service": 4.0}
+LANE_W, LANE_PAD = 3.5, 1.5
+
+
+def _num(v):
+    """First number of an OSM value like '7', '7.5', '7,5 m', '7;9' -> float or None."""
+    m = re.match(r"\s*(\d+(?:[.,]\d+)?)", str(v))
+    return float(m.group(1).replace(",", ".")) if m else None
+
+
+def road_w(r):
+    """Carriageway width (m) of road dict r (needs r["hw"], optional r["tags"]); non-kerbed classes (footway, pedestrian...) keep their ROADS width."""
+    hw = r["hw"]
+    if hw not in ROADS:
+        return 6.0
+    base = ROADS[hw][0]
+    if hw not in KERBED:
+        return float(base)
+    if r.get("w"):                                             # road_clear.py: narrowed to the gap between walls
+        return float(r["w"])
+    t = r.get("tags") or {}
+    w = _num(t.get("width")) if t.get("width") else None
+    if w is not None and not 2.5 <= w <= 30.0:
+        w = None
+    if w is None:
+        n = _num(t.get("lanes")) if t.get("lanes") else None
+        if n is not None and n >= 1:
+            w = n * LANE_W + LANE_PAD
+    if w is None:
+        return float(base)
+    w = min(ROAD_STEPS, key=lambda c: (abs(c - w), -c))        # nearest table width, ties -> wider
+    return float(min(max(w, ROAD_MIN.get(hw, 4.0)), base))
 
 
 def cell_of(x, y):
@@ -67,12 +107,14 @@ def build_ground_buckets(roads, lake, green, bounds, tess):
     grid = O.SegGrid(25.0)
     for ri, r in enumerate(roads):
         w, h, _ = ROADS.get(r["hw"], (4, .08, "asphalt"))
+        w = road_w(r) if r["hw"] in ROADS else w
         if r["hw"] in KERBED:
             grid.add_line(r["pts"], (ri, w / 2))
     for ri, r in enumerate(roads):
         if r["hw"] not in ROADS:
             continue
         w, h, mat = ROADS[r["hw"]]
+        w = road_w(r)
         hw = w / 2
         pts = resample(r["pts"], 4.0)
         if len(pts) < 2:
@@ -271,8 +313,11 @@ def _emit_clipped(S, mat, verts, tris, rect, z, uvs, col, skip=None):
 ROAD_Z = {"primary": .045, "primary_link": .04, "secondary": .04, "secondary_link": .035, "tertiary": .035, "tertiary_link": .032,
           "unclassified": .03, "residential": .03, "living_street": .028, "service": .025}
 KERB_TOP, KERB_W, APRON_H, APRON_W = 0.16, 0.18, 0.15, 1.4
-MARK_HW = (2.0, 2.5, 3.0, 3.25, 3.5, 4.5, 5.5, 7.0)       # half widths the shader table knows (= ROADS widths / 2 of the KERBED classes)
+MARK_HW = (2.0, 2.5, 3.0, 3.25, 3.5, 4.5, 5.5, 7.0)       # half widths the shader table knows (= ROAD_STEPS / 2)
 P72 = 72.0
+
+
+OLD_QUARTER = ("Phố Hàng ", "Phố Mã Mây", "Phố Tạ Hiện", "Phố Lò Rèn", "Phố Cổ Tân", "Phố Gia Ngư")   # Old Quarter streets: no centre / lane paint
 
 
 def mark_mode(r):
@@ -287,7 +332,9 @@ def mark_mode(r):
     if hw in ("primary", "primary_link", "secondary", "secondary_link"):
         return 5 if one else (3 if lanes >= 4 else 2)
     if hw in ("tertiary", "tertiary_link"):
-        return (4 if lanes >= 2 else 0) if one else 1
+        if road_w(r) < 7.0 or r.get("name", "").startswith(OLD_QUARTER):      # D32: narrow tertiary / Old Quarter street (Hàng Gai, Hàng Đào...): no paint
+            return 0
+        return (4 if lanes >= 3 else 0) if one else 1
     return 0
 
 
@@ -341,7 +388,7 @@ def street_events(roads):
             at = node.get((round(p[0], 2), round(p[1], 2)), ())
             if sum(1 if end else 2 for _, end in at) < 3:
                 continue
-            ohw = max((ROADS[roads[rj]["hw"]][0] / 2 for rj, _ in at if rj != ri), default=0.0)
+            ohw = max((road_w(roads[rj]) / 2 for rj, _ in at if rj != ri), default=0.0)
             if ohw > 0:
                 js.append((cum[vi], ohw))
         zs = []
@@ -380,7 +427,7 @@ def _with_breaks(piece, s0, marks):
 
 def _street(get, r, ri, piece, s0, ev, grid, lake):
     """One clipped piece of a kerbed road: crowned carriageway (2 quads per 4 m step) + kerb face/top + raised apron with its outer face."""
-    hw = ROADS[r["hw"]][0] / 2
+    hw = road_w(r) / 2
     js, zs = ev.get(ri, ((), ()))
     pts = resample(_with_breaks(piece, s0, zs), 4.0)
     if len(pts) < 2:
@@ -397,6 +444,7 @@ def _street(get, r, ri, piece, s0, ev, grid, lake):
     col = lambda k: (52 + int(round(min(200.0, max(0.0, (dj[k] + 2) * 6)))), 52 + int(round(min(200.0, max(0.0, dz[k] * 6)))), code, 255)
     zc = lambda k: z0 + crown * min(1.0, max(0.0, (dj[k] - 1.0) / 6.0))     # flat inside junctions (crossing crowns would cut each other)
     kcol, acol = (200, 200, 195, 255), (205, 205, 208, 255)
+    kerb_mark = (205, 205, 232, 255)     # apron vertices next to the kerb: extra blue = kerb dirt for groundmat.js ?gtex (it removes the tint)
     for i in range(len(pts) - 1):
         mid = ((pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2)
         if on_water(mid, lake):
@@ -429,7 +477,7 @@ def _street(get, r, ri, piece, s0, ev, grid, lake):
             if on_water(am, lake) or on_water(om, lake) or any(tag[0] != ri and d < tag[1] + 0.2 for p_ in (am, om) for d, tag in grid.within(p_, 12.0)):
                 continue                                    # apron would cover another road or the lake
             S.quad("pavement", (ka[0], ka[1], APRON_H), (kb[0], kb[1], APRON_H), (ab[0], ab[1], APRON_H), (aa[0], aa[1], APRON_H), (0, 0, 1),
-                   [(ka[0] / 3, ka[1] / 3), (kb[0] / 3, kb[1] / 3), (ab[0] / 3, ab[1] / 3), (aa[0] / 3, aa[1] / 3)], acol)
+                   [(ka[0] / 3, ka[1] / 3), (kb[0] / 3, kb[1] / 3), (ab[0] / 3, ab[1] / 3), (aa[0] / 3, aa[1] / 3)], [kerb_mark, kerb_mark, acol, acol])
             S.quad("pavement", (aa[0], aa[1], 0.0), (ab[0], ab[1], 0.0), (ab[0], ab[1], APRON_H), (aa[0], aa[1], APRON_H), out,
                    [(u0, 0), (u1, 0), (u1, .04), (u0, .04)], shade(acol, .8))
 
@@ -448,6 +496,7 @@ def build_tile_ground(roads, lake, green, rect, tess, cell0):
     grid = O.SegGrid(25.0)
     for ri, r in enumerate(roads):
         w, h, _ = ROADS.get(r["hw"], (4, .08, "asphalt"))
+        w = road_w(r) if r["hw"] in ROADS else w
         if r["hw"] in KERBED:
             grid.add_line(r["pts"], (ri, w / 2))
     ev = street_events(roads)
@@ -455,6 +504,7 @@ def build_tile_ground(roads, lake, green, rect, tess, cell0):
         if r["hw"] not in ROADS or is_crossing(r):          # zebra ways are painted on the asphalt, not laid as a paver strip across it
             continue
         w, h, mat = ROADS[r["hw"]]
+        w = road_w(r)
         hw = w / 2
         tone = 0.88 + 0.12 * ((r["id"] * 2654435761) % 1000) / 1000.0
         col = (int(255 * tone),) * 3 + (255,)

@@ -16,3 +16,4 @@ rooftop.py (`LIB`), neardetail.py (`ac_unit`, `blade_sign`), signage.py (`sign_s
 
 ## Ghi chú
 Không gọi rng: đồ trên mái cố định theo loại; đồ mặt tiền nhận số từ hàm gọi nên luồng rng của nhà không đổi. Số tam giác: tank 1150, tank2 1158, solar 996, antenna 390, dish 484, tarp 420, plant 700, laundry 312, ac 397, box 330; AC tường 259 (lod1) / 46 (lod0).
+- 2026-12-30: prop `plants` (sân thượng): bụi chậu men + 2 chậu đen dùng tán lá `signage.leaves` (import trễ, rng cố định) thay vòm `blob`; có hiệu lực khi dựng lại `props.glb`.

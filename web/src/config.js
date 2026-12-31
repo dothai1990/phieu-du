@@ -7,12 +7,12 @@ export const CFG = {
   sunElevationDeg: 39.3, // = the sun measured in assets/env/DaySkyHDRI067B_2K.exr (39.34 deg, data/work/rebuild_1224/exr_sun.mjs); pipeline/gi.py bakes for this
   sunColor: 0xffe2bc, // morning sun at ~40 deg: warm white (was 0xffd2a0 orange for 18 deg)
   sunIntensity: 4.1, // 2026-12-28 street light: was 3.4 (x1.2, plan B of data/work/quick_1228; also scales gi.js bounce and the max-quality CSM light)
-  shadowIntensity: 0.85, // 2026-12-28: 1 = shadow takes all the sun (ink-black shade); 0.85 leaves 15 % (stage.js ?shi=)
+  shadowIntensity: 0.75, // 2026-12-29 review_1229: was 0.85 (tree shade still black; ?shfix=0 = 0.85 + hemi 0.12 + trees dap 0.36). Was: 2026-12-28: 1 = shadow takes all the sun (ink-black shade); 0.85 leaves 15 % (stage.js ?shi=)
   shadowRadius: 3.5, // was 2.5 (PCF blur, texels); ?shr=
   exposure: 0.9,
   toneMapping: 4, // THREE.ACESFilmicToneMapping; tm=agx|neutral in the URL to compare
   envIntensity: 1.43, // 2026-12-28: was 1.1 (x1.3). // sky light vs sun: shade ~2.5x darker than sunlit ground like the photo refs (was 2.0 + hemi 0.25 at 18 deg: shade only 25 % darker)
-  hemiIntensity: 0.12,
+  hemiIntensity: 0.2, // 2026-12-29: was 0.12 (a bit more sky fill inside shadows; ?shfix=0 = old)
   // 2026-12-25 light_1225: warm bounce from sunlit facades into street ground in sun shadow (groundmat.js STREET_BOUNCE): share of the sun's
   // irradiance (gain), kept x open where the ground is sunlit, warm tint like gi.js. ?sb=0 = off.
   streetBounce: { gain: 0.25, open: 0.25, tint: [1.0, 0.88, 0.72] }, // 0.25 chosen 2026-12-25 (light_1225 rawd: hangbai shaded road 53/1.10 vs photo 59/1.21; 0.15 + AO wrap = 46/1.28)
@@ -24,7 +24,14 @@ export const CFG = {
   skySatFade: [0.3, 0.6], // saturation boost fades out over this texel chroma ((max-min)/max, linear): pale horizon only, deep blue untouched
   // 2026-12-25 haze (stage.js patchSky, ?haze=0 = off): blend the visible sky toward one grey-blue colour (linear, after the intensity, before
   // skyTint), `amount` at the horizon, gone by `top` degrees, x(1 + anti) in the anti-sun half. Photos: horizon sRGB 200-235, b/r 1.03-1.12.
-  skyHaze: { amount: 0.85, top: 25, anti: 0.2, r: 0.76, g: 0.79, b: 0.82 }, // main 2026-12-25: between tune sets hb (colour 0.8: lakeN b/r 1.29, photo 1.07) and hc (amount 0.9: hides the bright clouds)
+  // 2026-12-29 review_1229 (milky pink sky): amount 0.85 -> 0.6, haze colour a little bluer (0.76 0.79 0.82 -> 0.73 0.78 0.84). ?skyhz=0 = skyHazeOld.
+  skyHaze: { amount: 0.6, top: 25, anti: 0.2, r: 0.73, g: 0.78, b: 0.84 },
+  skyHazeOld: { amount: 0.85, top: 25, anti: 0.2, r: 0.76, g: 0.79, b: 0.82 },
+  skyHorizon: { amount: 0.92, top: 3.8 }, // 2026-12-30: sky -> fog colour at the horizon (stage.js patchSky, ?hz=0 = off)
+  // 2026-12-29 region edge (stage.js setRegionEdge, ?edge=0 off, ?edge=<strength>): fog by the point's distance to the data rectangle, from `width` m inside it
+  // to 40 m outside (full); a fog-coloured ground skirt, opaque to rim + `solid` m, fading to nothing at rim + `skirt` m, hides the cut and the void.
+  regionEdge: { strength: 1, width: 30, solid: 120, skirt: 900 },
+  // old skyHaze comment:  main 2026-12-25: between tune sets hb (colour 0.8: lakeN b/r 1.29, photo 1.07) and hc (amount 0.9: hides the bright clouds)
   // 2026-12-25 light_1225: aureole soft knee (linear sky after skyBackgroundIntensity; stage.js patchSky, ?knee=0 = off). The sky 4-30 deg off the sun is
   // L 1.2-3 (light_1225/skysun.mjs) = flat white after ACES + grade; compressed above `knee` toward `cap`, colour ratios kept; disc (< `disc` deg) untouched.
   skyKnee: { knee: 0.7, cap: 1.1, disc: 2.5 },
@@ -37,6 +44,9 @@ export const CFG = {
   fogSunPower: 3,
   fogDensity: 0.0008, // 2026-12-24 photo-match: was 0.0010 (far lake shore washed out next to the photos)
   shadowNear: 34, // shadow box half-size at ground level (m); grows with altitude
+  // 2026-12-30 (stage.js updateShadow, ?shfit=0 = old): half-size = shadowNear + altitude x grow (steps of `step` m, max `maxExt`), box pushed forward along the view
+  // by shift x half-size (ramping from altitude `from` to `full`); PCF radius shrinks with the size (not under minRadius texels).
+  shadowFit: { grow: 1.2, step: 8, maxExt: 210, shift: 0.55, from: 8, full: 45, minRadius: 1.2 },
   ao: { radius: 0.55, intensity: 1.0 },
   bloom: { strength: 0.1, radius: 0.45, threshold: 6 }, // threshold 6 (was 1.8): only the sun disc and its halo bloom; lit walls and clouds no longer spill a veil over the frame
   grade: { vignette: 0.22, warm: 1.0, saturation: 1.1 },
@@ -106,32 +116,41 @@ export const CFG = {
   stream: {
     range: { phone: 450, low: 700, high: 1000, max: 1400 }, hysteresis: 1.25, unloadDelay: 4, concurrent: 3, attachMs: 4, bvhMs: 3,
     batch: 2, // tiles per group side that share one merged mesh per material (batch.js): 2 = 400 m groups; 1 = one mesh per tile (URL: ?batch=N)
-    // budgetMB (D18 S3): GPU bytes (region.json `gpu`: city + near of the tile) the loaded tiles may add up to. Measured on ha-noi: all 72 tiles = 341 MB (was 278 before the
-    // 2026-12-22 'bỏ hoàn hảo' rebuild, x1,23), the worst ring of tiles inside the visible range = ~308 MB (low, 700 m; was 251) / 341 MB (high, 1000 m). Low = 1.2 x its ring; phone is for the Android build (D21) and
-    // is smaller than the low ring on purpose (it then shortens the range). Over budget: the least recently needed tile outside the needed ring goes first.
+    // budgetMB (D18 S3): GPU bytes (region.json `gpu`: city + near of the tile) the loaded tiles may add up to. Measured on ha-noi 2026-12-30: all 72 tiles = 630 MB,
+    // worst ring = 591 MB (700 m) / 630 MB (1000 m), so at Thấp/Cao the budget, not the range, limits the view: everything fits within ~405 m (Thấp) / ~570 m (Cao) of the
+    // worst spot, ~675 / ~880 m at the spawn. Phone is for the Android build (D21). Over budget: the least recently needed tile outside the needed ring goes first,
+    // and a tile outside the collision ring is only fetched when it fits.
+    detailFar: { phone: 250, low: 300, high: 420, max: 700 }, // 2026-12-30: *_NoCol tile detail drawn within this many metres of the camera (?detfar=0 = all)
     collideR: 250, collideHyst: 60, budgetMB: { phone: 245, low: 370, high: 520, max: 740 }, lookAhead: 3, viewBias: 0.35, spawnR: 300, planMs: 120,
   },
   quality: {
-    low: { pixelRatio: 1, shadowSize: 1024, reflection: false, waterRes: 256, ao: { on: true, scale: 0.5, samples: 8 }, bloom: false, aa: 'fxaa', grain: 0.02 },
-    high: { pixelRatio: 1.25, shadowSize: 2048, reflection: true, waterRes: 512, ao: { on: true, scale: 0.6, samples: 8 }, bloom: true, aa: 'smaa', grain: 0.032,
+    low: { pixelRatio: 1, shadowSize: 1024, shadowEvery: 2, reflection: false, waterRes: 256, ao: { on: true, scale: 0.5, samples: 8 }, bloom: false, aa: 'fxaa', grain: 0.02 },
+    high: { pixelRatio: 1.25, shadowSize: 2048, shadowEvery: 2, propsFar: 300, // propsFar (main.js): rooftop props / painted roof clutter swap distance (props.js had 400; ?propfar=0)
+      reflection: true, waterRes: 512, ao: { on: true, scale: 0.6, samples: 8 }, bloom: true, aa: 'smaa', grain: 0.032,
       // D31: eye adaptation, cloud shadows (strength = light taken by a cloud, size m, drift m/s), bloom on sunlit highlights, height fog, cheap mirror blur
       autoExposure: true, clouds: { strength: 0.32, size: 300, speed: 3.5 }, bloomThreshold: 3.2, bloomStrength: 0.07,
-      hfog: { on: true, base: 0.78 }, water: { blur: 4, detail: 0.12, taps: 6, trees: false, grass: false } }, // 2026-12-24 lake photo-match: was blur 2.2, detail 0.3
+      hfog: { on: true, base: 0.78 }, water: { blur: 4, detail: 0.12, taps: 6, trees: false, grass: false, every: 2 } }, // every: mirror cadence (water.js, ?mirror=1 = old); 2026-12-24 lake photo-match: was blur 2.2, detail 0.3
     // D22 "Tối đa" (strong PCs). Every heavy feature has its own knob here; URL ?cfg= cannot reach nested keys, edit this block to tune.
     // Target ~60 fps at 1440p on an RTX 3070-class GPU; on an iGPU it only has to run.
     max: {
       pixelRatio: 2, // = device pixel ratio, capped here
+      // 2026-12-31 maxperf (stage.js): drawing buffer capped at ~1440p whatever the DPR (?pxcap=0 = off), and a dynamic render scale that holds
+      // ~16.7 ms per frame (?dynres=0 = off): min..1 of the capped size, down/up at the frame-time limits (ms), steps of `step`.
+      maxPixels: 3.7e6, dynres: { min: 0.6, step: 0.05, target: 16.7, down: 17.8, up: 13.5 },
       shadowSize: 4096,
-      reflection: true, waterRes: 1536,
-      ao: { on: true, scale: 1, samples: 16, radius: 0.45, intensity: 1.25, pdRings: 3 }, // radius/intensity = contact-shadow strength
+      reflection: true, waterRes: 1024, // 2026-12-31 maxperf: was 1536; the mirror is blurred 8 px anyway (?mres=0 = old)
+      ao: { on: true, scale: 0.75, samples: 12, radius: 0.45, intensity: 1.25, pdRings: 3 }, // radius/intensity = contact-shadow strength; 2026-12-31 maxperf: was scale 1, 16 samples (TAA smooths the noise; ?aoq=0 = old)
+      contactShadows: { scale: 0.75 }, // 2026-12-31 maxperf: nearfx.js NEAR_DEFAULTS.max had scale 1 (?aoq=0 = old)
       bloom: true, bloomStrength: 0.09, aa: 'smaa', grain: 0.045, // aa = fallback with ?taa=0; TAA + contact shadows: nearfx.js NEAR_DEFAULTS (override here with taa:{...} / contactShadows:{...})
       anisotropy: 16,
       hires: true, // 4K HDRI + 2K ground set (pipeline/fetch_hires.py); falls back silently to the normal files
-      csm: { on: true, cascades: 3, maxFar: 1400, mode: 'practical', margin: 300, bias: -0.0002, normalBias: 0.03, radius: 3, fade: true },
-      godrays: { on: true, scale: 0.5, samples: 40, intensity: 0.42, density: 0.9, decay: 0.965, threshold: 0.9, clamp: 5 },
+      csm: { on: true, cascades: 3, maxFar: 1400, mode: 'practical', margin: 300, bias: -0.0002, normalBias: 0.03, radius: 3, fade: true,
+        every: [1, 2, 2, 4], sizes: [2048, 4096, 4096, 4096] }, // sizes: map per cascade (maxfx.js; was all 4096, ?csmsz=0 = old) // 2026-12-31 maxperf (maxfx.js CascadedSun): cascade i redrawn every every[i] frames, at once when its box drifted (?csmcad=0 = all every frame)
+      godrays: { on: true, scale: 0.5, samples: 24, // 2026-12-31 maxperf: was 40 (?grq=0 = old)
+        intensity: 0.42, density: 0.9, decay: 0.965, threshold: 0.9, clamp: 5 },
       dof: { on: false, focus: 6, range: 5, strength: 5 }, // depth of field: off by default; focus/range in metres, strength = max blur radius (px)
       hfog: { on: true, base: 0.78, boost: 1.9, scaleH: 38, y0: -0.6 }, // height fog: density x base everywhere, plus boost x exp(-(y-y0)/scaleH) near the ground
-      water: { blur: 8, detail: 0.2, taps: 12, trees: true, grass: true }, // 2026-12-24: was blur 3.2, detail 0.5 (sharp cloud mirror, choppy); // mirror blur (px), extra ripple detail, blur taps, trees at LOD0 / grass in the mirror
+      water: { blur: 8, detail: 0.2, taps: 12, trees: true, grass: false, every: 2 }, // 2026-12-31 maxperf: was grass true, every 1 (?mgrass=1 / ?mirror=1 = old); // 2026-12-24: was blur 3.2, detail 0.5 (sharp cloud mirror, choppy); // mirror blur (px), extra ripple detail, blur taps, trees at LOD0 / grass in the mirror
       autoExposure: true, clouds: { strength: 0.35, size: 300, speed: 3.5 }, bloomThreshold: 2.6, // D31 (see high)
       grade: { vignette: 0.26 }, // D31: a touch more vignette with the film grain at max
       grass: { density: 2, range: 1.5 },
@@ -139,6 +158,23 @@ export const CFG = {
     },
   },
 };
+
+// 2026-12-31 maxperf: URL switches back to the old "Tối đa" numbers (A/B on the same machine). ?maxperf=0 = all of them at once.
+// pxcap=0 no pixel cap, dynres=0 fixed scale, csmcad=0 cascades every frame, csmsz=0 all cascades 4096, mres=0 mirror 1536, aoq=0 AO/contact shadows full size 16 samples,
+// grq=0 god rays 40 samples, mgrass=1 grass in the lake mirror, mirror=1 mirror every frame (water.js reads that one itself).
+(function maxPerfParams() {
+  let P; try { P = new URLSearchParams(location.search); } catch (e) { return; }
+  const m = CFG.quality.max, all = P.get('maxperf') === '0', off = (k, v = '0') => all || P.get(k) === v;
+  if (off('pxcap')) delete m.maxPixels;
+  if (off('dynres')) delete m.dynres;
+  if (off('csmcad')) delete m.csm.every;
+  if (off('csmsz')) delete m.csm.sizes;
+  if (off('mres')) m.waterRes = 1536;
+  if (off('aoq')) { Object.assign(m.ao, { scale: 1, samples: 16 }); delete m.contactShadows; }
+  if (off('grq')) m.godrays.samples = 40;
+  if (off('mgrass', '1')) m.water.grass = true;
+  if (all) delete m.water.every;
+})();
 
 // Quality asked for at start (URL q=, else the saved choice); 'low' if unknown. Used by loaders that run before Stage.setQuality.
 export function wantedQuality() {

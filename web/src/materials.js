@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { tameMaterial } from './assets.js';
 import { patchBuildingMaterials, isBuildingMaterial, patchRoads, setupAO, wrapAO, atlasUniforms } from './buildingmat.js';
 import { patchGroundMaterial, isGrassMaterial, patchPavementMaterial, isPavementMaterial, patchAsphaltMaterial } from './groundmat.js';
+import { isWallTexMaterial, patchWallTex } from './wallwear.js';
 const GWRAP = new URLSearchParams(location.search).get('gwrap') !== '0' && new URLSearchParams(location.search).get('bao') !== '0'; // ground wrap switch (A/B)
 const BWRAP = new URLSearchParams(location.search).get('bwrap') !== '0'; // building group wrap switch (A/B)
 
@@ -50,6 +51,7 @@ export class MaterialStore {
     tameMaterial(m);
     for (const k of TEX_KEYS) if (m[k]) m[k].anisotropy = 4;
     if (isBuildingMaterial(m)) patchBuildingMaterials(rootOf(m), null);
+    if (isWallTexMaterial(m)) patchWallTex(m); // [wallx] anti-repeat on textured wall / roof tiles
     if (this.ground && isGrassMaterial(m)) patchGroundMaterial(m);
     if (this.ground && isPavementMaterial(m)) patchPavementMaterial(m);
     if (m.name === 'M_asphalt' && !(this.ground && patchAsphaltMaterial(m))) patchRoads(rootOf(m)); // D31 street shader (groundmat.js); v2 look without ground

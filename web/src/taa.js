@@ -84,10 +84,13 @@ export class TAAPass extends Pass {
   }
 
   setSize(w, h) {
+    // 2026-12-31 maxperf: dynamic resolution resizes often. The history is read by UV, so the old-size picture stays usable: only the target
+    // written next is resized now, the other one in render() once it becomes the target (?taakeep=0 = both now + reset, old path).
+    const keep = this.w > 8 && this.keepOnResize !== false;
     this.w = w; this.h = h;
-    for (const t of this.hist) t.setSize(w, h);
+    if (keep) this.hist[1 - this.cur].setSize(w, h);
+    else { for (const t of this.hist) t.setSize(w, h); this.reset = true; }
     this.resolve.uniforms.uTexel.value.set(1 / w, 1 / h); this.out.uniforms.uTexel.value.set(1 / w, 1 / h);
-    this.reset = true;
   }
 
   // Before the scene is drawn: shift the projection by a sub-pixel offset (undone in endFrame).
@@ -120,6 +123,7 @@ export class TAAPass extends Pass {
     if (!this.jittered) this.reset = true; // drawn without beginFrame (e.g. a probe render): no valid history
     this.invVP.multiplyMatrices(this.jittered ? this.P : cam.projectionMatrix, cam.matrixWorldInverse).invert(); // unjittered reprojection: history read at the pixel centre (jittered invVP made every edge wobble each frame)
     const src = this.hist[this.cur], dst = this.hist[1 - this.cur];
+    if (dst.width !== this.w || dst.height !== this.h) dst.setSize(this.w, this.h); // second half of a kept resize (see setSize)
     u.tColor.value = readBuffer.texture; u.tHist.value = src.texture; u.uReset.value = this.reset ? 1 : 0;
     this.quad.material = this.resolve; renderer.setRenderTarget(dst); this.quad.render(renderer);
     this.out.uniforms.tHist.value = dst.texture;

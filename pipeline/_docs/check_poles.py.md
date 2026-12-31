@@ -9,3 +9,5 @@ Cập nhật: 2026-12-28
 
 ## Liên quan
 wires.build (poles_out, KERB_FIX), groundgen (ROADS, KERBED, is_crossing), tiles.rect_of, region.load, zone.configure. Số 2026-12-28: trước 1065 cột / 393 trên mặt đường / 9 trên vạch; sau 797 / 0 / 0.
+- 2026-12-29: nửa rộng lòng đường = `G.road_w(r)/2` (cùng nguồn với groundgen D32).
+- 2026-12-30: kiểm thêm đèn đường (mặt đường/vạch; cách nút cây OSM < 0,8 m), exit 1 nếu có. 72 tile: 1121 cột 0 lỗi, 898 đèn (không clip) 0 lỗi.

@@ -158,11 +158,15 @@ export const CSM_NEAR = {
   normalBiasM: [0.01, 0.025, 0.08, 0.22], // normal offset per cascade (m)
 };
 
+const _lo = new THREE.Matrix4(), _loi = new THREE.Matrix4(), _o0 = new THREE.Vector3(), _up0 = new THREE.Vector3(0, 1, 0), _p0 = new THREE.Vector3(); // = CSM.js light orientation
+const CAD_PHASE = [0, 1, 0, 3], CAD_DRIFT = 0.03; // every 2: cascade 1 odd / 2 even frames; every 4: cascade 3 on f % 4 == 1
+
 export class CascadedSun {
   constructor(stage) { this.stage = stage; this.csm = null; this.mats = new Map(); }
 
   enable(c0, shadowSize) {
     const st = this.stage;
+    this.every = Array.isArray(c0.every) ? c0.every : null; // 2026-12-31 maxperf cadence per cascade (?csmcad=0 -> null = all every frame)
     const near = st.params?.get('csmx') !== '0' ? { ...CSM_NEAR, ...(c0.near || {}) } : null;
     const c = near ? { ...c0, cascades: near.splits.length, mode: 'custom' } : c0;
     if (this.csm && (this.csm.cascades !== c.cascades || this.csm.maxFar !== c.maxFar || this._size !== shadowSize)) this.disable();
@@ -181,6 +185,14 @@ export class CascadedSun {
       });
       this.frustums();
     }
+    // 2026-12-31 maxperf: own map size per cascade (c0.sizes, ?csmsz=0 = all shadowSize). The near cascade spans ~40 m, so 4096 there is
+    // ~1 cm texels and its alpha-tested leaves fill 16 M texels; update() re-snaps such a cascade to its own texel grid (no shimmer).
+    this._resnap = false;
+    this.csm.lights.forEach((l, i) => {
+      const want = (Array.isArray(c0.sizes) && c0.sizes[i]) || shadowSize;
+      if (want !== this.csm.shadowMapSize) this._resnap = true;
+      if (l.shadow.mapSize.x !== want) { l.shadow.mapSize.set(want, want); if (l.shadow.map) { l.shadow.map.dispose(); l.shadow.map = null; } }
+    });
     this.setupMaterials();
   }
 
@@ -206,6 +218,47 @@ export class CascadedSun {
     if (!this.csm) return;
     this.stage.camera.updateMatrixWorld();
     this.csm.update();
+    if (this._resnap) this._snap();
+    this._cadence();
+  }
+
+  // CSM.update snapped every cascade to a shadowMapSize texel grid; a cascade with a smaller map needs its coarser grid (a multiple of
+  // the fine one, so flooring the already-snapped centre again is exact).
+  _snap() {
+    const csm = this.csm, d = csm.lightDirection;
+    _lo.lookAt(_o0, d, _up0); _loi.copy(_lo).invert();
+    for (const l of csm.lights) {
+      const n = l.shadow.mapSize.x;
+      if (n === csm.shadowMapSize) continue;
+      const sc = l.shadow.camera, tw = (sc.right - sc.left) / n, th = (sc.top - sc.bottom) / n;
+      const p = _p0.copy(l.position).applyMatrix4(_loi);
+      p.x = Math.floor(p.x / tw) * tw; p.y = Math.floor(p.y / th) * th;
+      p.applyMatrix4(_lo);
+      l.position.copy(p); l.target.position.copy(p).add(d);
+    }
+  }
+
+  // 2026-12-31 maxperf: far cascades are redrawn less often (every[i] frames, phases spread over even/odd frames so the cost stays flat;
+  // the lake mirror takes even frames). A skipped cascade keeps its old map AND its old matrix (three updates shadow.matrix only when it
+  // renders), so its shadows stay anchored to the world: no swimming, only moving casters lag. Redrawn at once when the box CSM wants now
+  // has drifted > CAD_DRIFT of its width from the drawn one (fast turn / flight), or the sun moved.
+  _cadence() {
+    const ls = this.csm.lights, ev = this.every;
+    if (!ev) {
+      if (this._cadOn) { for (const l of ls) { l.shadow.autoUpdate = true; } this._cadOn = false; }
+      return;
+    }
+    this._cadOn = true;
+    const f = (this.stage.frameNo || 0) + 1, dir = this.csm.lightDirection; // render() bumps frameNo after this call
+    const sunMoved = !this._dir || this._dir.distanceToSquared(dir) > 1e-8;
+    if (sunMoved) (this._dir ||= dir.clone()).copy(dir);
+    ls.forEach((l, i) => {
+      const sh = l.shadow, e = ev[i] || 1, box = sh.camera.right - sh.camera.left;
+      sh.autoUpdate = false;
+      const due = e <= 1 || sunMoved || !sh.map || !l.userData.shAt || (f + CAD_PHASE[i % 4]) % e === 0
+        || l.userData.shAt.distanceTo(l.position) > box * CAD_DRIFT;
+      if (due) { sh.needsUpdate = true; (l.userData.shAt ||= l.position.clone()).copy(l.position); }
+    });
   }
 
   // Shadow depth range per cascade = margin + its diameter, and the bias converted from metres for that range.

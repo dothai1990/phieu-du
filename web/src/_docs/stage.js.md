@@ -1,6 +1,6 @@
 # stage.js
 
-Cập nhật: 2026-12-23
+Cập nhật: 2026-12-31
 
 Renderer, trời, nắng, sương mù, chuỗi hậu kỳ (AO, bloom, chỉnh màu, khử răng cưa), đổi chất lượng, bóng đổ bám người chơi, near thích ứng.
 
@@ -65,3 +65,18 @@ Renderer, trời, nắng, sương mù, chuỗi hậu kỳ (AO, bloom, chỉnh m�
 ## 2026-12-28 bóng mềm hơn (WEB NHANH vòng 2)
 - `sun.shadow.intensity = CFG.shadowIntensity` (0.85: bóng chừa 15 % nắng, hết đen mực) và `shadow.radius = CFG.shadowRadius` (3.5, cũ 2.5). `?shi=1` / `?shr=2.5` = cũ. maxfx.js (CSM) không đổi.
 - Cùng đợt: config.js đổi sáng phố (exposure 1.3, sun 4.1, env 1.43, auto exposure mới). Xem config.js.md.
+
+## 2026-12-29 rìa vùng, trời, bóng (review_1229)
+- `edgeU` (uniform dùng chung kiểu `cloudU`, khai báo `uniform vec4 edgeP` trong fog_pars_fragment): tâm + nửa cạnh hình chữ nhật dữ liệu. Đoạn fog_fragment thêm: `fogFactor = max(fogFactor, strength * smoothstep(-width, 40, khoảng cách điểm ảnh tới rìa) * smoothstep(30, 150, fogD))` -> sương đặc dần từ 30 m trong rìa tới 40 m ngoài rìa, nhưng vật gần camera (< 30 m) vẫn rõ. Tính theo vị trí điểm ảnh (cameraPosition + vFogDir), nên photomatch (tắt `setEdgeFog`) vẫn thấy.
+- `Stage.setRegionEdge({x0,x1,z0,z1})` (gọi ở main.js sau `player.setBounds`, dùng `clip` = bbox vùng): nạp `edgeU` + dựng "váy": 3 hình chữ nhật đồng tâm ở y = -0.06 (chui dưới đất 3 m; đặc màu sương tới rìa + 120 m; trong dần tới rìa + 900 m để trời mù hiện qua, không còn đường cắt ngang chân trời). Trong suốt, không ghi depth, 16 tam giác. `?edge=0` = không patch, không váy (cũ).
+- `?skyhz=0` = `CFG.skyHazeOld`; `?shfix=0` = shadow.intensity 0.85 + hemi 0.12 (mặc định mới đọc CFG 0.75 / 0.2).
+
+## 2026-12-30 hiệu năng + chân trời (perfweb)
+- `frameNo`; `cfg.shadowEvery` (Thấp/Cao 2): bản đồ bóng vẽ ở khung lẻ (xen với gương hồ); bản đồ cũ giữ ma trận cũ nên chỉ vật động trễ 1 khung. `?shcad=1` = cũ.
+- `updateShadow` (`CFG.shadowFit`, `?shfit=0` = cũ): bay cao thì hộp bóng đẩy theo hướng nhìn, cỡ theo bậc 8 m (tối đa 210), PCF radius giảm theo cỡ, normalBias tăng theo cỡ.
+- `patchSky(..., horizon)` (`CFG.skyHorizon`, `?hz=0`): trời ở chân trời lấy đúng màu sương (`fogColor`, ngả `fogSunColor` về phía nắng) → hết vạch cứng đất/trời.
+
+## 2026-12-31 maxperf
+- `GpuFrameTimer` (đầu file): GPU ms cả khung bằng EXT_disjoint_timer_query_webgl2, chỉ chạy khi dynres bật (`render()` bọc `composer.render`); prof.js tạm dừng nó và tự điền `ms`.
+- `_wantPr()`: pixel ratio = min(DPR, mức) × trần `cfg.maxPixels` (sqrt(maxPixels / số px cửa sổ)) × `_dynS`. `_applyDpr()` và `resize()` dùng nó (trần đi theo cỡ cửa sổ).
+- Dynres (`cfg.dynres`, chỉ Tối đa; `?dynres=0`, `?adapt=0`, `?dpr=` tắt): `adaptDpr` chuyển sang `_dynStep` — mỗi ~1 s lấy L = GPU ms (nếu có timer) hoặc khoảng khung; L > down → giảm 1 bậc (2 bậc khi > target×1,35; không giảm khi GPU rảnh < 70 % khung = nghẽn CPU); L < up (GPU) 2 cửa sổ / khoảng khung < target+0,9 trong 4 cửa sổ → tăng 1 bậc. Không có timer thì tăng là "thử": thử xong tụt ngay → khoá tăng 8 s, gấp đôi tới 60 s. Bỏ 400 ms sau mỗi lần đổi cỡ. `dynInfo` = {fi, gpu, s}. `_dynReset()` trong `setQuality`.

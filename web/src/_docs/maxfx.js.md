@@ -1,6 +1,6 @@
 # maxfx.js
 
-Cập nhật: 2026-12-23
+Cập nhật: 2026-12-31
 
 Phần thêm của mức "Tối đa" (SPEC D22): tia sáng, độ sâu trường ảnh, bóng đổ nhiều tầng, độ nét texture. Chỉ được tạo khi chất lượng = max (stage.js tạo `CascadedSun` ngay nhưng nó rỗng cho tới khi `enable`); mọi số lấy từ `CFG.quality.max` (config.js).
 
@@ -26,3 +26,8 @@ Phần thêm của mức "Tối đa" (SPEC D22): tia sáng, độ sâu trường
 
 ## Cập nhật 2026-12-24 (trời/hồ)
 - 2026-12-24 GodRaysPass.tint lấy từ CFG.sunColor (thành phần hiển thị, 0xffe2bc → 1, 0.89, 0.74); trước cố định (1, 0.86, 0.62) cho nắng 18°.
+
+## 2026-12-31 maxperf
+- `CascadedSun._cadence()` (sau `csm.update()`): tầng i vẽ lại mỗi `csm.every[i]` khung (pha `CAD_PHASE` [0,1,0,3]: tầng 1 khung lẻ, 2 khung chẵn, 3 khi f%4==1), dùng `shadow.autoUpdate=false` + `needsUpdate` của three. Tầng bỏ qua giữ bản đồ VÀ ma trận cũ (three chỉ cập nhật `shadow.matrix` khi vẽ) → bóng neo vào thế giới, không trôi; chỉ vật động trễ. Vẽ ngay khi tâm hộp CSM muốn đã lệch > `CAD_DRIFT` (3 %) bề rộng hộp so với lúc vẽ, hoặc hướng nắng đổi. `?csmcad=0` → `every=null` → mọi tầng mỗi khung.
+- Cỡ bản đồ riêng mỗi tầng (`csm.sizes`, tầng gần 2048): `enable()` đặt `mapSize`, `_snap()` bắt lại tâm tầng đó theo lưới texel của chính nó (CSM.update bắt theo `shadowMapSize` chung). `?csmsz=0` = cũ.
+- `GodRaysPass` lấy `samples` từ config lúc tạo (24, `?grq=0` = 40).

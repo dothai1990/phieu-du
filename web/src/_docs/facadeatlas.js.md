@@ -33,3 +33,5 @@ main.js, buildingmat.js (uniform).
 - 2026-12-21: danh sách ô loại trừ đọc từ meta.json `exclude` (dùng chung với pipeline winunit); `NO_TEXT_FALLBACK` chỉ cho meta cũ.
 
 - 2026-12-23 phòng sau kính: `useAtlasOnNear` chèn `INT_DECL` (common) + `INT_NEAR` (sau map_fragment) + `gIntEm` (phát sáng); `NEAR_GLASS` lấy `max(gmA, gIntW*0.85)` làm trọng số phản chiếu Fresnel; `initFacadeAtlas` gọi `setInteriorSwatches(meta)` + `setInteriorQuality(q)` (cả khi đổi chất lượng). Khóa cache thêm `i1`. Xem `_docs/interior.js.md`.
+
+- 2026-12-30: `useAtlasOnNear` gọi `patchNearGlass(root)` (`?glass2=1`, vật liệu `M_glass`); `?glass2=1` thay `NEAR_GLASS` bằng `G2_NEAR_REFL`; `?winsoft=1` thêm sơn loang/vệt bẩn + pháp tuyến gợn cho `M_facadeAtlas`. Cache key thêm `w`/`g`. Mã GLSL ở web/src/glass.js.

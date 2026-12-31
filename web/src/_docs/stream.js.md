@@ -7,7 +7,7 @@ Bộ tải ô (D18, `?stream=1`): nạp/gỡ tile 200 m theo `regions/<id>/regio
 ## Bản đồ
 - `TileStream({renderer, parent, world, store, regionInfo, quality})`: mỗi tile có `rect` (chủ sở hữu, dùng để ghim ô dưới chân) và `box` = `aabb` (hộp thật, dùng cho khoảng cách/ưu tiên). Tile không có `files.city` bị bỏ qua.
 - `_plan` (mỗi `CFG.stream.planMs`): `d = min(khoảng cách camera, khoảng cách điểm chim + vận tốc × lookAhead)`; `score = d·(1 − viewBias·cos hướng nhìn)`; ô dưới chim = ghim (score −1, không bao giờ gỡ); ô trong `collideR` quanh CHIM (`needCol`) xếp trước; cộng dồn `gpu` theo thứ tự ưu tiên, cắt ở ngân sách (`want`: trong `range` và trong ngân sách; `keep`: trong `range × hysteresis` và ≤ 115 % ngân sách).
-- `_fetchMore`: ≤ `concurrent` `loadAsync` cùng lúc (Draco worker). Tải xong mà không còn ai cần thì bỏ.
+- `_fetchMore`: ≤ `concurrent` `loadAsync` cùng lúc (Draco worker). Tải xong mà không còn ai cần thì bỏ. Từ 2026-12-30: ô ngoài vòng va chạm chỉ được tải khi `gpuHeld + gpu <= budget` (xem cuối file).
 - `_attachGen` (generator, `_runAttach` chạy trong `attachMs`/khung, mỗi khung hoàn tất ≤ 1 tile): `prepareStatic` → `mergeTileSteps` (assets.js, tham số `sink`; `tl.draw` = mesh nhóm mà tile góp vào, `tl.gone` = {dead, alive} khi gỡ; thay vật liệu bằng kho dùng chung, gộp theo vật liệu) → (batch.js) mỗi nhóm đã gộp của tile được NỐI vào mesh chung của nhóm 2x2 tile (400 m, `CFG.stream.batch`, `?batch=1` = như cũ mỗi tile một mesh) → vật liệu mesh còn lại → `store.finishTile` (AO) → thêm vào `parent` → `onAttach(tile)`.
 - `_runCol`: BVH từng mesh (`world.addMesh`, ≥ 1 mesh/khung, thêm trong `bvhMs`) chỉ cho ô `needCol`; ô ra khỏi `collideR + collideHyst` → `world.removeTile` (mesh va chạm giữ lại, BVH bỏ).
 - Gỡ: ô không còn `keep` sau `unloadDelay` giây → `unload` = `onDetach`, `world.removeTile`, `removeFromParent`, `disposeTree` (geometry + BVH; vật liệu/texture dùng chung KHÔNG dispose).
@@ -39,3 +39,9 @@ Cập nhật: 2026-12-21
 **Cập nhật: 2026-12-23 (sửa theo Opus review)**: `_runAttach`: bọc `gen.next()` bằng try/catch; lỗi giữa chừng → `batcher.removeTile`, tile sang `error`, xóa job (không kẹt ở `attaching`).
 
 **2026-12-24 (xe máy + kính + cây ship): **lớp mới `bikes` (mặc định bật): `urls.bikes`, tải `bikes.json` cùng ô, `tl.extra.bikes`, nhãn bước attach thêm "bikes".
+
+Cập nhật: 2026-12-30 — NHƯỜNG CHỖ TRƯỚC RỒI MỚI TẢI: `_plan` cộng cả `gpu` của hàng chờ vào `held` khi xét gỡ ô (gỡ ô ngoài `want` trước khi ô mới tới), `_fetchMore` dừng ở ô không còn vừa ngân sách (ô ghim / `needCol` luôn tải). Trước đó 3 ô tải song song + gỡ phải chờ attach làm đỉnh vượt ngân sách tới ~63 MB (432,6 MB > 370 x 1,15) sau khi ô phố cổ nặng thêm. Không kẹt: tổng `want` vừa ngân sách nên thứ đang chiếm chỗ luôn gỡ được.
+
+## 2026-12-30 ẩn chi tiết xa (perfweb)
+- `_cullDetail` (mỗi `planMs`): mesh `*_NoCol` của ô (mỗi cái 1 lượt vẽ) ẩn khi xa máy ảnh hơn `CFG.stream.detailFar[q]` (300 / 420 m). `?detfar=0` = luôn vẽ.
+- 2026-12-30 (main): _cullDetail hides a *_NoCol mesh only after its first draw (onAfterRender flag), so geometry uploads as before; fixes stream-no-leak 'Detail_* +2' from the perf round.

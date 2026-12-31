@@ -15,3 +15,4 @@ groundgen.py (ROADS, KERBED, KERB_W, is_crossing), osmdata.py (SegGrid), treegen
 
 ## Được dùng bởi
 trees.py (chặn trên đường, đẩy cây OSM ra vỉa hè, xoay/đổi biến thể khi thân nghiêng ra đường), check_onroad.py. Nằm trong `GEN_FILES` (build_city.py) và `trees_gen()` (tilebuild.py). wires.py (agent cột điện) có thể `import roadmask` thay `road_grids` sau này; KHÔNG sửa wires.py ở đây.
+- 2026-12-29: nửa rộng lòng đường đọc `groundgen.road_w(r)/2` (không còn `ROADS[hw]` theo hạng) để khớp lưới nhựa mới; `check_onroad.py` tự theo.

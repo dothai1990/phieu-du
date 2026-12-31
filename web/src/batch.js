@@ -5,10 +5,15 @@
 import * as THREE from 'three';
 import { isNoCol } from './assets.js';
 
+// 2026-12-30 draw-call round (?draws2=0 = old): Detail_* merged per tile, Ground_Base_* into the ground groups; props.js / bikes.js merge their
+// materials (mergeInstParts) and share one InstancedMesh per type over a ?pspan= x pspan tile group (InstanceGroups).
+const QS = typeof location === 'undefined' ? '' : location.search;
+export const DRAWS2 = !/[?&]draws2=0/.test(QS);
+const PSPAN = Math.max(1, +(/[?&]pspan=(\d+)/.exec(QS)?.[1] || 2));
 const COL_DROP = ['normal', 'uv', 'color', '_ba', '_bl', '_el', '_ao', '_gi']; // collision copies keep position + index only
 const VSTEP = 1 << 15;                                                  // vertices copied per step (one cell mesh may be split over steps)
 const CHUNK = 1 << 19;                                                  // elements copied per step when a group buffer is regrown (2 MB of Float32)
-const _m = new THREE.Matrix4(), _n = new THREE.Matrix3();
+const _m = new THREE.Matrix4(), _n = new THREE.Matrix3(), _p = new THREE.Vector3();
 
 // plain typed array of an attribute (interleaved ones are unpacked)
 function plainArray(a) {
@@ -86,23 +91,25 @@ export class TileBatcher {
     const groups = new Map(), singles = [];
     root.traverse((o) => {
       if (!o.isMesh || !o.geometry?.attributes?.position) return;
-      const m = /^(Bldg|Ground)_(-?\d+)_(-?\d+)/.exec(o.name);
+      // Ground_Base_<tx>_<tz> (one per tile, its own draw call): batched like the ground cells, but without their polygon offset
+      const base = DRAWS2 && /^Ground_Base_/.test(o.name) && !isNoCol(o);
+      const m = base ? [o.name, 'Ground'] : /^(Bldg|Ground)_(-?\d+)_(-?\d+)/.exec(o.name);
       if (!m || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || o.userData.renderOnly) { singles.push(o); return; }
       if (m[1] === 'Ground' && !o.userData.collisionOnly) { // ground group materials are wrapped by the baked _ao/_gi light (materials.js shared): every mesh needs both
         const ga = o.geometry.attributes, n = ga.position.count;
         if (!ga._ao) o.geometry.setAttribute('_ao', new THREE.BufferAttribute(new Float32Array(n).fill(1), 1));
         if (!ga._gi) o.geometry.setAttribute('_gi', new THREE.BufferAttribute(new Float32Array(n), 1));
       }
-      const k = `${m[1]}|${o.material.uuid}|${layoutOf(o.geometry)}${o.geometry.index ? 'i' : 'n'}`;
+      const k = `${m[1]}|${base ? 'base|' : ''}${o.material.uuid}|${layoutOf(o.geometry)}${o.geometry.index ? 'i' : 'n'}`;
       let g = groups.get(k);
-      if (!g) groups.set(k, g = { cls: m[1], material: o.material, meshes: [] });
+      if (!g) groups.set(k, g = { cls: m[1], base, material: o.material, meshes: [] });
       g.meshes.push(o);
     });
     yield 'group';
     const draw = new Set(), cols = [], drop = [];
     for (const g of groups.values()) {
       const first = g.meshes[0];
-      const mat = getMat(g.material, g.cls === 'Ground', { geometry: first.geometry, castShadow: g.cls === 'Bldg' });
+      const mat = getMat(g.material, g.cls === 'Ground' && !g.base, { geometry: first.geometry, castShadow: g.cls === 'Bldg' });
       if (mat.userData.aoWrapped && g.cls !== 'Ground') for (const o of g.meshes) { // wrapped material: every mesh needs _ao / _gi (a missing one reads 0 = fully occluded)
         const ga = o.geometry.attributes, n = ga.position.count;
         if (!ga._ao) o.geometry.setAttribute('_ao', new THREE.BufferAttribute(new Float32Array(n).fill(1), 1));
@@ -110,7 +117,7 @@ export class TileBatcher {
       }
       let vn = 0, inn = 0;
       for (const o of g.meshes) { const c = o.geometry.attributes.position.count; vn += c; inn += o.geometry.index ? o.geometry.index.count : c; }
-      const r = yield* this._reserve(tl, mat, first.geometry, vn, inn, g.cls, g.material.name || 'm');
+      const r = yield* this._reserve(tl, mat, first.geometry, vn, inn, g.cls, (g.base ? 'base_' : '') + (g.material.name || 'm'));
       const { e, part } = r;
       let vo = 0, io = 0;
       for (const o of g.meshes) {
@@ -126,6 +133,7 @@ export class TileBatcher {
       yield 'commit';
     }
     for (const o of drop) { o.geometry.dispose(); o.removeFromParent(); }
+    if (DRAWS2) yield* this._mergeDetailSteps(tl, root, rootInv, singles);
     const other = [];
     for (const o of singles) {
       if (!o.visible || o.userData.collisionOnly) continue;
@@ -134,6 +142,49 @@ export class TileBatcher {
     }
     root.updateMatrixWorld(true);
     return { draw: [...draw], cols, other };
+  }
+
+  // The tile's Detail_*_NoCol meshes (one per 100 m cell, 3-4 per tile, same material) -> one mesh per material, still a child of the tile root with
+  // the _NoCol name, so stream.js _cullDetail, the mirror rule in main.js and the unload dispose work as before. Replaces the sources in `singles`.
+  *_mergeDetailSteps(tl, root, rootInv, singles) {
+    const sets = new Map();
+    for (const o of singles) {
+      if (!/^Detail_/.test(o.name) || !isNoCol(o) || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || !o.visible || o.userData.collisionOnly || o.children.length) continue;
+      const k = `${o.material.uuid}|${layoutOf(o.geometry)}${o.geometry.index ? 'i' : 'n'}`;
+      let a = sets.get(k);
+      if (!a) sets.set(k, a = []);
+      a.push(o);
+    }
+    let n = 0;
+    for (const list of sets.values()) {
+      if (list.length < 2) continue;
+      let vn = 0, inn = 0;
+      for (const o of list) { const c = o.geometry.attributes.position.count; vn += c; inn += o.geometry.index ? o.geometry.index.count : c; }
+      const g = new THREE.BufferGeometry(), src = list[0].geometry;
+      for (const name of Object.keys(src.attributes)) {
+        const ta = src.attributes[name], Arr = plainArray(ta).constructor;
+        g.setAttribute(name, new THREE.BufferAttribute(new Arr(vn * ta.itemSize), ta.itemSize, ta.normalized));
+      }
+      g.setIndex(new THREE.BufferAttribute(vn > 65535 ? new Uint32Array(inn) : new Uint16Array(inn), 1));
+      yield 'alloc';
+      const e = { mesh: { geometry: g } }, part = { v0: 0, i0: 0, box: null };
+      let vo = 0, io = 0;
+      for (const o of list) {
+        _m.multiplyMatrices(rootInv, o.matrixWorld);
+        const w = yield* this._writeSteps(e, part, o.geometry, vo, io, _m);
+        vo += w.v; io += w.i;
+        yield 'copy';
+      }
+      g.boundingBox = part.box; g.boundingSphere = part.box.getBoundingSphere(new THREE.Sphere());
+      const first = list[0], mesh = new THREE.Mesh(g, first.material);
+      mesh.name = `Detail_${tl.key}_m${n++}_NoCol`;
+      mesh.castShadow = first.castShadow; mesh.receiveShadow = first.receiveShadow; mesh.renderOrder = first.renderOrder;
+      mesh.userData = { ...first.userData };
+      mesh.matrixAutoUpdate = false;
+      root.add(mesh);
+      for (const o of list) { singles.splice(singles.indexOf(o), 1); o.geometry.dispose(); o.removeFromParent(); }
+      singles.push(mesh);
+    }
   }
 
   // Room for vn vertices / inn indices of tile tl in its group's mesh for this material. Returns { e, part } (part.pending until _commit).
@@ -306,5 +357,165 @@ export class TileBatcher {
     g.setDrawRange(0, e.icount);
     this._bounds(e);
     this.stats.shifts++;
+  }
+}
+
+// ---- instanced layers (rooftop props, parked bikes), ?draws2 ---------------------------------------------------------------------------------------
+
+// The parts of one model (one per material) -> one geometry. aPm per vertex = (roughness, metalness, 1 if the material was single sided, tag(part)).
+export function mergeInstParts(parts, tag) {
+  const g = new THREE.BufferGeometry();
+  let vn = 0, inn = 0;
+  for (const p of parts) { const c = p.geometry.attributes.position.count; vn += c; inn += p.geometry.index ? p.geometry.index.count : c; }
+  for (const name of Object.keys(parts[0].geometry.attributes)) {
+    const a = parts[0].geometry.attributes[name], sz = a.itemSize, dst = new (plainArray(a).constructor)(vn * sz);
+    let v = 0;
+    for (const p of parts) { dst.set(plainArray(p.geometry.attributes[name]), v * sz); v += p.geometry.attributes.position.count; }
+    g.setAttribute(name, new THREE.BufferAttribute(dst, sz, a.normalized));
+  }
+  const pm = new Float32Array(vn * 4), ix = vn > 65535 ? new Uint32Array(inn) : new Uint16Array(inn);
+  let v = 0, i = 0;
+  for (const p of parts) {
+    const c = p.geometry.attributes.position.count, idx = p.geometry.index?.array, m = p.material, w = tag(p);
+    for (let k = 0; k < c; k++) pm.set([m.roughness, m.metalness, m.side === THREE.DoubleSide ? 0 : 1, w], (v + k) * 4);
+    const ic = idx ? idx.length : c;
+    for (let k = 0; k < ic; k++) ix[i + k] = v + (idx ? idx[k] : k);
+    v += c; i += ic;
+  }
+  g.setAttribute('aPm', new THREE.BufferAttribute(pm, 4));
+  g.setIndex(new THREE.BufferAttribute(ix, 1));
+  g.computeBoundingSphere();
+  return g;
+}
+
+// One material for merged parts: roughness / metalness come from aPm; the faces that were single sided are discarded from behind, and in the shadow
+// map from the front (three renders FrontSide casters with their back faces), so both passes match the separate materials.
+// vertex = GLSL after begin_vertex (flutter), color = GLSL after color_vertex (bike paint).
+export function instMaterial(src, key, { vertex = '', color = '', uniforms = null } = {}) {
+  const m = src.clone();
+  m.side = THREE.DoubleSide; m.roughness = 1; m.metalness = 1;
+  m.onBeforeCompile = (sh) => {
+    if (uniforms) Object.assign(sh.uniforms, uniforms);
+    sh.vertexShader = 'attribute vec4 aPm; varying vec4 vPm;\n' + (uniforms ? 'uniform float uTime; uniform vec3 uWindDir;\n' : '') + sh.vertexShader
+      .replace('#include <color_vertex>', '#include <color_vertex>\n' + color)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPm = aPm;\n' + vertex);
+    sh.fragmentShader = 'varying vec4 vPm;\n' + sh.fragmentShader
+      .replace('#include <clipping_planes_fragment>', 'if ( vPm.z > 0.5 && ! gl_FrontFacing ) discard;\n#include <clipping_planes_fragment>')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vPm.x;')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = vPm.y;');
+  };
+  m.customProgramCacheKey = () => 'inst-' + key;
+  return m;
+}
+
+export function instDepthMaterial() {
+  const m = new THREE.MeshDepthMaterial();
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = 'attribute vec4 aPm; varying vec4 vPm;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvPm = aPm;');
+    sh.fragmentShader = 'varying vec4 vPm;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', 'if ( vPm.z > 0.5 && gl_FrontFacing ) discard;\n#include <clipping_planes_fragment>');
+  };
+  m.customProgramCacheKey = () => 'inst-depth';
+  return m;
+}
+
+// shadow pass: draw only the instances of shadow-casting tiles (they are written first into each buffer)
+function shadowOn() { this.userData.n = this.count; this.count = this.userData.nsh; }
+function shadowOff() { this.count = this.userData.n; }
+
+// One InstancedMesh per (type, bucket near / far) for a group of PSPAN x PSPAN tiles. A tile entry = { t, n, mats (n x 16), cols (n x 3) | null,
+// pos (n x 3), st (n: 0 near, 1 far, else not drawn), on, sh }: which instances are drawn / cast shadows stays per tile, only frustum culling is per group.
+// kinds: type -> { near: { geometry, material, depth? }, far: same | null }. The owner calls touch(key) after changing st / on / sh, then flush().
+export class InstanceGroups {
+  constructor(root, kinds, { farShadow = true, pad = 3 } = {}) {
+    this.root = root; this.kinds = kinds; this.farShadow = farShadow; this.pad = pad;
+    this.groups = new Map(); this.byTile = new Map(); this._warm = false;
+  }
+
+  addTile(key, entries) {
+    const t = /^(-?\d+)_(-?\d+)$/.exec(key);
+    const gk = t ? `${Math.floor(+t[1] / PSPAN)}_${Math.floor(+t[2] / PSPAN)}` : key;
+    let g = this.groups.get(gk);
+    if (!g) this.groups.set(gk, g = { tiles: new Map(), meshes: new Map(), dirty: true });
+    g.tiles.set(key, entries); this.byTile.set(key, gk);
+    this._build(g);
+  }
+
+  removeTile(key) {
+    const gk = this.byTile.get(key), g = this.groups.get(gk);
+    if (!g) return;
+    this.byTile.delete(key); g.tiles.delete(key);
+    this._build(g);
+    if (!g.tiles.size) this.groups.delete(gk);
+  }
+
+  touch(key) { const g = this.groups.get(this.byTile.get(key)); if (g) g.dirty = true; }
+  flush() { for (const g of this.groups.values()) if (g.dirty) this._fill(g); }
+  warm(on) { this._warm = on; for (const g of this.groups.values()) this._fill(g); }
+
+  _drop(g) {
+    for (const m of g.meshes.values()) for (const im of [m.near, m.far]) if (im) { im.removeFromParent(); im.dispose(); }
+    g.meshes.clear();
+  }
+
+  // The group's tile set changed: new buffers sized for all its instances, culling sphere over all of them.
+  _build(g) {
+    this._drop(g);
+    const types = new Map(); // t -> { n, box, cols }
+    for (const entries of g.tiles.values()) for (const e of entries) {
+      let a = types.get(e.t);
+      if (!a) types.set(e.t, a = { n: 0, box: new THREE.Box3(), cols: !!e.cols });
+      a.n += e.n;
+      for (let i = 0; i < e.n; i++) a.box.expandByPoint(_p.fromArray(e.pos, i * 3));
+    }
+    for (const [t, a] of types) {
+      const k = this.kinds.get(t), sphere = a.box.getBoundingSphere(new THREE.Sphere());
+      sphere.radius += this.pad;
+      const mk = (part) => {
+        if (!part) return null;
+        const im = new THREE.InstancedMesh(part.geometry, part.material, a.n);
+        im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        if (a.cols) im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(a.n * 3), 3).setUsage(THREE.DynamicDrawUsage);
+        if (part.depth) im.customDepthMaterial = part.depth;
+        im.matrixAutoUpdate = false; im.receiveShadow = true; im.boundingSphere = sphere;
+        im.count = 0; im.userData.nsh = 0;
+        im.onBeforeShadow = shadowOn; im.onAfterShadow = shadowOff;
+        this.root.add(im);
+        return im;
+      };
+      g.meshes.set(t, { near: mk(k.near), far: mk(k.far) });
+    }
+    this._fill(g);
+  }
+
+  _fill(g) {
+    g.dirty = false;
+    const w = this._warm;
+    for (const [t, m] of g.meshes) {
+      let ia = 0, ib = 0, sa = 0, sb = 0;
+      for (let pass = 0; pass < 2; pass++) { // shadow-casting tiles first
+        for (const entries of g.tiles.values()) for (const e of entries) {
+          if (e.t !== t || !e.on || !!e.sh !== (pass === 0)) continue;
+          for (let i = 0; i < e.n; i++) {
+            const s = e.st[i];
+            if (s > 1) continue;
+            const im = s ? m.far : m.near, j = s ? ib++ : ia++, d = im.instanceMatrix.array, o = i * 16, q = j * 16;
+            for (let k = 0; k < 16; k++) d[q + k] = e.mats[o + k];
+            if (e.cols) { const c = im.instanceColor.array; c[j * 3] = e.cols[i * 3]; c[j * 3 + 1] = e.cols[i * 3 + 1]; c[j * 3 + 2] = e.cols[i * 3 + 2]; }
+          }
+        }
+        if (pass === 0) { sa = ia; sb = ib; }
+      }
+      this._set(m.near, ia, sa, w, true);
+      if (m.far) this._set(m.far, ib, this.farShadow ? sb : 0, w, this.farShadow);
+    }
+  }
+
+  _set(im, n, nsh, warm, casts) {
+    im.count = n; im.userData.nsh = nsh;
+    im.visible = warm || n > 0;
+    im.castShadow = warm ? casts : nsh > 0;   // warm: also compile the depth program (draws nothing while count is 0)
+    im.frustumCulled = !warm;
+    im.instanceMatrix.needsUpdate = true;
+    if (im.instanceColor) im.instanceColor.needsUpdate = true;
   }
 }
